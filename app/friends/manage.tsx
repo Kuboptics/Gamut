@@ -2,9 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Alert, Share, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { FadeIn, LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '../../components/AmbientBackground';
@@ -15,10 +15,10 @@ import { PlaceholderBar } from '../../components/PlaceholderBar';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TextField } from '../../components/TextField';
+import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
-import { useFadeIn } from '../../hooks/useFadeIn';
 import { useAvatarUrls } from '../../lib/avatars';
 import { getDailyTarget } from '../../lib/dailyColor';
 import {
@@ -75,18 +75,6 @@ export default function ManageFriendsScreen() {
   // list stays 'loaded', so the rows don't flash back to placeholders.
   const [friendsStatus, setFriendsStatus] = useState<LoadStatus>('loading');
   const [requestsStatus, setRequestsStatus] = useState<LoadStatus>('loading');
-  // The latest statuses, readable inside refresh's network callbacks (the
-  // closure there would only see the old values).
-  const friendsStatusRef = useRef(friendsStatus);
-  friendsStatusRef.current = friendsStatus;
-  const requestsStatusRef = useRef(requestsStatus);
-  requestsStatusRef.current = requestsStatus;
-  // Fade the real rows in when they replace the placeholder rows — only at
-  // that moment, never on a later refresh (after sending, accepting,
-  // removing...). Same fade as the Friends tab's leaderboard rows.
-  const { style: friendsFadeStyle, fadeIn: fadeInFriends } = useFadeIn();
-  const { style: requestsFadeStyle, fadeIn: fadeInRequests } = useFadeIn();
-
   const [codeInput, setCodeInput] = useState('');
   const [sendError, setSendError] = useState<string | null>(null);
   const [sendSuccess, setSendSuccess] = useState(false);
@@ -115,11 +103,9 @@ export default function ManageFriendsScreen() {
     // together and the panel switches from placeholders to real rows once.
     withTimeout(Promise.all([fetchIncomingRequests(userId), fetchOutgoingRequests(userId)]))
       .then(([incomingList, outgoingList]) => {
-        const wasLoading = requestsStatusRef.current === 'loading';
         setIncoming(incomingList);
         setOutgoing(outgoingList);
         setRequestsStatus('loaded');
-        if (wasLoading) fadeInRequests({ fromZero: true });
       })
       .catch(() => {
         setLoadError(true);
@@ -127,17 +113,15 @@ export default function ManageFriendsScreen() {
       });
     withTimeout(fetchFriends(userId))
       .then((friendList) => {
-        const wasLoading = friendsStatusRef.current === 'loading';
         setFriends(friendList);
         setFriendsStatus('loaded');
-        if (wasLoading) fadeInFriends({ fromZero: true });
       })
       .catch(() => {
         setLoadError(true);
         setFriendsStatus('failed');
       });
     withTimeout(fetchBlockedUsers(userId)).then(setBlocked).catch(() => setLoadError(true));
-  }, [userId, fadeInFriends, fadeInRequests]);
+  }, [userId]);
 
   useFocusEffect(refresh);
 
@@ -291,14 +275,14 @@ export default function ManageFriendsScreen() {
         keyboardShouldPersistTaps="handled"
       >
         {loadError && (
-          <GlassSurface radius={20} style={styles.card}>
+          <GlassSurface radius={20} style={styles.card} layout={CARD_LAYOUT}>
             <Text style={styles.error}>Couldn&apos;t load your friends.</Text>
             <PrimaryButton label="Try again" onPress={refresh} variant="glass" />
           </GlassSurface>
         )}
 
         {/* Your code, large and in the readout voice, with Copy and Share. */}
-        <GlassSurface radius={24} style={styles.card}>
+        <GlassSurface radius={24} style={styles.card} layout={CARD_LAYOUT}>
           <Text style={styles.cardLabel}>Your code</Text>
           {myCode ? (
             <>
@@ -323,7 +307,7 @@ export default function ManageFriendsScreen() {
         </GlassSurface>
 
         {/* Add a friend by their code. */}
-        <GlassSurface radius={24} style={styles.card}>
+        <GlassSurface radius={24} style={styles.card} layout={CARD_LAYOUT}>
           <Text style={styles.cardLabel}>Add a friend</Text>
           <TextField
             label="Their code"
@@ -351,7 +335,7 @@ export default function ManageFriendsScreen() {
         {/* Requests: only shown while there's something to answer or wait
             on, or while loading. */}
         {(requestsStatus === 'loading' || hasAnyRequests) && (
-          <GlassSurface radius={24} style={styles.card}>
+          <GlassSurface radius={24} style={styles.card} layout={CARD_LAYOUT}>
             <View style={styles.sectionHeader}>
               <Text style={styles.cardLabel}>Requests</Text>
               {incoming.length > 0 && <View style={styles.countDot} />}
@@ -359,9 +343,9 @@ export default function ManageFriendsScreen() {
             {requestsStatus === 'loading' ? (
               <PlaceholderRow />
             ) : (
-              <Animated.View style={[styles.rowList, requestsFadeStyle]}>
-                {incoming.map((request) => (
-                  <View key={request.id} style={styles.row}>
+              <View style={styles.rowList}>
+                {incoming.map((request, index) => (
+                  <Animated.View key={request.id} style={styles.row} entering={rowEnter(index)}>
                     <Avatar name={request.senderDisplayName} />
                     <View style={styles.rowIdentity}>
                       <Text style={styles.rowName} numberOfLines={1}>
@@ -387,10 +371,10 @@ export default function ManageFriendsScreen() {
                         <Ionicons name="checkmark" size={18} color={colors.background} />
                       </View>
                     </PressableOpacity>
-                  </View>
+                  </Animated.View>
                 ))}
-                {outgoing.map((request) => (
-                  <View key={request.id} style={styles.row}>
+                {outgoing.map((request, index) => (
+                  <Animated.View key={request.id} style={styles.row} entering={rowEnter(incoming.length + index)}>
                     <Avatar name={request.receiverDisplayName} />
                     <View style={styles.rowIdentity}>
                       <Text style={styles.rowName} numberOfLines={1}>
@@ -398,15 +382,15 @@ export default function ManageFriendsScreen() {
                       </Text>
                       <Text style={styles.rowMeta}>Request sent, waiting</Text>
                     </View>
-                  </View>
+                  </Animated.View>
                 ))}
-              </Animated.View>
+              </View>
             )}
           </GlassSurface>
         )}
 
         {/* Your friends, each with a "more" button for Remove or Block. */}
-        <GlassSurface radius={24} style={styles.card}>
+        <GlassSurface radius={24} style={styles.card} layout={CARD_LAYOUT}>
           <Text style={styles.cardLabel}>
             Your friends{friendsStatus === 'loaded' && friends.length > 0 ? ` · ${friends.length}` : ''}
           </Text>
@@ -416,9 +400,9 @@ export default function ManageFriendsScreen() {
           ) : friends.length === 0 ? (
             friendsStatus === 'loaded' && <Text style={styles.note}>No friends yet. Share your code to add one.</Text>
           ) : (
-            <Animated.View style={[styles.rowList, friendsFadeStyle]}>
-              {friends.map((friend) => (
-                <View key={friend.id} style={styles.row}>
+            <View style={styles.rowList}>
+              {friends.map((friend, index) => (
+                <Animated.View key={friend.id} style={styles.row} entering={rowEnter(index)}>
                   <Avatar name={friend.displayName} url={avatarUrls[friend.userId]} />
                   <View style={styles.rowIdentity}>
                     <Text style={styles.rowName} numberOfLines={1}>
@@ -435,16 +419,16 @@ export default function ManageFriendsScreen() {
                       <Ionicons name="ellipsis-horizontal" size={18} color={colors.textPrimary} />
                     </GlassSurface>
                   </PressableOpacity>
-                </View>
+                </Animated.View>
               ))}
-            </Animated.View>
+            </View>
           )}
         </GlassSurface>
 
         {/* Most people never block anyone, so this card only exists once
             there's someone in it. */}
         {blocked.length > 0 && (
-          <GlassSurface radius={24} style={styles.card}>
+          <GlassSurface radius={24} style={styles.card} layout={CARD_LAYOUT}>
             <Text style={styles.cardLabel}>Blocked</Text>
             {blocked.map((blockedUser) => (
               <View key={blockedUser.userId} style={styles.row}>
@@ -462,6 +446,19 @@ export default function ManageFriendsScreen() {
       </ScrollView>
     </View>
   );
+}
+
+// Cards grow, shrink and move smoothly when their content changes, so
+// placeholder rows replaced by a longer list never make a card jump.
+const CARD_LAYOUT = LinearTransition.duration(320).easing(motionEasing).reduceMotion(motionReduceMotion);
+
+// Rows fade in one after another, top to bottom, when they first appear.
+// The stagger is capped so a long list never takes long to finish.
+function rowEnter(index: number) {
+  return FadeIn.duration(280)
+    .delay(Math.min(index, 8) * 55)
+    .easing(motionEasing)
+    .reduceMotion(motionReduceMotion);
 }
 
 // A player's photo, or their initials, the same as on the roll call.

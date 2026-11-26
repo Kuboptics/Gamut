@@ -1,5 +1,6 @@
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
 import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '../context/ThemeContext';
@@ -12,6 +13,10 @@ type GlassSurfaceProps = {
   // to the right, like light catching one edge. Used for the day's color
   // on Today's main button.
   tint?: string;
+  // Optional Reanimated layout transition, so the card grows or shrinks
+  // smoothly when its content changes (for example placeholder rows
+  // replaced by a longer list).
+  layout?: ComponentProps<typeof Animated.View>['layout'];
 };
 
 // How much light the glass catches. The top-left corner is brightest and
@@ -27,7 +32,7 @@ const TINT = { from: 0.42, to: 0.06 };
 // new native module and an App Store build): a soft diagonal sheen drawn
 // with react-native-svg, an optional color tint, and a thin bright edge.
 // Children render on top. The glass never covers the daily color plate.
-export function GlassSurface({ children, style, radius = 16, tint }: GlassSurfaceProps) {
+export function GlassSurface({ children, style, radius = 16, tint, layout }: GlassSurfaceProps) {
   const { scheme } = useTheme();
   // React's ids contain punctuation (like « and »), stripped so url(#id)
   // always resolves.
@@ -47,9 +52,10 @@ export function GlassSurface({ children, style, radius = 16, tint }: GlassSurfac
   }
 
   return (
-    <View
+    <Animated.View
       style={[styles.surface, { borderRadius: radius, borderColor: sheen.edge }, style]}
       onLayout={handleLayout}
+      layout={layout}
     >
       {size.width > 0 && size.height > 0 && (
         <View style={StyleSheet.absoluteFill} pointerEvents="none">
@@ -72,7 +78,7 @@ export function GlassSurface({ children, style, radius = 16, tint }: GlassSurfac
         </View>
       )}
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
