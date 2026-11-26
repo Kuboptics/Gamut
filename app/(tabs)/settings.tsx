@@ -1,15 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Keyboard, Linking, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
+import { ActivityIndicator, Alert, Keyboard, Linking, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { ActionButton } from '../../components/ActionButton';
 import { AppHeader } from '../../components/AppHeader';
 import { AppearanceToggle } from '../../components/AppearanceToggle';
+import { Avatar } from '../../components/Avatar';
 import { BodyText } from '../../components/BodyText';
 import { CardTitle, cardLayoutStyles, CollapsibleCard } from '../../components/CollapsibleCard';
 import { DevResetToday } from '../../components/DevResetToday';
@@ -29,6 +31,7 @@ import { useReminder } from '../../context/ReminderContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
+import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { ensureProfile, updateDisplayName } from '../../lib/friends';
 import { SETTINGS_POINTS_AND_BADGES_BODY } from '../../lib/pointsExplainer';
@@ -136,6 +139,12 @@ export default function SettingsScreen() {
   const userId = user?.id;
   const userEmail = user?.email;
 
+  // Your profile photo, seen by you and your friends.
+  const avatarUrls = useAvatarUrls(userId ? [userId] : []);
+  const myAvatarUrl = userId ? avatarUrls[userId] : undefined;
+  const [isSavingAvatar, setIsSavingAvatar] = useState(false);
+  const [avatarError, setAvatarError] = useState<string | null>(null);
+
   // Seeds the field with the current name (creating a profile with a
   // sensible default if this account somehow doesn't have one yet — e.g.
   // it signed up before display names existed, or before Friends was ever
@@ -242,6 +251,73 @@ export default function SettingsScreen() {
   // Just fills the field, the same way typing would — isNameDirty above
   // re-derives from displayNameInput on its own, so this naturally makes
   // Save appear without any separate dirty-flag or save call here.
+  async function pickAvatar(source: 'camera' | 'library') {
+    if (!userId) return;
+    setAvatarError(null);
+    const permission =
+      source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      setAvatarError(
+        source === 'camera'
+          ? 'Camera access is off. Turn it on in the iPhone Settings app to take a photo.'
+          : 'Photo access is off. Turn it on in the iPhone Settings app to choose a photo.'
+      );
+      return;
+    }
+    // The system square crop, so you choose what shows in the circle.
+    const options: ImagePicker.ImagePickerOptions = { allowsEditing: true, aspect: [1, 1], quality: 1 };
+    const result =
+      source === 'camera'
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+    const asset = result.canceled ? undefined : result.assets?.[0];
+    if (!asset) return;
+    setIsSavingAvatar(true);
+    try {
+      await uploadAvatar(userId, { uri: asset.uri, width: asset.width, height: asset.height });
+    } catch (error) {
+      console.warn('[settings] avatar upload failed', error);
+      setAvatarError("Couldn't save your photo. Try again.");
+    } finally {
+      setIsSavingAvatar(false);
+    }
+  }
+
+  function confirmRemoveAvatar() {
+    if (!userId) return;
+    Alert.alert('Remove your photo?', 'Your initials will show instead.', [
+      { text: 'Cancel', style: 'cancel' },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: async () => {
+          setAvatarError(null);
+          setIsSavingAvatar(true);
+          try {
+            await removeAvatar(userId);
+          } catch (error) {
+            console.warn('[settings] avatar remove failed', error);
+            setAvatarError("Couldn't remove your photo. Try again.");
+          } finally {
+            setIsSavingAvatar(false);
+          }
+        },
+      },
+    ]);
+  }
+
+  function handleAvatarPress() {
+    const buttons: Parameters<typeof Alert.alert>[2] = [
+      { text: 'Take photo', onPress: () => pickAvatar('camera') },
+      { text: 'Choose from library', onPress: () => pickAvatar('library') },
+    ];
+    if (myAvatarUrl) buttons.push({ text: 'Remove photo', style: 'destructive', onPress: confirmRemoveAvatar });
+    buttons.push({ text: 'Cancel', style: 'cancel' });
+    Alert.alert('Profile photo', 'Only you and your friends can see it.', buttons);
+  }
+
   function handleRandomName() {
     setNameError(null);
     setDisplayNameInput(randomDisplayName(displayNameInput));
@@ -475,6 +551,32 @@ export default function SettingsScreen() {
                   <>
                     <BodyText style={styles.rowLabel}>{user.email}</BodyText>
 
+                    <PressableOpacity
+                      style={styles.avatarRow}
+                      onPress={handleAvatarPress}
+                      disabled={isSavingAvatar}
+                      accessibilityRole="button"
+                      accessibilityLabel={myAvatarUrl ? 'Change profile photo' : 'Add profile photo'}
+                    >
+                      <Avatar name={savedName || 'Player'} size={56} url={myAvatarUrl} />
+                      <View style={styles.avatarRowText}>
+                        <BodyText style={styles.rowLabel}>Profile photo</BodyText>
+                        <BodyText style={[styles.note, styles.avatarHint]}>
+                          {isSavingAvatar
+                            ? 'Saving…'
+                            : myAvatarUrl
+                              ? 'Tap to change or remove'
+                              : 'Add one. Only you and your friends see it'}
+                        </BodyText>
+                      </View>
+                      {isSavingAvatar ? (
+                        <ActivityIndicator color={colors.textMuted} />
+                      ) : (
+                        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+                      )}
+                    </PressableOpacity>
+                    {avatarError && <BodyText style={styles.error}>{avatarError}</BodyText>}
+
                     {profileLoadError && (
                       <>
                         <BodyText style={styles.error}>{"Couldn't load your profile."}</BodyText>
@@ -649,6 +751,18 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   note: {
     color: colors.textMuted,
+  },
+  avatarRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  avatarRowText: {
+    flex: 1,
+    gap: 2,
+  },
+  avatarHint: {
+    fontSize: 14,
   },
   timeSection: {
     gap: spacing.sm,

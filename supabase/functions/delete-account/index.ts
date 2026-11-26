@@ -46,6 +46,15 @@ Deno.serve(async (req) => {
       console.error('thumbnail cleanup failed for', userId, storageError.message);
     }
 
+    // Their profile photo, if they had one. Removing a file that doesn't
+    // exist is not an error, so this is safe for everyone.
+    const { error: avatarError } = await admin.storage
+      .from('avatars')
+      .remove([`${userId}/avatar.jpg`]);
+    if (avatarError) {
+      console.error('avatar cleanup failed for', userId, avatarError.message);
+    }
+
     const { error: deleteError } = await admin.auth.admin.deleteUser(userId);
     if (deleteError) return json({ error: 'account deletion failed' }, 500);
 

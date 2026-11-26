@@ -1,25 +1,25 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useRef, useState } from 'react';
-import { Alert, Share, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Share, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { ActionButton, ActionButtonPlaceholder } from '../../components/ActionButton';
+import { AmbientBackground } from '../../components/AmbientBackground';
+import { Avatar as PlayerAvatar } from '../../components/Avatar';
 import { BackButton } from '../../components/BackButton';
-import { BodyText } from '../../components/BodyText';
-import { HeroText } from '../../components/HeroText';
-import { Label } from '../../components/Label';
-import { Panel } from '../../components/Panel';
+import { GlassSurface } from '../../components/GlassSurface';
 import { PlaceholderBar } from '../../components/PlaceholderBar';
+import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
-import { ReadoutText } from '../../components/ReadoutText';
 import { TextField } from '../../components/TextField';
-import { fonts, radius, spacing, typeScale, type ThemeColors } from '../../constants/theme';
+import { fonts, spacing, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
-import { useThemedStyles } from '../../context/ThemeContext';
+import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useFadeIn } from '../../hooks/useFadeIn';
+import { useAvatarUrls } from '../../lib/avatars';
 import { getDailyTarget } from '../../lib/dailyColor';
 import {
   blockUser,
@@ -52,11 +52,18 @@ const PLACEHOLDER_ROW_COUNT = 3;
 export default function ManageFriendsScreen() {
   const { user } = useAuth();
   const userId = user!.id;
-  const todayHue = getDailyTarget().hue;
+  const todayHex = getDailyTarget().hex;
   const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
 
   const [myCode, setMyCode] = useState<string | null>(null);
   const [friends, setFriends] = useState<Friend[]>([]);
+  // Friends' profile photos (only accepted friends can see each other's).
+  const avatarUrls = useAvatarUrls(
+    friends.map((friend) => friend.userId),
+    friends
+  );
   const [blocked, setBlocked] = useState<BlockedUser[]>([]);
   const [incoming, setIncoming] = useState<IncomingRequest[]>([]);
   const [outgoing, setOutgoing] = useState<OutgoingRequest[]>([]);
@@ -144,7 +151,7 @@ export default function ManageFriendsScreen() {
   async function handleShareCode() {
     if (!myCode) return;
     try {
-      await Share.share({ message: `Add me on Gamut — my friend code is ${myCode}` });
+      await Share.share({ message: `Add me on Gamut. My friend code is ${myCode}` });
     } catch {
       // User cancelled the share sheet or it failed; nothing to recover.
     }
@@ -258,52 +265,66 @@ export default function ManageFriendsScreen() {
     ]);
   }
 
+  // One "more" button per friend instead of two red buttons on every row:
+  // the destructive choices live one tap away, in a system menu.
+  function handleFriendMenu(friend: Friend) {
+    Alert.alert(friend.displayName, undefined, [
+      { text: 'Remove friend', style: 'destructive', onPress: () => handleRemoveFriend(friend) },
+      { text: 'Block', style: 'destructive', onPress: () => handleBlockFriend(friend) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
+
   const hasAnyRequests = incoming.length > 0 || outgoing.length > 0;
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <View style={styles.screen}>
+      <AmbientBackground hex={todayHex} />
+      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <BackButton />
-        <View style={styles.headerText}>
-          <HeroText style={styles.title}>Manage friends</HeroText>
-        </View>
+        <Text style={styles.headerTitle}>Manage friends</Text>
         <View style={styles.headerSpacer} />
       </View>
 
-      <ScrollView contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + insets.bottom }]}
+        keyboardShouldPersistTaps="handled"
+      >
         {loadError && (
-          <Panel style={styles.panel} hue={todayHue}>
-            <BodyText style={styles.error}>{"Couldn't load your friends data."}</BodyText>
-            <PrimaryButton label="Try again" onPress={refresh} />
-          </Panel>
+          <GlassSurface radius={20} style={styles.card}>
+            <Text style={styles.error}>Couldn&apos;t load your friends.</Text>
+            <PrimaryButton label="Try again" onPress={refresh} variant="glass" />
+          </GlassSurface>
         )}
 
-        <Panel style={styles.panel} hue={todayHue}>
-          <Label>Your code</Label>
+        {/* Your code, large and in the readout voice, with Copy and Share. */}
+        <GlassSurface radius={24} style={styles.card}>
+          <Text style={styles.cardLabel}>Your code</Text>
           {myCode ? (
             <>
-              <ReadoutText style={styles.code}>{myCode}</ReadoutText>
+              <Text style={styles.code} accessibilityLabel={`Your code: ${myCode.split('').join(' ')}`}>
+                {myCode}
+              </Text>
               <View style={styles.buttonRow}>
-                <ActionButton label={copied ? 'Copied' : 'Copy'} tone="neutral" onPress={handleCopyCode} />
-                <ActionButton label="Share" tone="neutral" onPress={handleShareCode} />
+                <PrimaryButton
+                  label={copied ? 'Copied' : 'Copy'}
+                  onPress={handleCopyCode}
+                  variant="glass"
+                  style={styles.halfButton}
+                />
+                <PrimaryButton label="Share" onPress={handleShareCode} variant="glass" tint={todayHex} style={styles.halfButton} />
               </View>
             </>
           ) : (
-            // Skeleton of the code area: a box one code-line tall in the
-            // code's own text style (sized from a sample 6-character code),
-            // then the Copy and Share buttons' own shapes.
             <View accessible accessibilityLabel="Loading your code">
               <PlaceholderBar textStyle={styles.code} sampleText="ABC123" style={styles.codePlaceholder} />
-              <View style={[styles.buttonRow, styles.codeButtonsPlaceholder]}>
-                <ActionButtonPlaceholder label="Copy" />
-                <ActionButtonPlaceholder label="Share" />
-              </View>
             </View>
           )}
-        </Panel>
+        </GlassSurface>
 
-        <Panel style={styles.panel} hue={todayHue}>
-          <Label>Add a friend</Label>
+        {/* Add a friend by their code. */}
+        <GlassSurface radius={24} style={styles.card}>
+          <Text style={styles.cardLabel}>Add a friend</Text>
           <TextField
             label="Their code"
             value={codeInput}
@@ -316,271 +337,301 @@ export default function ManageFriendsScreen() {
             autoCapitalize="characters"
             autoCorrect={false}
           />
-          {sendError && <BodyText style={styles.error}>{sendError}</BodyText>}
-          {sendSuccess && <BodyText style={styles.success}>Request sent</BodyText>}
+          {sendError && <Text style={styles.error}>{sendError}</Text>}
+          {sendSuccess && <Text style={styles.success}>Request sent</Text>}
           <PrimaryButton
             label={isSending ? 'Sending…' : 'Send request'}
             onPress={handleSendRequest}
+            variant="glass"
+            tint={todayHex}
             style={isSending ? styles.buttonDisabled : undefined}
           />
-        </Panel>
+        </GlassSurface>
 
-        <Panel style={styles.panel} hue={todayHue}>
-          <View style={styles.sectionHeader}>
-            <Label>Requests</Label>
-            {incoming.length > 0 && <View style={styles.countBadge} />}
-          </View>
-
-          {/* Placeholders while loading. The "No pending requests." line
-              only once loading has finished — after a failure the list
-              might not really be empty, and the error panel at the top
-              already explains, so this stays blank instead. */}
-          {requestsStatus === 'loading' ? (
-            <PlaceholderRow actions={['Decline', 'Accept']} />
-          ) : !hasAnyRequests ? (
-            requestsStatus === 'loaded' && <BodyText style={styles.note}>No pending requests</BodyText>
-          ) : (
-            // Only the rows fade in, not the panel.
-            <Animated.View style={[styles.rowList, requestsFadeStyle]}>
-              {incoming.length > 0 && (
-                <View style={styles.requestGroup}>
-                  <Label style={styles.subLabel}>Incoming</Label>
-                  {incoming.map((request) => (
-                    <View key={request.id} style={styles.row}>
-                      <BodyText style={styles.rowLabel}>{request.senderDisplayName}</BodyText>
-                      <View style={styles.rowActions}>
-                        <ActionButton
-                          label="Decline"
-                          tone="signal"
-                          onPress={() => handleRespond(request.id, 'declined')}
-                        />
-                        <ActionButton
-                          label="Accept"
-                          tone="positive"
-                          filled
-                          onPress={() => handleRespond(request.id, 'accepted')}
-                        />
+        {/* Requests: only shown while there's something to answer or wait
+            on, or while loading. */}
+        {(requestsStatus === 'loading' || hasAnyRequests) && (
+          <GlassSurface radius={24} style={styles.card}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.cardLabel}>Requests</Text>
+              {incoming.length > 0 && <View style={styles.countDot} />}
+            </View>
+            {requestsStatus === 'loading' ? (
+              <PlaceholderRow />
+            ) : (
+              <Animated.View style={[styles.rowList, requestsFadeStyle]}>
+                {incoming.map((request) => (
+                  <View key={request.id} style={styles.row}>
+                    <Avatar name={request.senderDisplayName} />
+                    <View style={styles.rowIdentity}>
+                      <Text style={styles.rowName} numberOfLines={1}>
+                        {request.senderDisplayName}
+                      </Text>
+                      <Text style={styles.rowMeta}>Wants to add you</Text>
+                    </View>
+                    <PressableOpacity
+                      onPress={() => handleRespond(request.id, 'declined')}
+                      hitSlop={6}
+                      accessibilityLabel={`Decline ${request.senderDisplayName}`}
+                    >
+                      <GlassSurface radius={ROUND_BUTTON / 2} style={styles.roundButton}>
+                        <Ionicons name="close" size={18} color={colors.textMuted} />
+                      </GlassSurface>
+                    </PressableOpacity>
+                    <PressableOpacity
+                      onPress={() => handleRespond(request.id, 'accepted')}
+                      hitSlop={6}
+                      accessibilityLabel={`Accept ${request.senderDisplayName}`}
+                    >
+                      <View style={[styles.roundButton, styles.acceptButton]}>
+                        <Ionicons name="checkmark" size={18} color={colors.background} />
                       </View>
+                    </PressableOpacity>
+                  </View>
+                ))}
+                {outgoing.map((request) => (
+                  <View key={request.id} style={styles.row}>
+                    <Avatar name={request.receiverDisplayName} />
+                    <View style={styles.rowIdentity}>
+                      <Text style={styles.rowName} numberOfLines={1}>
+                        {request.receiverDisplayName}
+                      </Text>
+                      <Text style={styles.rowMeta}>Request sent, waiting</Text>
                     </View>
-                  ))}
-                </View>
-              )}
+                  </View>
+                ))}
+              </Animated.View>
+            )}
+          </GlassSurface>
+        )}
 
-              {outgoing.length > 0 && (
-                <View style={styles.requestGroup}>
-                  <Label style={styles.subLabel}>Sent</Label>
-                  {outgoing.map((request) => (
-                    <View key={request.id} style={styles.row}>
-                      <BodyText style={styles.rowLabel}>{request.receiverDisplayName}</BodyText>
-                      <Label>Pending</Label>
-                    </View>
-                  ))}
-                </View>
-              )}
-            </Animated.View>
-          )}
-        </Panel>
-
-        <Panel style={styles.panel} hue={todayHue}>
-          <Label>Friends</Label>
-          {removeError && <BodyText style={styles.error}>{removeError}</BodyText>}
-          {/* Same rule as Requests above: placeholders while loading, the
-              empty message only once loading has finished. */}
+        {/* Your friends, each with a "more" button for Remove or Block. */}
+        <GlassSurface radius={24} style={styles.card}>
+          <Text style={styles.cardLabel}>
+            Your friends{friendsStatus === 'loaded' && friends.length > 0 ? ` · ${friends.length}` : ''}
+          </Text>
+          {removeError && <Text style={styles.error}>{removeError}</Text>}
           {friendsStatus === 'loading' ? (
-            Array.from({ length: PLACEHOLDER_ROW_COUNT }, (_, index) => (
-              <PlaceholderRow key={index} actions={['Remove', 'Block']} showCode />
-            ))
+            Array.from({ length: PLACEHOLDER_ROW_COUNT }, (_, index) => <PlaceholderRow key={index} />)
           ) : friends.length === 0 ? (
-            friendsStatus === 'loaded' && (
-              <BodyText style={styles.note}>No friends yet. Share your code to add one.</BodyText>
-            )
+            friendsStatus === 'loaded' && <Text style={styles.note}>No friends yet. Share your code to add one.</Text>
           ) : (
-            // Only the rows fade in, not the panel.
             <Animated.View style={[styles.rowList, friendsFadeStyle]}>
               {friends.map((friend) => (
                 <View key={friend.id} style={styles.row}>
+                  <Avatar name={friend.displayName} url={avatarUrls[friend.userId]} />
                   <View style={styles.rowIdentity}>
-                    <BodyText style={styles.rowLabel} numberOfLines={1}>
+                    <Text style={styles.rowName} numberOfLines={1}>
                       {friend.displayName}
-                    </BodyText>
-                    {!!friend.friendCode && (
-                      <BodyText style={styles.rowCode} numberOfLines={1}>
-                        {friend.friendCode}
-                      </BodyText>
-                    )}
+                    </Text>
+                    {!!friend.friendCode && <Text style={styles.rowCode}>{friend.friendCode}</Text>}
                   </View>
-                  <View style={styles.rowActions}>
-                    <ActionButton label="Remove" tone="signal" onPress={() => handleRemoveFriend(friend)} />
-                    <ActionButton label="Block" tone="signal" onPress={() => handleBlockFriend(friend)} />
-                  </View>
+                  <PressableOpacity
+                    onPress={() => handleFriendMenu(friend)}
+                    hitSlop={6}
+                    accessibilityLabel={`More options for ${friend.displayName}`}
+                  >
+                    <GlassSurface radius={ROUND_BUTTON / 2} style={styles.roundButton}>
+                      <Ionicons name="ellipsis-horizontal" size={18} color={colors.textPrimary} />
+                    </GlassSurface>
+                  </PressableOpacity>
                 </View>
               ))}
             </Animated.View>
           )}
-        </Panel>
+        </GlassSurface>
 
-        {/* Most people never block anyone — an always-visible empty
-            section here would just be clutter, so this panel doesn't
-            exist at all until there's someone in it. */}
+        {/* Most people never block anyone, so this card only exists once
+            there's someone in it. */}
         {blocked.length > 0 && (
-          <Panel style={styles.panel} hue={todayHue}>
-            <Label>Blocked</Label>
+          <GlassSurface radius={24} style={styles.card}>
+            <Text style={styles.cardLabel}>Blocked</Text>
             {blocked.map((blockedUser) => (
               <View key={blockedUser.userId} style={styles.row}>
-                <BodyText style={styles.rowLabel}>{blockedUser.displayName}</BodyText>
-                <ActionButton label="Unblock" tone="neutral" onPress={() => handleUnblock(blockedUser)} />
+                <Avatar name={blockedUser.displayName} />
+                <Text style={[styles.rowName, styles.rowIdentity]} numberOfLines={1}>
+                  {blockedUser.displayName}
+                </Text>
+                <PressableOpacity onPress={() => handleUnblock(blockedUser)} accessibilityLabel={`Unblock ${blockedUser.displayName}`}>
+                  <Text style={styles.unblock}>Unblock</Text>
+                </PressableOpacity>
               </View>
             ))}
-          </Panel>
+          </GlassSurface>
         )}
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
-// A stand-in for one friend or request row while its list is loading.
-// Uses the real rows' own layout styles (row, rowIdentity, rowActions),
-// the real text styles for its line heights (rowLabel, and rowCode under
-// it for a friend row), and the real buttons' shapes for the right-hand
-// side (`actions` are those buttons' labels), so it takes the same space
-// as the row it stands in for. Hidden from VoiceOver, since there's
-// nothing to read yet.
-function PlaceholderRow({ actions, showCode = false }: { actions: string[]; showCode?: boolean }) {
+// A player's photo, or their initials, the same as on the roll call.
+function Avatar({ name, url }: { name: string; url?: string }) {
+  return <PlayerAvatar name={name} size={AVATAR_SIZE} url={url} />;
+}
+
+// A row's shape while loading, so nothing jumps when it arrives.
+function PlaceholderRow() {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.row} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <View style={[styles.avatar, styles.avatarPlaceholder]} />
       <View style={styles.rowIdentity}>
-        <PlaceholderBar width="50%" textStyle={styles.rowLabel} />
-        {showCode && <PlaceholderBar width="30%" textStyle={styles.rowCode} />}
-      </View>
-      <View style={styles.rowActions}>
-        {actions.map((label) => (
-          <ActionButtonPlaceholder key={label} label={label} />
-        ))}
+        <PlaceholderBar width="50%" textStyle={styles.rowName} />
+        <PlaceholderBar width="30%" textStyle={styles.rowCode} />
       </View>
     </View>
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  headerText: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: typeScale.value,
-  },
-  headerSpacer: {
-    width: 32,
-  },
-  scrollContent: {
-    paddingBottom: spacing.xxl,
-  },
-  panel: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-    gap: spacing.md,
-  },
-  code: {
-    fontSize: typeScale.specimen,
-    letterSpacing: -0.5,
-  },
-  note: {
-    color: colors.textMuted,
-  },
-  error: {
-    color: colors.signal,
-  },
-  success: {
-    color: colors.positive,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  buttonRow: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  // Keeps the code skeleton as wide as its sample code rather than
-  // stretching across the whole panel.
-  codePlaceholder: {
-    alignSelf: 'flex-start',
-  },
-  // The real code and button row are separate children of the panel, so
-  // they get the panel's gap between them. In the skeleton they share one
-  // wrapper (for a single VoiceOver label), so the same gap is added here.
-  codeButtonsPlaceholder: {
-    marginTop: spacing.md,
-  },
-  // The real rows sit inside one fading wrapper, so it repeats the panel's
-  // own gap between them (they used to be direct children of the panel).
-  rowList: {
-    gap: spacing.md,
-  },
-  sectionHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  // A small alert dot — the same restrained signal every other pending/
-  // live indicator in the app uses (the header's own manageBadge, the
-  // countdown/reminder live dots) — not a heavier filled count pill.
-  countBadge: {
-    width: 8,
-    height: 8,
-    borderRadius: radius.sm,
-    backgroundColor: colors.signal,
-  },
-  // Groups Incoming/Sent within the one merged Requests panel — a small
-  // sub-label rather than a whole separate boxed section.
-  requestGroup: {
-    gap: spacing.xs,
-  },
-  subLabel: {
-    marginTop: spacing.xs,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  // flex: 1 so this column (not rowActions) absorbs the row's available
-  // width — needed now that a long name has to truncate instead of
-  // pushing the Remove/Block buttons off an iPhone SE-width screen.
-  rowIdentity: {
-    flex: 1,
-    marginRight: spacing.sm,
-  },
-  rowLabel: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.button,
-  },
-  // Their friend code, under the name — small and muted, same role as
-  // friendCode style in app/friend/[id].tsx's header.
-  rowCode: {
-    color: colors.textMuted,
-    fontSize: typeScale.label,
-    marginTop: spacing.xs,
-  },
-  rowActions: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-    flexShrink: 0,
-  },
-});
+const ROUND_BUTTON = 36;
+const AVATAR_SIZE = 36;
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.md,
+    },
+    headerTitle: {
+      ...fonts.primaryMedium,
+      flex: 1,
+      fontSize: 17,
+      color: colors.textPrimary,
+      textAlign: 'center',
+    },
+    headerSpacer: {
+      width: 32,
+    },
+    content: {
+      paddingHorizontal: 22,
+      paddingTop: spacing.sm,
+      gap: spacing.lg,
+    },
+    card: {
+      padding: spacing.xl,
+      gap: spacing.lg,
+    },
+    cardLabel: {
+      ...fonts.primaryMedium,
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    code: {
+      ...fonts.mono,
+      fontSize: 36,
+      lineHeight: 44,
+      letterSpacing: 4,
+      color: colors.textPrimary,
+    },
+    codePlaceholder: {
+      alignSelf: 'flex-start',
+    },
+    buttonRow: {
+      flexDirection: 'row',
+      gap: spacing.md,
+    },
+    halfButton: {
+      flex: 1,
+    },
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    countDot: {
+      width: 8,
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: colors.signal,
+    },
+    rowList: {
+      gap: spacing.md,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+      minHeight: 44,
+    },
+    rowIdentity: {
+      flex: 1,
+      gap: 2,
+    },
+    rowName: {
+      ...fonts.primaryMedium,
+      fontSize: 16,
+      color: colors.textPrimary,
+    },
+    rowMeta: {
+      ...fonts.primary,
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    rowCode: {
+      ...fonts.mono,
+      fontSize: 12,
+      letterSpacing: 1,
+      color: colors.textMuted,
+    },
+    avatar: {
+      width: AVATAR_SIZE,
+      height: AVATAR_SIZE,
+      borderRadius: AVATAR_SIZE / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.textPrimary + '14',
+      borderWidth: 1,
+      borderColor: colors.textPrimary + '1F',
+    },
+    avatarPlaceholder: {
+      backgroundColor: colors.placeholder,
+      borderWidth: 0,
+    },
+    avatarText: {
+      ...fonts.primaryMedium,
+      fontSize: 13,
+      color: colors.textPrimary,
+    },
+    roundButton: {
+      width: ROUND_BUTTON,
+      height: ROUND_BUTTON,
+      borderRadius: ROUND_BUTTON / 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    acceptButton: {
+      backgroundColor: colors.positive,
+    },
+    unblock: {
+      ...fonts.primaryMedium,
+      fontSize: 14,
+      color: colors.textMuted,
+      paddingHorizontal: spacing.sm,
+      paddingVertical: spacing.sm,
+    },
+    note: {
+      ...fonts.primary,
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    error: {
+      ...fonts.primary,
+      fontSize: 15,
+      color: colors.signal,
+    },
+    success: {
+      ...fonts.primary,
+      fontSize: 15,
+      color: colors.positive,
+    },
+    buttonDisabled: {
+      opacity: 0.5,
+    },
+  });

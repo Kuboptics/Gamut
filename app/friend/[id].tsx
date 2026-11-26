@@ -2,145 +2,69 @@ import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AmbientBackground } from '../../components/AmbientBackground';
+import { Avatar } from '../../components/Avatar';
 import { BackButton } from '../../components/BackButton';
-import { BodyText } from '../../components/BodyText';
-import { DiamondIcon } from '../../components/DiamondIcon';
 import { FlameIcon } from '../../components/FlameIcon';
-import { HeroText } from '../../components/HeroText';
-import { Label } from '../../components/Label';
-import { MedalIcon } from '../../components/MedalIcon';
-import { Panel } from '../../components/Panel';
+import { GlassSurface } from '../../components/GlassSurface';
+import { Medal } from '../../components/Medal';
+import { MedalProgress } from '../../components/MedalProgress';
 import { PressableOpacity } from '../../components/PressableOpacity';
-import { ReadoutText } from '../../components/ReadoutText';
-import { StatusDot } from '../../components/StatusDot';
-import { motionDuration, motionEasing } from '../../constants/motion';
-import { fonts, radius, spacing, typeScale, type ThemeColors } from '../../constants/theme';
+import { motionEasing, motionReduceMotion } from '../../constants/motion';
+import { fonts, spacing, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
-import { PASS_THRESHOLD } from '../../context/RoundContext';
+import { useHistory, type DayRecord } from '../../context/HistoryContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
+import { useAvatarUrls } from '../../lib/avatars';
+import { badgeForPoints, cycleInfo, cyclePoints, type Badge } from '../../lib/cycle';
+import { getDailyTarget } from '../../lib/dailyColor';
 import { blockUser, removeFriend } from '../../lib/friends';
-import { fetchFriendHistory, type FriendDay, type FriendHistory } from '../../lib/friendProfile';
+import { fetchFriendHistory, type FriendHistory } from '../../lib/friendProfile';
+import { todayKey } from '../../lib/streak';
 
-// Parses a "YYYY-MM-DD" key back into a local-time Date — same helper as
-// app/day-detail.tsx (building the Date from its parts, not
-// `new Date(dateKey)`, avoids a timezone shift landing on the wrong
-// calendar day). Small enough that duplicating it here beats pulling it
-// into a shared module for one extra caller.
-function parseDateKey(dateKey: string): Date {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  return new Date(year, month - 1, day);
+// The page margin from the Afterlight design.
+const MARGIN = 22;
+// The most past medals shown, newest first.
+const PAST_MEDALS_SHOWN = 6;
+const AVATAR_SIZE = 72;
+
+// A day's average, rounded the same way the result screen does.
+function dayAverage(record: DayRecord): number {
+  if (record.scores.length === 0) return 0;
+  return Math.round(record.scores.reduce((sum, score) => sum + score, 0) / record.scores.length);
 }
 
-function formatDateLabel(dateKey: string): string {
-  return parseDateKey(dateKey).toLocaleDateString('en-US', {
-    month: 'long',
-    day: 'numeric',
-    year: 'numeric',
-  });
+function enterRise(delay: number) {
+  return FadeInDown.duration(360).delay(delay).easing(motionEasing).reduceMotion(motionReduceMotion);
 }
 
-// A compact "Jul 25" form (no year) for the summary card's Best Day
-// column label — short month, unlike formatDateLabel's full
-// "July 25, 2026", so "Best Day · Jul 25" fits one column's width.
-function formatMonthDayLabel(dateKey: string): string {
-  return parseDateKey(dateKey).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-}
-
-// The four score-based tiers the summary card's medal badge shows,
-// keyed to the overall-average value (not to leaderboard rank — see
-// colors.medalGold/Silver/Bronze in constants/theme.ts, which mark
-// leaderboard *position* and are a deliberately different, separate
-// palette from these). `icon` is just this semantic tag, not a specific
-// glyph name — see TierIcon below for which family/name each renders as.
-// `min` doubles as both the threshold medalForAverage checks against and
-// the number TierKeyModal's interval text below is written around — one
-// list, so the four cutoffs can't drift out of sync between the badge
-// and the key.
-//
-// colorToken: which theme color each tier uses (colors.tierDiamond and
-// so on in constants/theme.ts). The theme holds a separate dark and
-// light value for each, because these render as text/icon color, and
-// the Progress tab's badge ladder uses the same tokens so the two can't
-// drift apart.
-type MedalTier = {
-  label: string;
-  interval: string;
-  colorToken: 'tierDiamond' | 'tierGold' | 'tierSilver' | 'tierBronze';
-  icon: 'diamond' | 'medal';
-  min: number;
-};
-
-// Ordered highest cutoff first — medalForAverage below relies on that
-// order to find the first (i.e. highest) tier an average qualifies for.
-const MEDAL_TIERS: MedalTier[] = [
-  { label: 'Diamond', interval: '70% and above', colorToken: 'tierDiamond', icon: 'diamond', min: 70 },
-  { label: 'Gold', interval: '60–69%', colorToken: 'tierGold', icon: 'medal', min: 60 },
-  { label: 'Silver', interval: '50–59%', colorToken: 'tierSilver', icon: 'medal', min: 50 },
-  { label: 'Bronze', interval: 'Below 50%', colorToken: 'tierBronze', icon: 'medal', min: 0 },
-];
-
-function medalForAverage(average: number): MedalTier {
-  return MEDAL_TIERS.find((tier) => average >= tier.min) ?? MEDAL_TIERS[MEDAL_TIERS.length - 1];
-}
-
-function tierColor(tier: MedalTier, colors: ThemeColors): string {
-  return colors[tier.colorToken];
-}
-
-// Renders the right glyph for a tier — DiamondIcon/MedalIcon are local
-// react-native-svg components built from Tabler Icons' outline SVGs
-// (see their own files for the source/license note), not an
-// @expo/vector-icons font glyph. Flame stays Ionicons/FlameIcon
-// unchanged; only these two moved to Tabler.
-function TierIcon({ icon, size, color }: { icon: MedalTier['icon']; size: number; color: string }) {
-  if (icon === 'diamond') return <DiamondIcon size={size} color={color} />;
-  return <MedalIcon size={size} color={color} />;
-}
-
-// Read-only history for one player — every day they've played, newest
-// first. Reused for both a friend's row and your own row on the Friends
-// leaderboard (see app/(tabs)/friends.tsx) — fetchFriendHistory takes
-// any user id, so the only thing that differs for "your own" case is
-// which controls show below. Nothing here writes to round_results;
-// there's no submit path on this screen.
+// A friend's profile (or your own, from your row on the roll call): kept
+// to what matters this cycle. Who they are, today's round, their medal
+// progress, how you compare with them this cycle, the medals they earned
+// in past cycles, and their streak. Friends can be removed or blocked from the
+// "more" menu.
 export default function FriendProfileScreen() {
-  // requestId is the friend_requests row id for this player (see
-  // lib/friends.ts's removeFriend) — passed through by the leaderboard's
-  // tap handler when it has one. It's absent when viewing your own row
-  // (you're never your own friend_requests row) or, harmlessly, if the
-  // friends list was momentarily out of sync when the tap fired — either
-  // way, no requestId just means the header's remove control can't do
-  // anything, so it stays hidden (see the header's trailing slot below).
-  const { id, requestId } = useLocalSearchParams<{ id: string; requestId?: string }>();
+  const { id, requestId } = useLocalSearchParams<{
+    id: string;
+    requestId?: string;
+  }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const isOwnProfile = id === user?.id;
+  const todayTarget = getDailyTarget();
 
-  // null = still loading. One combined object now that the summary strip
-  // needs streak/average/best alongside days — all four arrive from the
-  // same fetch and are only ever used together, unlike the header title
-  // (displayName), which used to be tracked separately for no real reason.
   const [history, setHistory] = useState<FriendHistory | null>(null);
+  const avatarUrls = useAvatarUrls(id ? [id] : [], history);
   const [loadError, setLoadError] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
-  // Refetches every time this screen gains focus — matches the same
-  // useFocusEffect(refresh) pattern app/(tabs)/friends.tsx and
-  // app/friends/manage.tsx already use, rather than a one-shot load, so
-  // new photos/scores/streak/average always show up on return (e.g. after
-  // a friend plays while you're elsewhere in the app, or after your own
-  // Submit). On the very first focus `history` is still null, so the
-  // full-screen spinner below shows; on every focus after that, the old
-  // data stays on screen (no spinner, no flash to empty) until the fresh
-  // fetch resolves and silently replaces it — the same "just refetch and
-  // swap in the result" behavior the Friends tab's own refresh already
-  // has, with no separate "refreshing" indicator of its own.
   useFocusEffect(
     useCallback(() => {
       if (!id) return;
@@ -160,15 +84,7 @@ export default function FriendProfileScreen() {
   );
 
   const displayName = history?.displayName ?? '';
-  const friendCode = history?.friendCode ?? null;
-  const days = history?.days ?? null;
 
-  // Reuses lib/friends.ts's removeFriend — same confirmation copy as the
-  // leaderboard's long-press and app/friends/manage.tsx's Remove button,
-  // just triggered from here instead. On success, navigating back to the
-  // Friends tab is enough to refresh it: that screen already refetches on
-  // every focus (see its useFocusEffect(refresh)), so there's no need for
-  // a second refresh mechanism here.
   function handleRemove() {
     if (!requestId) return;
     Alert.alert(`Remove ${displayName}?`, "You'll need to add each other again to reconnect.", [
@@ -189,11 +105,6 @@ export default function FriendProfileScreen() {
     ]);
   }
 
-  // Blocking is heavier than removing — it also ends the friendship (see
-  // lib/friends.ts's blockUser) — so it gets its own confirmation with
-  // both consequences spelled out, same copy as app/friends/manage.tsx's
-  // block confirmation, rather than folding straight into the ⋯ menu's
-  // own "Block" choice above.
   function handleBlock() {
     if (!requestId || !user) return;
     Alert.alert(
@@ -218,9 +129,7 @@ export default function FriendProfileScreen() {
     );
   }
 
-  // The header's ⋯ control — was a direct shortcut to handleRemove, now
-  // a small menu since there are two destructive choices to offer.
-  function handleManage() {
+  function handleMore() {
     Alert.alert(displayName, undefined, [
       { text: 'Remove friend', style: 'destructive', onPress: handleRemove },
       { text: 'Block', style: 'destructive', onPress: handleBlock },
@@ -229,556 +138,450 @@ export default function FriendProfileScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
+    <View style={styles.screen}>
+      <AmbientBackground hex={todayTarget.hex} />
+      <View style={[styles.header, { paddingTop: insets.top + spacing.sm }]}>
         <BackButton />
-        <View style={styles.headerText}>
-          <HeroText style={styles.title} numberOfLines={1}>
-            {displayName}
-          </HeroText>
-          {!!friendCode && (
-            <ReadoutText style={styles.friendCode} numberOfLines={1}>
-              {friendCode}
-            </ReadoutText>
-          )}
-        </View>
-        {/* Trailing slot, scoped to this screen's own header row (not the
-            shared AppHeader — that component has no trailing slot and
-            only renders on the tab-root screens). Only ever the Remove/
-            Block menu, and only for a friend's profile — see
-            isOwnProfile/requestId below. Same fixed 32x32 box as the
-            plain spacer it replaces, so the title stays centered either
-            way. */}
         {!isOwnProfile && requestId ? (
-          <PressableOpacity style={styles.headerAction} hitSlop={8} onPress={handleManage}>
-            <Ionicons name="ellipsis-horizontal" size={20} color={colors.textMuted} />
+          <PressableOpacity onPress={handleMore} hitSlop={6} accessibilityLabel="More options">
+            <GlassSurface radius={18} style={styles.moreButton}>
+              <Ionicons name="ellipsis-horizontal" size={18} color={colors.textPrimary} />
+            </GlassSurface>
           </PressableOpacity>
         ) : (
-          <View style={styles.headerSpacer} />
+          <View style={styles.moreButton} />
         )}
       </View>
 
-      {removeError && <BodyText style={styles.removeErrorText}>{removeError}</BodyText>}
+      {removeError && <Text style={styles.errorBanner}>{removeError}</Text>}
 
       {loadError ? (
         <View style={styles.centerBody}>
-          <Panel style={styles.messagePanel}>
-            <BodyText style={styles.error}>{"Couldn't load this friend's history."}</BodyText>
-          </Panel>
+          <GlassSurface radius={20} style={styles.messageCard}>
+            <Text style={styles.error}>Couldn&apos;t load this profile.</Text>
+          </GlassSurface>
         </View>
-      ) : days === null ? (
+      ) : history === null ? (
         <View style={styles.centerBody}>
           <ActivityIndicator color={colors.textMuted} />
         </View>
-      ) : days.length === 0 ? (
-        <View style={styles.centerBody}>
-          <Panel style={styles.messagePanel}>
-            <Label>No rounds yet</Label>
-          </Panel>
-        </View>
       ) : (
-        <ScrollView contentContainerStyle={styles.scrollContent}>
-          {history && <SummaryCard history={history} isOwnProfile={isOwnProfile} />}
-          {days.map((day) => (
-            <DayPanel key={day.dateKey} day={day} />
-          ))}
-        </ScrollView>
+        <ProfileBody
+          history={history}
+          isOwnProfile={isOwnProfile}
+          bottomInset={insets.bottom}
+          avatarUrl={id ? avatarUrls[id] : undefined}
+        />
       )}
-    </SafeAreaView>
+    </View>
   );
 }
 
-// The profile's one summary card. Top section: overall average as the
-// hero (left half, plain white — pass-green stays reserved for the best
-// day below) beside a medal badge keyed to that same average (right
-// half). A hairline, then a bottom row: best day (small swatch + green
-// score + date) and streak (flame) side by side. Renders nothing when
-// there's no best day — i.e. no days at all — since the screen's own
-// empty state (days.length === 0) already covers that case with its own
-// "No rounds yet" panel; this is just a defensive match for
-// FriendHistory's `best`/`average` types being nullable. No hue tint on
-// the card itself (unlike DayPanel below), since it spans every day
-// rather than belonging to one.
-function SummaryCard({ history, isOwnProfile }: { history: FriendHistory; isOwnProfile: boolean }) {
-  // Hooks must run before any early return below (Rules of Hooks) — this
-  // is the only state this card needs, and it's fully local to here: the
-  // modal's open/closed-ness has no bearing on anything outside this
-  // component.
-  const [tierModalVisible, setTierModalVisible] = useState(false);
-  const { colors } = useTheme();
-  const styles = useThemedStyles(makeStyles);
-
-  if (!history.best || history.average === null) return null;
-  const tier = medalForAverage(history.average);
-  const resolvedTierColor = tierColor(tier, colors);
-
-  return (
-    <Panel style={styles.summaryCard}>
-      <View style={styles.topSection}>
-        <View style={styles.heroColumn}>
-          <Label>Overall average</Label>
-          <HeroText style={styles.heroValue}>{history.average}%</HeroText>
-          <Label>Across every shot</Label>
-        </View>
-        <View style={styles.topDivider} />
-        {/* Tappable: opens the tier key below. Press feedback comes from
-            PressableOpacity's usual dim/scale; the small info glyph
-            corner-anchored in this cell's top-right is the second, static
-            hint that this cell (unlike heroColumn beside it) does
-            something when tapped — the whole cell is still the tap
-            target, not just the glyph itself. */}
-        <PressableOpacity style={styles.medalColumn} onPress={() => setTierModalVisible(true)}>
-          <Ionicons
-            name="information-circle-outline"
-            size={12}
-            color={colors.textMuted}
-            style={styles.medalInfoIcon}
-          />
-          {/* 36 (up from 28) — this badge is the card's one focal medal/
-              diamond moment, so it reads more prominent than the same
-              glyph reused compactly in each TierKeyModal row below
-              (still 22 there — left alone; a matching bump there
-              crowded the two-line text next to it in a plain list row,
-              where the summary badge has a whole cell to itself). */}
-          <TierIcon icon={tier.icon} size={36} color={resolvedTierColor} />
-          <Label style={{ color: resolvedTierColor }}>{tier.label}</Label>
-        </PressableOpacity>
-      </View>
-
-      <View style={styles.summaryDivider} />
-
-      <View style={styles.summaryBottomRow}>
-        <View style={styles.summaryColumn}>
-          <View style={styles.bestDayRow}>
-            <View style={[styles.bestDaySwatch, { backgroundColor: history.best.hex }]} />
-            <HeroText style={styles.bestDayValue}>{history.best.average}%</HeroText>
-          </View>
-          <Label>Best day · {formatMonthDayLabel(history.best.dateKey)}</Label>
-        </View>
-        <View style={styles.summaryColumnDivider} />
-        <View style={styles.summaryColumn}>
-          <View style={styles.streakRow}>
-            <FlameIcon size={20} />
-            <HeroText style={styles.streakValue}>{history.streak}</HeroText>
-          </View>
-          <Label>Day streak</Label>
-        </View>
-      </View>
-
-      {/* Modal renders in its own native layer regardless of where it
-          sits in this JSX tree — placed last here just for readability. */}
-      <TierKeyModal
-        visible={tierModalVisible}
-        onClose={() => setTierModalVisible(false)}
-        currentTier={tier}
-        isOwnProfile={isOwnProfile}
-      />
-    </Panel>
-  );
-}
-
-type TierKeyModalProps = {
-  visible: boolean;
-  onClose: () => void;
-  currentTier: MedalTier;
-  // Gates the "You" marker below — without this, the marker just found
-  // whichever row matched `currentTier` regardless of whose profile that
-  // was, mislabeling a friend's tier as "You" on a friend's profile. See
-  // FriendProfileScreen's own isOwnProfile (id === user?.id) — this is
-  // that same value, threaded down through SummaryCard.
+function ProfileBody({
+  history,
+  isOwnProfile,
+  bottomInset,
+  avatarUrl,
+}: {
+  history: FriendHistory;
   isOwnProfile: boolean;
-};
-
-// The tier key — opened by tapping the medal badge above. Same dismiss
-// shape as components/IntroModal.tsx, this app's only other simple
-// (non-photo-viewer) modal: a Reanimated fade-in backdrop, a tap-anywhere-
-// on-the-backdrop-to-close Pressable behind the card, plus an explicit
-// close (×) control in the card's own header — two ways to dismiss, as
-// asked for. Kept as one plain `visible` boolean owned by SummaryCard
-// above; nothing about this modal's state is shared with the rest of the
-// screen.
-function TierKeyModal({ visible, onClose, currentTier, isOwnProfile }: TierKeyModalProps) {
-  const { colors, scheme } = useTheme();
+  bottomInset: number;
+  avatarUrl?: string;
+}) {
   const styles = useThemedStyles(makeStyles);
-  return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose} statusBarTranslucent>
-      <Animated.View
-        entering={FadeIn.duration(motionDuration.base).easing(motionEasing)}
-        style={[styles.tierModalBackdrop, scheme === 'light' && styles.tierModalBackdropLight]}
-      >
-        <Pressable style={StyleSheet.absoluteFillObject} onPress={onClose} />
-        <Panel style={styles.tierModalCard}>
-          <View style={styles.tierModalHeader}>
-            <HeroText style={styles.tierModalTitle}>Tiers</HeroText>
-            <PressableOpacity style={styles.tierModalClose} hitSlop={8} onPress={onClose}>
-              <Ionicons name="close" size={22} color={colors.textMuted} />
-            </PressableOpacity>
-          </View>
+  const { colors } = useTheme();
+  const today = todayKey();
+  const { cycleNumber, daysLeft } = cycleInfo(today);
+  const todayHex = getDailyTarget().hex;
+  const { history: myHistory } = useHistory();
 
-          {MEDAL_TIERS.map((tier) => {
-            const isCurrent = isOwnProfile && tier.label === currentTier.label;
-            return (
-              <View key={tier.label} style={[styles.tierRow, isCurrent && styles.tierRowCurrent]}>
-                <TierIcon icon={tier.icon} size={22} color={tierColor(tier, colors)} />
-                <View style={styles.tierRowText}>
-                  <BodyText style={styles.tierRowLabel}>{tier.label}</BodyText>
-                  <Label>{tier.interval}</Label>
-                </View>
-                {isCurrent && <Label style={styles.tierYou}>You</Label>}
-              </View>
-            );
-          })}
-        </Panel>
+  const rows = history.days.map((day) => ({
+    date_key: day.dateKey,
+    average: day.average,
+  }));
+  const dayByKey = new Map(history.days.map((day) => [day.dateKey, day]));
+  const points = cyclePoints(rows, cycleNumber);
+  const { startKey } = cycleInfo(today);
+  const playedThisCycle = history.days.filter((day) => day.dateKey >= startKey && day.dateKey <= today).length;
+  const todayDay = dayByKey.get(today);
+
+  // You and them this cycle, as of today: whoever has more cycle points
+  // is ahead.
+  const myRows = Object.entries(myHistory).map(([dateKey, record]) => ({
+    date_key: dateKey,
+    average: dayAverage(record),
+  }));
+  const myPoints = cyclePoints(myRows, cycleNumber);
+  const pointsTotal = myPoints + points;
+  const myShare = pointsTotal > 0 ? myPoints / pointsTotal : 0.5;
+  const lead = Math.abs(myPoints - points);
+  const leader: 'you' | 'them' | 'tie' = myPoints > points ? 'you' : points > myPoints ? 'them' : 'tie';
+  const verdict =
+    pointsTotal === 0
+      ? 'No points for either of you yet this cycle.'
+      : leader === 'tie'
+        ? "You're tied."
+        : `${leader === 'you' ? "You're" : `${history.displayName} is`} ahead by ${lead.toLocaleString('en-US')} ${lead === 1 ? 'point' : 'points'}.`;
+
+  // The medal earned in each finished cycle, newest first, judged by that
+  // cycle's own thresholds. Cycles without a medal are left out.
+  const pastMedals: { cycle: number; badge: Badge }[] = [];
+  for (let cycle = cycleNumber - 1; cycle >= 1; cycle -= 1) {
+    const badge = badgeForPoints(cyclePoints(rows, cycle), cycle);
+    if (badge) pastMedals.push({ cycle, badge });
+  }
+
+  return (
+    <ScrollView
+      contentInsetAdjustmentBehavior="never"
+      contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + bottomInset }]}
+    >
+      {/* Who */}
+      <Animated.View style={styles.identity} entering={enterRise(0)}>
+        <Avatar
+          name={history.displayName}
+          size={AVATAR_SIZE}
+          url={avatarUrl}
+          ringColor={isOwnProfile ? todayHex : undefined}
+          style={styles.avatar}
+        />
+        <Text style={styles.name} numberOfLines={1}>
+          {isOwnProfile ? 'You' : history.displayName}
+        </Text>
+        {!!history.friendCode && <Text style={styles.code}>{history.friendCode}</Text>}
+        <GlassSurface radius={16} style={styles.todayPill}>
+          {todayDay ? (
+            <Text style={styles.todayText}>
+              Today · {todayDay.average}/100{' '}
+              <Text
+                style={{
+                  color: todayDay.outcome === 'passed' ? colors.positive : colors.signal,
+                }}
+              >
+                {todayDay.outcome === 'passed' ? 'Pass' : 'Fail'}
+              </Text>
+            </Text>
+          ) : (
+            <Text style={styles.todayText}>Today · Not played</Text>
+          )}
+        </GlassSurface>
       </Animated.View>
-    </Modal>
-  );
-}
 
-// One day's round, shown fully inline (no tap-to-expand for v1). Tinted
-// with that day's own hue via Panel — same pattern day-detail.tsx uses
-// for a past day's record, not today's live target hue.
-function DayPanel({ day }: { day: FriendDay }) {
-  const styles = useThemedStyles(makeStyles);
-  const passed = day.outcome === 'passed';
-  const verdictStyle = passed ? styles.pass : styles.fail;
+      {/* This cycle's medal progress */}
+      <Animated.View entering={enterRise(60)}>
+        <MedalProgress
+          points={points}
+          playedCount={playedThisCycle}
+          availableDays={daysLeft + (todayDay ? 0 : 1)}
+          hex={todayHex}
+          who={isOwnProfile ? 'you' : 'them'}
+        />
+      </Animated.View>
 
-  return (
-    <Panel style={styles.dayPanel} hue={day.hue}>
-      <View style={styles.dayHeader}>
-        <View style={styles.dayHeaderLeft}>
-          <BodyText style={styles.dateLabel}>{formatDateLabel(day.dateKey)}</BodyText>
-          <Label>
-            {day.colorName} · {day.hex}
-          </Label>
-        </View>
-        <View style={styles.averageBlock}>
-          <ReadoutText style={[styles.average, verdictStyle]}>{day.average}%</ReadoutText>
-          <Label style={verdictStyle}>{passed ? 'Pass' : 'Fail'}</Label>
-        </View>
-      </View>
-
-      <View style={styles.scoreList}>
-        {day.scores.map((score, index) => (
-          <View key={index} style={styles.scoreRow}>
-            <Label>Shot {index + 1}</Label>
-            <View style={styles.scoreRowRight}>
-              <BodyText style={styles.scoreValue}>{score}%</BodyText>
-              <StatusDot passed={score >= PASS_THRESHOLD} />
+      {/* You and them this cycle */}
+      {!isOwnProfile && (
+        <Animated.View style={styles.section} entering={enterRise(120)}>
+          <Text style={styles.sectionLabel}>Cycle {cycleNumber} so far</Text>
+          <GlassSurface radius={20} style={styles.versusCard}>
+            <View style={styles.versusRow}>
+              <VersusSide
+                name="You"
+                points={myPoints}
+                outcome={pointsTotal === 0 ? 'tie' : leader === 'you' ? 'ahead' : leader === 'tie' ? 'tie' : 'behind'}
+              />
+              <VersusSide
+                name={history.displayName}
+                points={points}
+                outcome={pointsTotal === 0 ? 'tie' : leader === 'them' ? 'ahead' : leader === 'tie' ? 'tie' : 'behind'}
+                alignEnd
+              />
             </View>
+            <View style={styles.versusBar}>
+              <View
+                style={{
+                  flex: Math.max(0.02, myShare),
+                  backgroundColor: todayHex,
+                }}
+              />
+              <View
+                style={{
+                  flex: Math.max(0.02, 1 - myShare),
+                  backgroundColor: colors.textPrimary + '40',
+                }}
+              />
+            </View>
+            <Text style={styles.versusNote}>{verdict}</Text>
+          </GlassSurface>
+        </Animated.View>
+      )}
+
+      {/* Past medals */}
+      <Animated.View style={styles.section} entering={enterRise(180)}>
+        <Text style={styles.sectionLabel}>Past medals</Text>
+        {pastMedals.length === 0 ? (
+          <Text style={styles.note}>No medals yet. They are awarded at the end of each cycle.</Text>
+        ) : (
+          <View style={styles.medalRow}>
+            {pastMedals.slice(0, PAST_MEDALS_SHOWN).map((medal) => (
+              <View
+                key={medal.cycle}
+                style={styles.medalCell}
+                accessibilityLabel={`Cycle ${medal.cycle}, ${medal.badge}`}
+              >
+                <Medal badge={medal.badge} size={40} earned />
+                <Text style={styles.medalCycle}>Cycle {medal.cycle}</Text>
+              </View>
+            ))}
           </View>
-        ))}
-      </View>
-    </Panel>
+        )}
+      </Animated.View>
+
+      {/* Streak and days played */}
+      <Animated.View entering={enterRise(240)}>
+        <GlassSurface radius={20} style={styles.statsBar}>
+          <View style={styles.stat}>
+            <FlameIcon size={16} dimmed={history.streak === 0} />
+            <Text style={styles.statText}>{history.streak} day streak</Text>
+          </View>
+          <View style={styles.statDivider} />
+          <View style={styles.stat}>
+            <Text style={styles.statText}>
+              {history.days.length}{' '}
+              <Text style={styles.statDim}>{history.days.length === 1 ? 'day' : 'days'} played</Text>
+            </Text>
+          </View>
+        </GlassSurface>
+      </Animated.View>
+    </ScrollView>
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  headerText: {
-    flex: 1,
-    alignItems: 'center',
-    paddingHorizontal: spacing.sm,
-  },
-  title: {
-    fontSize: typeScale.value,
-  },
-  // Their friend code, shown under the name — muted so it doesn't compete
-  // with the title, same ReadoutText treatment "Your Code" uses on
-  // app/friends/manage.tsx, just smaller to fit this header row.
-  friendCode: {
-    fontSize: typeScale.button,
-    color: colors.textMuted,
-    marginTop: spacing.xs,
-  },
-  // Balances the BackButton on the left so the title stays visually
-  // centered — same trick as app/day-detail.tsx's header. Rendered in
-  // place of headerAction below whenever there's no remove control to
-  // show (your own profile, or a friend row with no requestId), so the
-  // header's width is identical either way.
-  headerSpacer: {
-    width: 32,
-  },
-  // Same fixed 32x32 box as BackButton and headerSpacer, so nothing
-  // shifts when this replaces the plain spacer for a friend's profile.
-  headerAction: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  centerBody: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  messagePanel: {
-    marginHorizontal: spacing.lg,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-  },
-  error: {
-    color: colors.signal,
-  },
-  scrollContent: {
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    paddingBottom: spacing.xxl,
-  },
-  // No hue prop, unlike dayPanel below — this spans every day, not one.
-  summaryCard: {
-    marginBottom: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    gap: spacing.md,
-  },
-  // gap (not per-side padding) puts even breathing room on both sides of
-  // topDivider regardless of which half is narrower.
-  topSection: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  // Left-aligned — same established left edge the rest of the card uses,
-  // unlike medalColumn beside it, which the brief calls out as centered.
-  heroColumn: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-  },
-  // The hero number itself: HeroText's own base color (colors.textPrimary,
-  // i.e. plain white) is left untouched here — no color override — since
-  // pass-green is reserved for the best-day score below.
-  heroValue: {
-    fontSize: typeScale.specimen,
-    letterSpacing: -0.5,
-    fontVariant: ['tabular-nums'],
-  },
-  // Faint vertical hairline splitting the top section in two — same
-  // color as every other divider in this card (colors.border).
-  topDivider: {
-    width: StyleSheet.hairlineWidth,
-    alignSelf: 'stretch',
-    backgroundColor: colors.border,
-  },
-  // position: relative so medalInfoIcon below can anchor to this cell's
-  // own corner rather than the card's. paddingTop pushes the icon+label
-  // stack down from the box's top edge — medalInfoIcon (top: 0, absolute)
-  // stays pinned to that edge regardless, so this is what actually keeps
-  // clearance between the corner glyph and the (now-larger, size 36)
-  // medal/diamond icon beneath it, rather than the two overlapping.
-  medalColumn: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xs,
-    position: 'relative',
-    paddingTop: spacing.sm,
-  },
-  medalInfoIcon: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-  },
-  // Same shape as components/IntroModal.tsx's backdrop — centered card
-  // over a dimmed scrim, tappable anywhere to close.
-  tierModalBackdrop: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    backgroundColor: 'rgba(0, 0, 0, 0.7)',
-    padding: spacing.xl,
-  },
-  // The same 0.7 black scrim reads much heavier on a light screen than
-  // on a dark one (it's dimming a near-white backdrop down to mid-gray,
-  // not a near-black one down to a slightly different near-black) — a
-  // lower opacity here keeps the perceived "dim, don't black out" weight
-  // closer to how the dark-mode scrim actually reads. Applied as an
-  // override on top of tierModalBackdrop above (unchanged) rather than
-  // a second full style, so dark mode stays byte-for-byte as it was.
-  tierModalBackdropLight: {
-    backgroundColor: 'rgba(0, 0, 0, 0.4)',
-  },
-  tierModalCard: {
-    width: '100%',
-    maxWidth: 340,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-    gap: spacing.md,
-  },
-  tierModalHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.xs,
-  },
-  tierModalTitle: {
-    fontSize: typeScale.specimen,
-    letterSpacing: -0.5,
-  },
-  tierModalClose: {
-    width: 32,
-    height: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  tierRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.sm,
-    borderRadius: radius.sm,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  // The player's own current tier — a subtle fill, same restrained
-  // treatment the leaderboard's own rank-1 row uses (border/background
-  // tint, no shadow/elevation), just neutral here rather than gold since
-  // this is "your position", not a rank medal.
-  tierRowCurrent: {
-    backgroundColor: colors.secondarySurface,
-    borderTopColor: 'transparent',
-  },
-  tierRowText: {
-    flex: 1,
-    gap: spacing.xs,
-  },
-  tierRowLabel: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.button,
-  },
-  tierYou: {
-    color: colors.textPrimary,
-  },
-  summaryDivider: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.border,
-  },
-  // gap (not per-column padding) puts even breathing room on both sides
-  // of summaryColumnDivider regardless of which column is narrower.
-  summaryBottomRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  // flex-start so every line in a column — number and label alike —
-  // starts at that column's own left edge, same axis the hero above uses.
-  summaryColumn: {
-    flex: 1,
-    alignItems: 'flex-start',
-    gap: spacing.xs,
-  },
-  summaryColumnDivider: {
-    width: StyleSheet.hairlineWidth,
-    alignSelf: 'stretch',
-    backgroundColor: colors.border,
-  },
-  bestDayRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  // Small, unlike the old hero-sized swatch this card used to have — a
-  // secondary column badge now, alongside the streak column's flame, not
-  // the card's main specimen. Real game color content (like ColorSwatch
-  // elsewhere), not Panel's muted day-tint chrome.
-  bestDaySwatch: {
-    width: 20,
-    height: 20,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  bestDayValue: {
-    fontSize: typeScale.value,
-    letterSpacing: -0.5,
-    fontVariant: ['tabular-nums'],
-    color: colors.positive,
-  },
-  streakRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  streakValue: {
-    fontSize: typeScale.value,
-    letterSpacing: -0.5,
-    fontVariant: ['tabular-nums'],
-  },
-  // Layout only — surface fill/border/radius come from Panel, tinted per
-  // day via its hue prop.
-  dayPanel: {
-    marginBottom: spacing.md,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    gap: spacing.md,
-  },
-  dayHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    justifyContent: 'space-between',
-  },
-  dayHeaderLeft: {
-    gap: spacing.xs,
-  },
-  dateLabel: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.button,
-  },
-  averageBlock: {
-    alignItems: 'flex-end',
-    gap: spacing.xs,
-  },
-  average: {
-    fontSize: typeScale.value,
-  },
-  pass: {
-    color: colors.positive,
-  },
-  fail: {
-    color: colors.signal,
-  },
-  scoreList: {
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
-  },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.sm,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  scoreRowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  scoreValue: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.value,
-    fontVariant: ['tabular-nums'],
-  },
-  // Shown right under the header when a remove attempt (triggered from
-  // the header's trailing control) fails — same destructive red as every
-  // other error text in the app (colors.signal).
-  removeErrorText: {
-    ...fonts.primary,
-    fontSize: typeScale.button,
-    color: colors.signal,
-    textAlign: 'center',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-});
+// One player's side of the rivalry card: their name with a tick when
+// ahead or a cross when behind, and their cycle points.
+function VersusSide({
+  name,
+  points,
+  outcome,
+  alignEnd = false,
+}: {
+  name: string;
+  points: number;
+  outcome: 'ahead' | 'behind' | 'tie';
+  alignEnd?: boolean;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const icon =
+    outcome === 'ahead' ? (
+      <Ionicons name="checkmark-circle" size={18} color={colors.positive} />
+    ) : outcome === 'behind' ? (
+      <Ionicons name="close-circle" size={18} color={colors.signal} />
+    ) : null;
+  const label = outcome === 'ahead' ? 'ahead' : outcome === 'behind' ? 'behind' : 'tied';
+  return (
+    <View
+      style={[styles.versusSide, alignEnd && styles.versusSideRight]}
+      accessible
+      accessibilityLabel={`${name}, ${points} points, ${label}`}
+    >
+      <View style={[styles.versusNameRow, alignEnd && styles.versusNameRowRight]}>
+        {!alignEnd && icon}
+        <Text style={styles.versusName} numberOfLines={1}>
+          {name}
+        </Text>
+        {alignEnd && icon}
+      </View>
+      <View style={styles.versusPointsLine}>
+        <Text style={styles.versusPoints}>{points.toLocaleString('en-US')}</Text>
+        <Text style={styles.versusUnit}>pts</Text>
+      </View>
+    </View>
+  );
+}
+
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    header: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.sm,
+    },
+    moreButton: {
+      width: 36,
+      height: 36,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    content: {
+      paddingHorizontal: MARGIN,
+      gap: spacing.xl,
+    },
+    identity: {
+      alignItems: 'center',
+      gap: spacing.sm,
+    },
+    avatar: {
+      marginBottom: spacing.xs,
+    },
+    name: {
+      ...fonts.primary,
+      fontSize: 26,
+      color: colors.textPrimary,
+    },
+    code: {
+      ...fonts.mono,
+      fontSize: 13,
+      letterSpacing: 2,
+      color: colors.textMuted,
+    },
+    todayPill: {
+      marginTop: spacing.sm,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+    },
+    todayText: {
+      ...fonts.primary,
+      fontSize: 14,
+      color: colors.textPrimary,
+    },
+    section: {
+      gap: spacing.md,
+    },
+    sectionLabel: {
+      ...fonts.primaryMedium,
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    versusCard: {
+      padding: spacing.xl,
+      gap: spacing.lg,
+    },
+    versusRow: {
+      flexDirection: 'row',
+      gap: spacing.lg,
+    },
+    versusSide: {
+      flex: 1,
+      gap: spacing.xs,
+    },
+    versusSideRight: {
+      alignItems: 'flex-end',
+    },
+    versusNameRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    versusNameRowRight: {
+      justifyContent: 'flex-end',
+    },
+    versusName: {
+      ...fonts.primaryMedium,
+      fontSize: 15,
+      color: colors.textPrimary,
+      flexShrink: 1,
+    },
+    versusPointsLine: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      gap: spacing.xs,
+    },
+    versusUnit: {
+      ...fonts.light,
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    versusPoints: {
+      ...fonts.light,
+      fontSize: 32,
+      lineHeight: 38,
+      letterSpacing: -0.5,
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    versusBar: {
+      height: 6,
+      borderRadius: 3,
+      overflow: 'hidden',
+      flexDirection: 'row',
+      gap: 2,
+    },
+    versusNote: {
+      ...fonts.primaryMedium,
+      fontSize: 15,
+      lineHeight: 20,
+      color: colors.textPrimary,
+    },
+    medalRow: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      gap: spacing.lg,
+    },
+    medalCell: {
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    medalCycle: {
+      ...fonts.mono,
+      fontSize: 11,
+      color: colors.textMuted,
+    },
+    note: {
+      ...fonts.primary,
+      fontSize: 14,
+      color: colors.textMuted,
+    },
+    statsBar: {
+      height: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+    },
+    stat: {
+      flex: 1,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.sm,
+    },
+    statDivider: {
+      width: StyleSheet.hairlineWidth,
+      height: 24,
+      backgroundColor: colors.textPrimary + '33',
+    },
+    statText: {
+      ...fonts.primary,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    statDim: {
+      color: colors.textMuted,
+    },
+    centerBody: {
+      flex: 1,
+      justifyContent: 'center',
+      paddingHorizontal: MARGIN,
+    },
+    messageCard: {
+      padding: spacing.xl,
+      alignItems: 'center',
+    },
+    error: {
+      ...fonts.primary,
+      fontSize: 15,
+      color: colors.signal,
+    },
+    errorBanner: {
+      ...fonts.primary,
+      fontSize: 14,
+      color: colors.signal,
+      textAlign: 'center',
+      paddingHorizontal: MARGIN,
+      paddingBottom: spacing.sm,
+    },
+  });

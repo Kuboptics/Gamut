@@ -17,6 +17,10 @@ type MedalProgressProps = {
   availableDays: number;
   // The day's color, for the "You" marker on the track.
   hex: string;
+  // Whose progress this is: 'you' on your own Progress, 'them' on a
+  // friend's profile (the marker reads "Now" and the estimate says
+  // "their pace").
+  who?: 'you' | 'them';
 };
 
 const BADGE_COLOR_TOKENS: Record<Badge, 'tierBronze' | 'tierSilver' | 'tierGold' | 'tierDiamond'> = {
@@ -42,12 +46,18 @@ const MARKER_SIZE = 10;
 const LADDER = BADGE_THRESHOLDS.slice().reverse();
 const TRACK_MAX = LADDER[LADDER.length - 1].minPoints;
 
-function estimateText(remaining: number, playedCount: number, points: number, availableDays: number): string {
+function estimateText(
+  remaining: number,
+  playedCount: number,
+  points: number,
+  availableDays: number,
+  who: 'you' | 'them'
+): string {
   if (remaining > availableDays * MAX_DAY_POINTS) return 'Out of reach this cycle';
   const pace = playedCount > 0 ? points / playedCount : TYPICAL_DAY_POINTS;
   const days = Math.max(1, Math.ceil(remaining / pace));
   if (days > availableDays) return 'Needs high scores every day left';
-  return `About ${days} played ${days === 1 ? 'day' : 'days'} at your pace`;
+  return `About ${days} played ${days === 1 ? 'day' : 'days'} at ${who === 'you' ? 'your' : 'their'} pace`;
 }
 
 // Where you stand on this cycle's medals, made to look forward to:
@@ -57,7 +67,7 @@ function estimateText(remaining: number, playedCount: number, points: number, av
 // - A true-to-scale track from 0 to 3,750 points: each medal sits at its
 //   real threshold and a "You" marker in the day's color shows exactly
 //   where you are.
-export function MedalProgress({ points, playedCount, availableDays, hex }: MedalProgressProps) {
+export function MedalProgress({ points, playedCount, availableDays, hex, who = 'you' }: MedalProgressProps) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
 
@@ -124,7 +134,7 @@ export function MedalProgress({ points, playedCount, availableDays, hex }: Medal
                 {formatPoints(next.minPoints - points)} to {BADGE_NAMES[next.badge]}
               </Text>
               <Text style={styles.estimate}>
-                {estimateText(next.minPoints - points, playedCount, points, availableDays)}
+                {estimateText(next.minPoints - points, playedCount, points, availableDays, who)}
               </Text>
             </>
           ) : (
@@ -159,7 +169,7 @@ export function MedalProgress({ points, playedCount, availableDays, hex }: Medal
           {/* "You": a dot on the line in the day's color, with its label
               above the medals. Drawn after them so it's never hidden. */}
           <Text style={[styles.youLabel, { left: `${youShare * 100}%` }]} pointerEvents="none">
-            You
+            {who === 'you' ? 'You' : 'Now'}
           </Text>
           <View
             style={[styles.marker, { left: `${youShare * 100}%`, backgroundColor: hex, borderColor: colors.background }]}

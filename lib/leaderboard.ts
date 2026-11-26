@@ -83,6 +83,9 @@ export type LeaderboardEntry = {
   cyclePoints: number;
   // The badge those points already reach, or null below Bronze.
   badgeSoFar: Badge | null;
+  // Final points of the previous cycle, for the "Last cycle" view of the
+  // leaderboard (0 during cycle 1, which has no previous cycle).
+  lastCyclePoints: number;
   // True for the top scorer(s) of the previous cycle — see
   // crownedUserIds in lib/leaderboardRanking.ts.
   hasCrown: boolean;
@@ -141,6 +144,7 @@ export async function fetchLeaderboard(userId: string, friendIds: string[]): Pro
       hex: todayRow?.hex ?? null,
       cyclePoints: points,
       badgeSoFar: badgeForPoints(points, currentCycle),
+      lastCyclePoints: currentCycle > 1 ? cyclePoints(rows, currentCycle - 1) : 0,
       hasCrown: crowned.has(id),
     };
   });

@@ -38,7 +38,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 7. Test on a phone running the store build, play one full round
 - Native changes (new module, app.json, eas.json, icon) need eas build plus eas submit, not an OTA
 - OTA applies on the next launch, sometimes needs two relaunches
-- Standard checks: TypeScript (2 known errors in components/PhotoViewerModal.tsx), lint, node --import tsx --test lib/cycle.test.ts lib/leaderboard.test.ts
+- Standard checks: TypeScript (clean, 0 errors), lint, node --import tsx --test lib/cycle.test.ts lib/leaderboard.test.ts
 - Dev testing: npx expo start --dev-client (Expo Go is SDK 57, project is SDK 54)
 
 ## Build lessons
@@ -77,7 +77,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Replayed day (clock change or reinstall) overwrites the earlier result via upsert. Server-side block enforcement unconfirmed
 - Score forgery accepted for v1, real fix is server-side scoring in an Edge Function before any wide launch
 - Light splash mentioned in a commit but app.json has one #121212 splash
-- Friend profile still shows the old all-time gem and Best Day (planned: cycle badge seal, cycle points, streak, past badges)
+- Friend profile redesigned (medal progress, rivalry card, past medals, streak), not shipped yet
+- Profile photos: avatars bucket, profiles.avatar_updated_at and storage policies are live in Supabase. App code not shipped yet. The updated delete-account function (also removes the photo) must be deployed before the OTA
 - Unchecked: leaderboard layout on device, short-screen overflow on day-detail and PhotoViewerModal, swipe-to-dismiss vs paging in the photo viewer, 1080px upload end to end
 - Players on 1.0.0 still see the old streak ranking
 - Supabase free-tier limits are a concern before a bigger launch

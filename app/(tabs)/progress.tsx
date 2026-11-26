@@ -8,6 +8,7 @@ import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppHeader } from '../../components/AppHeader';
 import { BodyText } from '../../components/BodyText';
 import { CollapsibleCard } from '../../components/CollapsibleCard';
+import { CycleStrip } from '../../components/CycleStrip';
 import { FlameIcon } from '../../components/FlameIcon';
 import { Medal } from '../../components/Medal';
 import { MedalProgress } from '../../components/MedalProgress';
@@ -38,11 +39,6 @@ const GRID_COLUMNS = 5;
 const TEXT_MAX_FONT_SCALE = 1.2;
 const EXPLAINER_ICON_SIZE = 15;
 
-
-function daysLeftText(daysLeft: number): string {
-  if (daysLeft === 0) return 'Last day';
-  return `${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} left`;
-}
 
 // A YYYY-MM-DD key `days` after `startKey`, computed in UTC so a daylight
 // saving change can never skip or repeat a day.
@@ -77,7 +73,7 @@ export default function ProgressScreen() {
   const todayTarget = getDailyTarget();
 
   const today = todayKey();
-  const { cycleNumber, dayInCycle, daysLeft } = cycleInfo(today);
+  const { cycleNumber, daysLeft } = cycleInfo(today);
   const { startKey } = cycleRangeFor(cycleNumber);
   const cycleDateKeys = Array.from({ length: cycleLength(cycleNumber) }, (_, index) => addDaysToKey(startKey, index));
 
@@ -101,34 +97,7 @@ export default function ProgressScreen() {
             <Text style={styles.title} accessibilityRole="header">
               Your archive
             </Text>
-            {/* The cycle as a strip of one segment per day, instead of
-                another line of text: past days lit (brighter when played),
-                today in today's color, days to come faint. */}
-            <View
-              style={styles.cycleStrip}
-              accessible
-              accessibilityLabel={`Cycle ${cycleNumber}, day ${dayInCycle} of ${cycleDateKeys.length}, ${daysLeftText(daysLeft)}`}
-            >
-              <Text style={styles.cycleLabel}>CYCLE {cycleNumber}</Text>
-              <View style={styles.segments}>
-                {cycleDateKeys.map((dateKey) => (
-                  <View
-                    key={dateKey}
-                    style={[
-                      styles.segment,
-                      dateKey === today
-                        ? { backgroundColor: todayTarget.hex }
-                        : dateKey < today
-                          ? history[dateKey]
-                            ? styles.segmentPlayed
-                            : styles.segmentMissed
-                          : styles.segmentFuture,
-                    ]}
-                  />
-                ))}
-              </View>
-              <Text style={styles.daysLeft}>{daysLeftText(daysLeft)}</Text>
-            </View>
+            <CycleStrip />
           </Animated.View>
 
           <Animated.View entering={enterRise(60)}>
@@ -258,41 +227,6 @@ const makeStyles = (colors: ThemeColors) =>
     titleBlock: {
       gap: spacing.lg,
       marginTop: spacing.sm,
-    },
-    cycleStrip: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: spacing.md,
-    },
-    cycleLabel: {
-      ...fonts.mono,
-      fontSize: 12,
-      letterSpacing: 1,
-      color: colors.textPrimary,
-    },
-    segments: {
-      flex: 1,
-      flexDirection: 'row',
-      gap: spacing.xs,
-    },
-    segment: {
-      flex: 1,
-      height: 4,
-      borderRadius: 2,
-    },
-    segmentPlayed: {
-      backgroundColor: colors.textPrimary + 'B3',
-    },
-    segmentMissed: {
-      backgroundColor: colors.textPrimary + '40',
-    },
-    segmentFuture: {
-      backgroundColor: colors.textPrimary + '1A',
-    },
-    daysLeft: {
-      ...fonts.primary,
-      fontSize: 13,
-      color: colors.textMuted,
     },
     title: {
       ...fonts.primary,
