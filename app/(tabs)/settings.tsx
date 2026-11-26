@@ -1,8 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import DateTimePicker, { type DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useFocusEffect } from '@react-navigation/native';
+import Constants from 'expo-constants';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
+import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -60,6 +62,17 @@ const MAX_DISPLAY_NAME_LENGTH = 40;
 // The page margin from the Afterlight design.
 const MARGIN = 22;
 const PROFILE_AVATAR = 64;
+
+// The small line at the bottom of Settings: the app version, and which
+// update is running (the one built into the App Store download, or the
+// first characters of a published update's ID). Handy to confirm an
+// update arrived.
+function versionLabel(): string {
+  const version = Constants.expoConfig?.version ?? '';
+  if (!Updates.isEnabled) return `Version ${version} · development`;
+  if (Updates.isEmbeddedLaunch || !Updates.updateId) return `Version ${version} · built in`;
+  return `Version ${version} · update ${Updates.updateId.slice(0, 8)}`;
+}
 
 // The same gentle rise the other tabs use as they appear.
 function enterRise(delay: number) {
@@ -732,6 +745,7 @@ export default function SettingsScreen() {
             <PressableOpacity onPress={handleOpenPrivacyPolicy} hitSlop={8}>
               <Text style={styles.footerLink}>Privacy policy</Text>
             </PressableOpacity>
+            <Text style={styles.versionText}>{versionLabel()}</Text>
             {/* Renders nothing outside development builds. */}
             <DevResetToday />
           </View>
@@ -977,6 +991,12 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       gap: spacing.lg,
       paddingTop: spacing.sm,
+    },
+    versionText: {
+      ...fonts.mono,
+      fontSize: 11,
+      color: colors.textMuted,
+      opacity: 0.7,
     },
     footerLink: {
       ...fonts.primary,
