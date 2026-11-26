@@ -4,28 +4,44 @@ import { useFocusEffect } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Alert, Keyboard, Linking, Platform, ScrollView, StyleSheet, Switch, TextInput, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import Animated, { FadeIn, FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import {
+  ActivityIndicator,
+  Alert,
+  Linking,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from 'react-native-reanimated';
 
-import { ActionButton } from '../../components/ActionButton';
+import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppHeader } from '../../components/AppHeader';
 import { AppearanceToggle } from '../../components/AppearanceToggle';
 import { Avatar } from '../../components/Avatar';
-import { BodyText } from '../../components/BodyText';
-import { CardTitle, cardLayoutStyles, CollapsibleCard } from '../../components/CollapsibleCard';
+import { CollapsibleCard } from '../../components/CollapsibleCard';
 import { DevResetToday } from '../../components/DevResetToday';
-import { Divider } from '../../components/Divider';
+import { GlassSurface } from '../../components/GlassSurface';
 import { IntroModal } from '../../components/IntroModal';
-import { Label } from '../../components/Label';
-import { Panel } from '../../components/Panel';
+import { ProfilePhotoModal } from '../../components/ProfilePhotoModal';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { TabFade } from '../../components/TabFade';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TextField } from '../../components/TextField';
 import { PRIVACY_POLICY_URL } from '../../constants/links';
-import { fonts, radius, spacing, TAB_BAR_CLEARANCE, typeScale, type ThemeColors } from '../../constants/theme';
-import { motionDuration, motionEasing } from '../../constants/motion';
+import { motionDuration, motionEasing, motionReduceMotion } from '../../constants/motion';
+import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useReminder } from '../../context/ReminderContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
@@ -41,6 +57,14 @@ import { randomDisplayName } from '../../lib/randomName';
 import { supabase } from '../../lib/supabase';
 
 const MAX_DISPLAY_NAME_LENGTH = 40;
+// The page margin from the Afterlight design.
+const MARGIN = 22;
+const PROFILE_AVATAR = 64;
+
+// The same gentle rise the other tabs use as they appear.
+function enterRise(delay: number) {
+  return FadeInDown.duration(360).delay(delay).easing(motionEasing).reduceMotion(motionReduceMotion);
+}
 
 // The iOS spinner's fixed height — also used as the collapsible time
 // section's expanded target height (see styles.picker and
@@ -96,7 +120,7 @@ const HOW_IT_WORKS = [
 // accounts, no server, matching the rest of the app's Phase 2 features.
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
-  const { colors } = useTheme();
+  const { colors, scheme } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { enabled, hour, minute, isLoaded, permissionDenied, setEnabled, setTime } = useReminder();
   const [showAndroidPicker, setShowAndroidPicker] = useState(false);
@@ -106,7 +130,7 @@ export default function SettingsScreen() {
   const [isTimePickerExpanded, setIsTimePickerExpanded] = useState(false);
   const router = useRouter();
   const { user, isLoaded: isAuthLoaded, signOut } = useAuth();
-  const todayHue = getDailyTarget().hue;
+  const todayTarget = getDailyTarget();
 
   const [showIntro, setShowIntro] = useState(false);
 
@@ -144,6 +168,7 @@ export default function SettingsScreen() {
   const myAvatarUrl = userId ? avatarUrls[userId] : undefined;
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
+  const [isPhotoViewOpen, setIsPhotoViewOpen] = useState(false);
 
   // Seeds the field with the current name (creating a profile with a
   // sensible default if this account somehow doesn't have one yet — e.g.
@@ -248,9 +273,6 @@ export default function SettingsScreen() {
     }
   }
 
-  // Just fills the field, the same way typing would — isNameDirty above
-  // re-derives from displayNameInput on its own, so this naturally makes
-  // Save appear without any separate dirty-flag or save call here.
   async function pickAvatar(source: 'camera' | 'library') {
     if (!userId) return;
     setAvatarError(null);
@@ -308,24 +330,21 @@ export default function SettingsScreen() {
     ]);
   }
 
+  // Opens your photo full screen, with Take photo and Choose from library.
   function handleAvatarPress() {
-    const buttons: Parameters<typeof Alert.alert>[2] = [
-      { text: 'Take photo', onPress: () => pickAvatar('camera') },
-      { text: 'Choose from library', onPress: () => pickAvatar('library') },
-    ];
-    if (myAvatarUrl) buttons.push({ text: 'Remove photo', style: 'destructive', onPress: confirmRemoveAvatar });
-    buttons.push({ text: 'Cancel', style: 'cancel' });
-    Alert.alert('Profile photo', 'Only you and your friends can see it.', buttons);
+    setAvatarError(null);
+    setIsPhotoViewOpen(true);
   }
 
+  // Just fills the field, the same way typing would: isNameDirty above
+  // re-derives from displayNameInput on its own, so Save appears.
   function handleRandomName() {
     setNameError(null);
     setDisplayNameInput(randomDisplayName(displayNameInput));
   }
 
   // Guards against a second tap while the first delete is still in
-  // flight — ActionButton has no disabled prop, so this is the only
-  // thing stopping a double-submit.
+  // flight (the row is also disabled while it runs).
   async function handleDeleteAccount() {
     if (isDeletingAccount) return;
     Alert.alert(
@@ -430,163 +449,81 @@ export default function SettingsScreen() {
   }
 
   const swipeHandlers = useTabSwipe(3);
+  const switchColors = {
+    trackColor: { false: colors.textPrimary + '26', true: todayTarget.hex },
+    thumbColor: '#FFFFFF',
+    ios_backgroundColor: colors.textPrimary + '26',
+  };
 
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right']} {...swipeHandlers}>
-      <AppHeader />
+    <View style={styles.screen} {...swipeHandlers}>
+      <AmbientBackground hex={todayTarget.hex} />
+      <AppHeader showMeta={false} />
       <TabFade>
         <ScrollView
-          // Never let iOS add its own top inset here on a tab's first show —
+          // Never let iOS add its own top inset here on a tab's first show:
           // AppHeader above already handles the safe area.
           contentInsetAdjustmentBehavior="never"
-          contentContainerStyle={[
-            styles.scrollContent,
-            { paddingBottom: spacing.xxl + insets.bottom + TAB_BAR_CLEARANCE },
-          ]}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + insets.bottom + TAB_BAR_CLEARANCE }]}
         >
-          <Panel style={styles.body} hue={todayHue}>
-            <Label>Notifications</Label>
+          <Animated.View entering={enterRise(0)}>
+            <Text style={styles.title} accessibilityRole="header">
+              Settings
+            </Text>
+          </Animated.View>
 
-            <View style={styles.row}>
-              <View style={styles.rowLabelGroup}>
-                {/* A small red "active" dot — one of this screen's signal
-                    touches — only shows once the reminder is actually on,
-                    echoing the countdown/live-day dot elsewhere. */}
-                {enabled && <View style={styles.liveDot} />}
-                <BodyText style={styles.rowLabel}>Daily reminder</BodyText>
-              </View>
-              <Switch
-                value={enabled}
-                onValueChange={setEnabled}
-                disabled={!isLoaded}
-                trackColor={{ false: colors.border, true: colors.textPrimary }}
-                thumbColor={colors.background}
-                ios_backgroundColor={colors.border}
-              />
-            </View>
-
-            {permissionDenied && (
-              <Label style={styles.note}>Notifications are off in system settings. Turn them on to use this</Label>
-            )}
-
-            {enabled && (
-              <View style={styles.timeSection}>
-                <PressableOpacity onPress={toggleTimePicker} style={styles.timeRow}>
-                  <Label>Reminder time</Label>
-                  <View style={styles.timeRowRight}>
-                    <BodyText style={styles.timeValue}>{formatTime(hour, minute)}</BodyText>
-                    <Animated.View style={chevronStyle}>
-                      <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
-                    </Animated.View>
-                  </View>
-                </PressableOpacity>
-
-                <Animated.View style={[styles.pickerWrapper, pickerContainerStyle]}>
-                  {Platform.OS === 'android' ? (
-                    showAndroidPicker && (
-                      <DateTimePicker value={timeAsDate} mode="time" display="default" onChange={handleTimeChange} />
-                    )
-                  ) : (
-                    <DateTimePicker
-                      value={timeAsDate}
-                      mode="time"
-                      display="spinner"
-                      themeVariant="dark"
-                      onChange={handleTimeChange}
-                      style={styles.picker}
-                    />
-                  )}
-                </Animated.View>
-              </View>
-            )}
-
-            {/* Only once signed in, same as before this moved here — a
-                signed-out account has no Friend Activity preference to
-                toggle. */}
-            {isAuthLoaded && user && (
-              <>
-                <Divider />
-                <View style={styles.row}>
-                  <BodyText style={styles.rowLabel}>Friend activity</BodyText>
-                  <Switch
-                    value={notificationsEnabled}
-                    onValueChange={handleToggleNotifications}
-                    disabled={!notificationsLoaded || isSavingNotifications}
-                    trackColor={{ false: colors.border, true: colors.textPrimary }}
-                    thumbColor={colors.background}
-                    ios_backgroundColor={colors.border}
-                  />
-                </View>
-                {notificationsPermissionDenied && (
-                  <Label style={styles.note}>Notifications are off in system settings. Turn them on to use this</Label>
-                )}
-                {notificationsError && <BodyText style={styles.error}>{notificationsError}</BodyText>}
-              </>
-            )}
-          </Panel>
-
-          {/* Same panel padding, title style and title-row height as the
-              "Account settings" and "How it works" cards below, so the
-              three read as one set. */}
-          <Panel style={cardLayoutStyles.panel} hue={todayHue}>
-            <View style={cardLayoutStyles.header}>
-              <CardTitle>Appearance</CardTitle>
-              <AppearanceToggle />
-            </View>
-          </Panel>
-
+          {/* You: photo, name and email, or an invitation to sign in. */}
           {isAuthLoaded && (
-            <CollapsibleCard
-              title="Account settings"
-              // The name draft lives in this screen's state, not in the
-              // card, so closing the card never loses an unsaved edit. The
-              // keyboard is dismissed so it doesn't stay up over a closed card.
-              onOpenChange={(open) => {
-                if (!open) Keyboard.dismiss();
-              }}
-            >
-              {/* Keeps the card's original 12pt spacing between its rows. */}
-              <View style={styles.accountContent}>
+            <Animated.View entering={enterRise(60)}>
+              <GlassSurface radius={24} style={styles.card}>
                 {user ? (
                   <>
-                    <BodyText style={styles.rowLabel}>{user.email}</BodyText>
-
-                    <PressableOpacity
-                      style={styles.avatarRow}
-                      onPress={handleAvatarPress}
-                      disabled={isSavingAvatar}
-                      accessibilityRole="button"
-                      accessibilityLabel={myAvatarUrl ? 'Change profile photo' : 'Add profile photo'}
-                    >
-                      <Avatar name={savedName || 'Player'} size={56} url={myAvatarUrl} />
-                      <View style={styles.avatarRowText}>
-                        <BodyText style={styles.rowLabel}>Profile photo</BodyText>
-                        <BodyText style={[styles.note, styles.avatarHint]}>
+                    <View style={styles.profileRow}>
+                      <PressableOpacity
+                        onPress={handleAvatarPress}
+                        disabled={isSavingAvatar}
+                        accessibilityRole="button"
+                        accessibilityLabel={myAvatarUrl ? 'Change profile photo' : 'Add profile photo'}
+                      >
+                        <Avatar name={savedName || 'Player'} size={PROFILE_AVATAR} url={myAvatarUrl} />
+                        <View style={[styles.cameraBadge, { borderColor: colors.background }]}>
+                          {isSavingAvatar ? (
+                            <ActivityIndicator size="small" color={colors.textPrimary} />
+                          ) : (
+                            <Ionicons name="camera" size={13} color={colors.textPrimary} />
+                          )}
+                        </View>
+                      </PressableOpacity>
+                      <View style={styles.profileText}>
+                        <Text style={styles.profileName} numberOfLines={1}>
+                          {savedName || ' '}
+                        </Text>
+                        <Text style={styles.profileEmail} numberOfLines={1}>
+                          {user.email}
+                        </Text>
+                        <Text style={styles.profileHint}>
                           {isSavingAvatar
-                            ? 'Saving…'
+                            ? 'Saving your photo…'
                             : myAvatarUrl
-                              ? 'Tap to change or remove'
-                              : 'Add one. Only you and your friends see it'}
-                        </BodyText>
+                              ? 'Tap your photo to change it'
+                              : 'Tap the circle to add a photo'}
+                        </Text>
                       </View>
-                      {isSavingAvatar ? (
-                        <ActivityIndicator color={colors.textMuted} />
-                      ) : (
-                        <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-                      )}
-                    </PressableOpacity>
-                    {avatarError && <BodyText style={styles.error}>{avatarError}</BodyText>}
+                    </View>
+                    {avatarError && <Text style={styles.error}>{avatarError}</Text>}
 
                     {profileLoadError && (
-                      <>
-                        <BodyText style={styles.error}>{"Couldn't load your profile."}</BodyText>
-                        <PrimaryButton label="Try again" onPress={refreshProfile} />
-                      </>
+                      <View style={styles.inlineGroup}>
+                        <Text style={styles.error}>Couldn&apos;t load your profile.</Text>
+                        <PrimaryButton label="Try again" onPress={refreshProfile} variant="glass" />
+                      </View>
                     )}
 
-                    {/* Grouped so this whole block (field, error, Save) is
-                        the one child the card's own gap (see accountContent)
-                        spaces against the next row. */}
+                    <View style={styles.cardDivider} />
+
+                    {/* The name field, with Save only while there's an
+                        unsaved change. */}
                     <View>
                       <TextField
                         ref={nameInputRef}
@@ -602,103 +539,198 @@ export default function SettingsScreen() {
                         autoComplete="name"
                         textContentType="name"
                         accessory={
-                          <PressableOpacity
-                            style={styles.randomChip}
-                            onPress={handleRandomName}
-                            accessibilityLabel="Random name"
-                          >
-                            <BodyText style={styles.randomChipLabel}>Random</BodyText>
+                          <PressableOpacity onPress={handleRandomName} accessibilityLabel="Random name" hitSlop={6}>
+                            <GlassSurface radius={14} style={styles.randomChip}>
+                              <Ionicons name="shuffle" size={14} color={colors.textPrimary} />
+                              <Text style={styles.randomChipLabel}>Random</Text>
+                            </GlassSurface>
                           </PressableOpacity>
                         }
                       />
-                      {nameError && <BodyText style={[styles.error, styles.nameErrorSpacing]}>{nameError}</BodyText>}
-                      {/* Only there while the name has an unsaved change, so
-                          it reserves no space when hidden; the rows below move
-                          down when it appears. It fades in and out with the
-                          app's usual timing, or appears instantly when Reduce
-                          Motion is on. */}
+                      {nameError && <Text style={[styles.error, styles.nameErrorSpacing]}>{nameError}</Text>}
                       {isNameDirty && (
                         <Animated.View
                           style={styles.saveRow}
-                          entering={reducedMotion ? undefined : FadeIn.duration(motionDuration.base).easing(motionEasing)}
-                          exiting={reducedMotion ? undefined : FadeOut.duration(motionDuration.base).easing(motionEasing)}
+                          entering={
+                            reducedMotion ? undefined : FadeIn.duration(motionDuration.base).easing(motionEasing)
+                          }
+                          exiting={
+                            reducedMotion ? undefined : FadeOut.duration(motionDuration.base).easing(motionEasing)
+                          }
                         >
-                          <PressableOpacity
-                            style={[styles.fullWidthButton, styles.saveButton]}
+                          <PrimaryButton
+                            label="Save name"
                             onPress={handleSaveName}
-                          >
-                            <BodyText style={[styles.fullWidthButtonLabel, styles.saveButtonLabel]}>Save</BodyText>
-                          </PressableOpacity>
+                            variant="glass"
+                            tint={todayTarget.hex}
+                          />
                         </Animated.View>
                       )}
                     </View>
-
-                    {/* Divider plus both buttons are direct children of
-                        accountContent, so its own gap (spacing.md)
-                        gives equal spacing above/below the divider and
-                        between the two buttons, with no extra style needed
-                        for either. */}
-                    <Divider />
-
-                    <PressableOpacity
-                      style={[styles.fullWidthButton, styles.signOutButton]}
-                      onPress={() => signOut()}
-                    >
-                      <BodyText style={[styles.fullWidthButtonLabel, styles.signOutLabel]}>Sign out</BodyText>
-                    </PressableOpacity>
-
-                    <PressableOpacity
-                      style={[styles.fullWidthButton, styles.deleteButton]}
-                      onPress={handleDeleteAccount}
-                    >
-                      <BodyText style={[styles.fullWidthButtonLabel, styles.deleteLabel]}>Delete account</BodyText>
-                    </PressableOpacity>
-                    {deleteError && <BodyText style={styles.error}>{deleteError}</BodyText>}
                   </>
                 ) : (
-                  <>
-                    <BodyText style={styles.note}>
-                      Sign in to get ready for friends and leaderboards — the game itself never requires it.
-                    </BodyText>
-                    <PrimaryButton label="Create account" onPress={() => router.push('/sign-up')} />
-                    <View style={styles.authButtonRow}>
-                      <ActionButton label="Sign in" tone="neutral" onPress={() => router.push('/sign-in')} />
-                    </View>
-                  </>
-                )}
-              </View>
-            </CollapsibleCard>
-          )}
-
-          <CollapsibleCard title="How it works">
-            {HOW_IT_WORKS.map((section) => (
-              <View key={section.title} style={styles.sectionRow}>
-                <BodyText style={styles.sectionTitle}>{section.title}</BodyText>
-                <BodyText style={styles.sectionBody}>{section.body}</BodyText>
-                {section.title === GET_SCORED_TITLE && (
-                  <View style={styles.scoreLegendRow}>
-                    <View style={styles.legendItem}>
-                      <View style={[styles.legendDot, styles.legendDotPass]} />
-                      <Label>50%+ passes</Label>
-                    </View>
-                    <View style={styles.legendItem}>
-                      <View style={[styles.legendDot, styles.legendDotFail]} />
-                      <Label>Below 50% fails</Label>
-                    </View>
+                  <View style={styles.inlineGroup}>
+                    <Text style={styles.signedOutTitle}>Play with friends</Text>
+                    <Text style={styles.cardBody}>
+                      An account lets you add friends and compare rounds. The game itself never needs one.
+                    </Text>
+                    <PrimaryButton
+                      label="Create account"
+                      onPress={() => router.push('/sign-up')}
+                      variant="glass"
+                      tint={todayTarget.hex}
+                    />
+                    <PressableOpacity style={styles.textButton} onPress={() => router.push('/sign-in')}>
+                      <Text style={styles.textButtonLabel}>I already have an account</Text>
+                    </PressableOpacity>
                   </View>
                 )}
-              </View>
-            ))}
+              </GlassSurface>
+            </Animated.View>
+          )}
 
-            {/* The last item in the open card: replays the first-launch intro. */}
-            <PressableOpacity style={styles.viewIntroLink} onPress={() => setShowIntro(true)}>
-              <BodyText style={styles.link}>View intro again</BodyText>
-            </PressableOpacity>
-          </CollapsibleCard>
+          {/* Notifications */}
+          <Animated.View style={styles.section} entering={enterRise(120)}>
+            <Text style={styles.sectionLabel}>Notifications</Text>
+            <GlassSurface radius={20} style={styles.listCard}>
+              <View style={styles.listRow}>
+                <View style={styles.listRowText}>
+                  <Text style={styles.rowTitle}>Daily reminder</Text>
+                  <Text style={styles.rowSubtitle}>A nudge to find the day&apos;s color</Text>
+                </View>
+                <Switch value={enabled} onValueChange={setEnabled} disabled={!isLoaded} {...switchColors} />
+              </View>
+              {permissionDenied && (
+                <Text style={[styles.rowNote, styles.listInset]}>
+                  Notifications are off in the iPhone Settings app. Turn them on to use this.
+                </Text>
+              )}
+
+              {enabled && (
+                <>
+                  <View style={styles.listDivider} />
+                  <PressableOpacity onPress={toggleTimePicker} style={styles.listRow}>
+                    <Text style={styles.rowTitle}>Reminder time</Text>
+                    <View style={styles.timeRowRight}>
+                      <Text style={styles.timeValue}>{formatTime(hour, minute)}</Text>
+                      <Animated.View style={chevronStyle}>
+                        <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
+                      </Animated.View>
+                    </View>
+                  </PressableOpacity>
+                  <Animated.View style={[styles.pickerWrapper, pickerContainerStyle]}>
+                    {Platform.OS === 'android' ? (
+                      showAndroidPicker && (
+                        <DateTimePicker value={timeAsDate} mode="time" display="default" onChange={handleTimeChange} />
+                      )
+                    ) : (
+                      <DateTimePicker
+                        value={timeAsDate}
+                        mode="time"
+                        display="spinner"
+                        themeVariant={scheme}
+                        onChange={handleTimeChange}
+                        style={styles.picker}
+                      />
+                    )}
+                  </Animated.View>
+                </>
+              )}
+
+              {/* Only once signed in: a signed-out account has no friend
+                  activity preference to toggle. */}
+              {isAuthLoaded && user && (
+                <>
+                  <View style={styles.listDivider} />
+                  <View style={styles.listRow}>
+                    <View style={styles.listRowText}>
+                      <Text style={styles.rowTitle}>Friend activity</Text>
+                      <Text style={styles.rowSubtitle}>When a friend finishes their round</Text>
+                    </View>
+                    <Switch
+                      value={notificationsEnabled}
+                      onValueChange={handleToggleNotifications}
+                      disabled={!notificationsLoaded || isSavingNotifications}
+                      {...switchColors}
+                    />
+                  </View>
+                  {notificationsPermissionDenied && (
+                    <Text style={[styles.rowNote, styles.listInset]}>
+                      Notifications are off in the iPhone Settings app. Turn them on to use this.
+                    </Text>
+                  )}
+                  {notificationsError && <Text style={[styles.error, styles.listInset]}>{notificationsError}</Text>}
+                </>
+              )}
+            </GlassSurface>
+          </Animated.View>
+
+          {/* Appearance */}
+          <Animated.View style={styles.section} entering={enterRise(180)}>
+            <Text style={styles.sectionLabel}>Appearance</Text>
+            <GlassSurface radius={20} style={styles.listCard}>
+              <View style={styles.listRow}>
+                <Text style={styles.rowTitle}>Theme</Text>
+                <AppearanceToggle />
+              </View>
+            </GlassSurface>
+          </Animated.View>
+
+          {/* How it works */}
+          <Animated.View entering={enterRise(240)} style={styles.bleed}>
+            <CollapsibleCard title="How it works">
+              {HOW_IT_WORKS.map((section) => (
+                <View key={section.title} style={styles.howRow}>
+                  <Text style={styles.howTitle}>{section.title}</Text>
+                  <Text style={styles.cardBody}>{section.body}</Text>
+                  {section.title === GET_SCORED_TITLE && (
+                    <View style={styles.legendRow}>
+                      <View style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: colors.positive }]} />
+                        <Text style={styles.legendLabel}>50 and up passes</Text>
+                      </View>
+                      <View style={styles.legendItem}>
+                        <View style={[styles.legendDot, { backgroundColor: colors.signal }]} />
+                        <Text style={styles.legendLabel}>Below 50 fails</Text>
+                      </View>
+                    </View>
+                  )}
+                </View>
+              ))}
+              <PressableOpacity style={styles.introLink} onPress={() => setShowIntro(true)}>
+                <Text style={styles.introLinkLabel}>View intro again</Text>
+              </PressableOpacity>
+            </CollapsibleCard>
+          </Animated.View>
+
+          {/* Account actions, kept apart at the bottom. */}
+          {isAuthLoaded && user && (
+            <Animated.View style={styles.section} entering={enterRise(300)}>
+              <Text style={styles.sectionLabel}>Account</Text>
+              <GlassSurface radius={20} style={styles.listCard}>
+                <PressableOpacity style={styles.listRow} onPress={() => signOut()}>
+                  <Text style={styles.rowTitle}>Sign out</Text>
+                  <Ionicons name="log-out-outline" size={18} color={colors.textMuted} />
+                </PressableOpacity>
+                <View style={styles.listDivider} />
+                <PressableOpacity style={styles.listRow} onPress={handleDeleteAccount} disabled={isDeletingAccount}>
+                  <Text style={[styles.rowTitle, { color: colors.signal }]}>
+                    {isDeletingAccount ? 'Deleting account…' : 'Delete account'}
+                  </Text>
+                  {isDeletingAccount ? (
+                    <ActivityIndicator size="small" color={colors.signal} />
+                  ) : (
+                    <Ionicons name="trash-outline" size={18} color={colors.signal} />
+                  )}
+                </PressableOpacity>
+              </GlassSurface>
+              {deleteError && <Text style={styles.error}>{deleteError}</Text>}
+            </Animated.View>
+          )}
 
           <View style={styles.footer}>
-            <PressableOpacity onPress={handleOpenPrivacyPolicy}>
-              <BodyText style={[styles.privacyLink, styles.footerNote]}>Privacy policy</BodyText>
+            <PressableOpacity onPress={handleOpenPrivacyPolicy} hitSlop={8}>
+              <Text style={styles.footerLink}>Privacy policy</Text>
             </PressableOpacity>
             {/* Renders nothing outside development builds. */}
             <DevResetToday />
@@ -707,226 +739,248 @@ export default function SettingsScreen() {
       </TabFade>
 
       <IntroModal visible={showIntro} onClose={() => setShowIntro(false)} />
-    </SafeAreaView>
+      <ProfilePhotoModal
+        visible={isPhotoViewOpen}
+        name={savedName}
+        url={myAvatarUrl}
+        saving={isSavingAvatar}
+        error={avatarError}
+        onClose={() => setIsPhotoViewOpen(false)}
+        onTakePhoto={() => pickAvatar('camera')}
+        onChooseFromLibrary={() => pickAvatar('library')}
+        onRemove={confirmRemoveAvatar}
+      />
+    </View>
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  scrollContent: {
-    paddingBottom: spacing.xxl,
-  },
-  // Layout only — the surface fill/border/radius now come from Panel.
-  body: {
-    flex: 1,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-    gap: spacing.xl,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  rowLabelGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  liveDot: {
-    width: 6,
-    height: 6,
-    backgroundColor: colors.signal,
-  },
-  // A row title, not a small caption, so it's a plain-case Inter
-  // BodyText rather than the small tracked-uppercase Label style.
-  rowLabel: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.button,
-  },
-  note: {
-    color: colors.textMuted,
-  },
-  avatarRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  avatarRowText: {
-    flex: 1,
-    gap: 2,
-  },
-  avatarHint: {
-    fontSize: 14,
-  },
-  timeSection: {
-    gap: spacing.sm,
-  },
-  timeRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  timeRowRight: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  // A clock reading, not a hex code/score/the drop countdown, so it's
-  // outside the narrowed dot-matrix rule — Inter (BodyText) instead.
-  timeValue: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.specimen,
-    letterSpacing: -0.5,
-  },
-  // Clips the picker so it never visually spills past its animated
-  // height while collapsing/expanding.
-  pickerWrapper: {
-    overflow: 'hidden',
-  },
-  picker: {
-    height: IOS_PICKER_HEIGHT,
-    width: '100%',
-  },
-  // The rows inside "Account settings", with the same 12pt spacing the
-  // Account card used before it became collapsible.
-  accountContent: {
-    gap: spacing.md,
-  },
-  link: {
-    ...fonts.primary,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-  // Keeps the signed-out Sign In button compact and centered, like the
-  // other row-level ActionButtons on this screen, instead of stretching
-  // full-width the way the signed-in Sign Out/Delete buttons below do.
-  authButtonRow: {
-    alignItems: 'center',
-  },
-  error: {
-    color: colors.signal,
-  },
-  // Same border width/padding as ActionButton's own `button` style (see
-  // components/ActionButton.tsx) — not a shared import, a deliberate
-  // local copy. borderRadius is a literal 8, not radius.sm/md, per this
-  // chip's own spec.
-  randomChip: {
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: 8,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.xs,
-    borderColor: colors.textMuted,
-  },
-  randomChipLabel: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.label,
-    color: colors.textMuted,
-  },
-  nameErrorSpacing: {
-    marginTop: spacing.sm,
-  },
-  // The small gap between the name field and the Save button, which only
-  // exists while Save is shown.
-  saveRow: {
-    marginTop: spacing.sm,
-  },
-  // Sign Out/Delete Account/Save below: full width (via accountContent's
-  // own default stretch), same height/radius/text treatment as each
-  // other; only border/fill/text color differ (see signOutButton/
-  // deleteButton/saveButton).
-  fullWidthButton: {
-    alignItems: 'center',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderRadius: radius.sm,
-    paddingVertical: spacing.md,
-  },
-  fullWidthButtonLabel: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.label,
-  },
-  signOutButton: {
-    borderColor: colors.textPrimary,
-  },
-  signOutLabel: {
-    color: colors.textPrimary,
-  },
-  deleteButton: {
-    borderColor: colors.signal,
-  },
-  deleteLabel: {
-    color: colors.signal,
-  },
-  // Filled, light-fill/dark-text — same colors as PrimaryButton (the
-  // Today screen's Submit Round button) and equivalent to what
-  // ActionButton's own tone="neutral" + filled would produce (see the
-  // report for why neither of those components is reused directly).
-  saveButton: {
-    backgroundColor: colors.textPrimary,
-    borderColor: colors.textPrimary,
-  },
-  saveButtonLabel: {
-    color: colors.background,
-  },
-  // "View Intro Again" at the bottom of the open card, on the left like
-  // the text above it.
-  viewIntroLink: {
-    alignSelf: 'flex-start',
-  },
-  sectionRow: {
-    gap: spacing.xs,
-  },
-  sectionTitle: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.button,
-  },
-  sectionBody: {
-    color: colors.textMuted,
-    lineHeight: 20,
-  },
-  scoreLegendRow: {
-    flexDirection: 'row',
-    gap: spacing.lg,
-    marginTop: spacing.xs,
-  },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  legendDot: {
-    width: 6,
-    height: 6,
-    borderRadius: radius.sm,
-  },
-  legendDotPass: {
-    backgroundColor: colors.positive,
-  },
-  legendDotFail: {
-    backgroundColor: colors.signal,
-  },
-  footer: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
-  },
-  footerNote: {
-    textAlign: 'center',
-  },
-  // Deliberately separate from styles.link above — that one stays the
-  // app's plain muted link style (still used by "View Intro Again");
-  // this is the one place a link should look like a conventional
-  // clickable web link (blue, underlined), since it's the one place
-  // that opens an actual external URL rather than an in-app action.
-  privacyLink: {
-    ...fonts.primary,
-    color: colors.link,
-    textDecorationLine: 'underline',
-    textAlign: 'center',
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    content: {
+      paddingHorizontal: MARGIN,
+      gap: spacing.xl,
+    },
+    title: {
+      ...fonts.primary,
+      fontSize: 28,
+      lineHeight: 34,
+      letterSpacing: -0.3,
+      color: colors.textPrimary,
+      marginTop: spacing.sm,
+    },
+    card: {
+      padding: spacing.xl,
+      gap: spacing.lg,
+    },
+    profileRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.lg,
+    },
+    cameraBadge: {
+      position: 'absolute',
+      right: -2,
+      bottom: -2,
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      borderWidth: 2,
+      alignItems: 'center',
+      justifyContent: 'center',
+      backgroundColor: colors.secondarySurface,
+    },
+    profileText: {
+      flex: 1,
+      gap: 2,
+    },
+    profileName: {
+      ...fonts.primary,
+      fontSize: 22,
+      lineHeight: 28,
+      color: colors.textPrimary,
+    },
+    profileEmail: {
+      ...fonts.primary,
+      fontSize: 14,
+      color: colors.textMuted,
+    },
+    profileHint: {
+      ...fonts.primary,
+      fontSize: 12,
+      color: colors.textMuted,
+      marginTop: spacing.xs,
+    },
+    cardDivider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.textPrimary + '26',
+    },
+    inlineGroup: {
+      gap: spacing.md,
+    },
+    signedOutTitle: {
+      ...fonts.primaryMedium,
+      fontSize: 18,
+      color: colors.textPrimary,
+    },
+    cardBody: {
+      ...fonts.primary,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.textMuted,
+    },
+    textButton: {
+      alignSelf: 'center',
+      paddingVertical: spacing.xs,
+    },
+    textButtonLabel: {
+      ...fonts.primaryMedium,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    randomChip: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+      paddingHorizontal: spacing.md,
+      height: 28,
+    },
+    randomChipLabel: {
+      ...fonts.primaryMedium,
+      fontSize: 13,
+      color: colors.textPrimary,
+    },
+    nameErrorSpacing: {
+      marginTop: spacing.sm,
+    },
+    saveRow: {
+      marginTop: spacing.md,
+    },
+    section: {
+      gap: spacing.md,
+    },
+    sectionLabel: {
+      ...fonts.primaryMedium,
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    // A list of rows inside one glass card, like iOS Settings.
+    listCard: {
+      paddingVertical: spacing.xs,
+    },
+    listRow: {
+      minHeight: 56,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+    },
+    listRowText: {
+      flex: 1,
+      gap: 2,
+    },
+    listDivider: {
+      height: StyleSheet.hairlineWidth,
+      marginLeft: spacing.lg,
+      backgroundColor: colors.textPrimary + '26',
+    },
+    listInset: {
+      paddingHorizontal: spacing.lg,
+      paddingBottom: spacing.md,
+    },
+    rowTitle: {
+      ...fonts.primary,
+      fontSize: 16,
+      color: colors.textPrimary,
+    },
+    rowSubtitle: {
+      ...fonts.primary,
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    rowNote: {
+      ...fonts.primary,
+      fontSize: 13,
+      lineHeight: 18,
+      color: colors.textMuted,
+    },
+    timeRowRight: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    timeValue: {
+      ...fonts.mono,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    // Clips the picker so it never spills past its animated height.
+    pickerWrapper: {
+      overflow: 'hidden',
+    },
+    picker: {
+      height: IOS_PICKER_HEIGHT,
+      width: '100%',
+    },
+    // CollapsibleCard brings its own side margin; this cancels the page
+    // margin so it lines up with the other cards.
+    bleed: {
+      marginHorizontal: -MARGIN,
+    },
+    howRow: {
+      gap: spacing.xs,
+    },
+    howTitle: {
+      ...fonts.primaryMedium,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    legendRow: {
+      flexDirection: 'row',
+      gap: spacing.lg,
+      marginTop: spacing.xs,
+    },
+    legendItem: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.xs,
+    },
+    legendDot: {
+      width: 6,
+      height: 6,
+      borderRadius: 3,
+    },
+    legendLabel: {
+      ...fonts.primary,
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+    introLink: {
+      alignSelf: 'flex-start',
+    },
+    introLinkLabel: {
+      ...fonts.primaryMedium,
+      fontSize: 15,
+      color: colors.textPrimary,
+    },
+    error: {
+      ...fonts.primary,
+      fontSize: 14,
+      color: colors.signal,
+    },
+    footer: {
+      alignItems: 'center',
+      gap: spacing.lg,
+      paddingTop: spacing.sm,
+    },
+    footerLink: {
+      ...fonts.primary,
+      fontSize: 13,
+      color: colors.textMuted,
+    },
+  });
