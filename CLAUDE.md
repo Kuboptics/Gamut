@@ -26,7 +26,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Supabase project zcmeamkeabxhlwkjhbmg, GitHub Kuboptics/Gamut
 - Project folder: C:\Users\Hadrien\Documents\colorhunt\.claude\worktrees\vectorized-jumping-hellman, branch worktree-vectorized-jumping-hellman
 - runtimeVersion uses the fingerprint policy, with fingerprint.config.js ignoring version and build numbers (so a version bump alone keeps the runtime). EAS channels: development, preview, production
-- Runtimes: 1.1.0 store build is 9d1662c296bdd8c5d4c7bf9734bfcd9d81826560 (frozen on the Afterlight OTA of 2026-11-26, gets no later OTAs). 1.2.0 onward is e1caf17d13e6629ce6dbe76a90a39b325b5afa59 until a real native change
+- Runtimes: 1.1.0 store build is 9d1662c296bdd8c5d4c7bf9734bfcd9d81826560 (frozen on the Afterlight OTA of 2026-11-26, gets no later OTAs). 1.2.0 onward is ec93cc443a22cd909702aa8c4cced95a081ac432 until a real native change
 - Never store keys or passwords in files
 
 ## Shipping workflow

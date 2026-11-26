@@ -4,9 +4,14 @@
 // still reaches players on the previous store version. Real native changes
 // (a new native module, app.json native settings, the icon) still change
 // the fingerprint, as they should.
+//
+// Setting sourceSkips replaces Expo's default, so the default skip is kept
+// here too: it ignores the package.json "ios" and "android" scripts that
+// prebuild rewrites on the build server. Without it, the build server's
+// fingerprint differs from this computer's and the build stops.
 const { SourceSkips } = require('@expo/fingerprint');
 
 /** @type {import('@expo/fingerprint').Config} */
 module.exports = {
-  sourceSkips: SourceSkips.ExpoConfigVersions,
+  sourceSkips: SourceSkips.ExpoConfigVersions | SourceSkips.PackageJsonAndroidAndIosScriptsIfNotContainRun,
 };
