@@ -55,14 +55,14 @@ function formatTime(hour: number, minute: number): string {
 // typographic hierarchy, like an instrument manual. The Points and Badges
 // text comes from lib/pointsExplainer.ts, so its numbers always match the
 // real rules in lib/cycle.ts.
-const GET_SCORED_TITLE = 'Get Scored';
+const GET_SCORED_TITLE = 'Get scored';
 const HOW_IT_WORKS = [
   {
-    title: 'Daily Color',
+    title: 'Daily color',
     body: 'A unique color drops each day, waiting to be found in the real world.',
   },
   {
-    title: 'Snap Photos',
+    title: 'Snap photos',
     body: 'Submit three photos, each containing the color.',
   },
   {
@@ -72,15 +72,15 @@ const HOW_IT_WORKS = [
       'Your average also decides your points for the day.',
   },
   {
-    title: 'Points and Badges',
+    title: 'Points and badges',
     body: SETTINGS_POINTS_AND_BADGES_BODY,
   },
   {
-    title: 'Build a Streak',
+    title: 'Build a streak',
     body: 'Playing any day, pass or fail, grows your streak. Miss a day and it resets.',
   },
   {
-    title: 'How Scoring Works',
+    title: 'How scoring works',
     body:
       'Each photo is analyzed in Lab color space, the space human vision is modeled on, and compared to the ' +
       'target color region by region. The best-matching area sets your score.',
@@ -187,7 +187,7 @@ export default function SettingsScreen() {
       try {
         await setNotificationsEnabled(user.id, false);
       } catch {
-        setNotificationsError("Couldn't save that — try again.");
+        setNotificationsError("Couldn't save that. Try again.");
         setNotificationsEnabledState(true); // revert the optimistic flip
       } finally {
         setIsSavingNotifications(false);
@@ -209,7 +209,7 @@ export default function SettingsScreen() {
       await setNotificationsEnabled(user.id, true);
       setNotificationsEnabledState(true);
     } catch {
-      setNotificationsError("Couldn't save that — try again.");
+      setNotificationsError("Couldn't save that. Try again.");
     } finally {
       setIsSavingNotifications(false);
     }
@@ -232,7 +232,7 @@ export default function SettingsScreen() {
       setDisplayNameInput(trimmed);
       nameInputRef.current?.blur();
     } catch (err) {
-      setNameError(err instanceof Error ? err.message : "Couldn't save that name — try again.");
+      setNameError(err instanceof Error ? err.message : "Couldn't save that name. Try again.");
     } finally {
       setIsSavingName(false);
     }
@@ -376,7 +376,7 @@ export default function SettingsScreen() {
                     touches — only shows once the reminder is actually on,
                     echoing the countdown/live-day dot elsewhere. */}
                 {enabled && <View style={styles.liveDot} />}
-                <BodyText style={styles.rowLabel}>Daily Reminder</BodyText>
+                <BodyText style={styles.rowLabel}>Daily reminder</BodyText>
               </View>
               <Switch
                 value={enabled}
@@ -389,13 +389,13 @@ export default function SettingsScreen() {
             </View>
 
             {permissionDenied && (
-              <Label style={styles.note}>Notifications are off in system settings — enable them to use this</Label>
+              <Label style={styles.note}>Notifications are off in system settings. Turn them on to use this</Label>
             )}
 
             {enabled && (
               <View style={styles.timeSection}>
                 <PressableOpacity onPress={toggleTimePicker} style={styles.timeRow}>
-                  <Label>Reminder Time</Label>
+                  <Label>Reminder time</Label>
                   <View style={styles.timeRowRight}>
                     <BodyText style={styles.timeValue}>{formatTime(hour, minute)}</BodyText>
                     <Animated.View style={chevronStyle}>
@@ -430,7 +430,7 @@ export default function SettingsScreen() {
               <>
                 <Divider />
                 <View style={styles.row}>
-                  <BodyText style={styles.rowLabel}>Friend Activity</BodyText>
+                  <BodyText style={styles.rowLabel}>Friend activity</BodyText>
                   <Switch
                     value={notificationsEnabled}
                     onValueChange={handleToggleNotifications}
@@ -441,7 +441,7 @@ export default function SettingsScreen() {
                   />
                 </View>
                 {notificationsPermissionDenied && (
-                  <Label style={styles.note}>Notifications are off in system settings — enable them to use this</Label>
+                  <Label style={styles.note}>Notifications are off in system settings. Turn them on to use this</Label>
                 )}
                 {notificationsError && <BodyText style={styles.error}>{notificationsError}</BodyText>}
               </>
@@ -477,7 +477,7 @@ export default function SettingsScreen() {
                     {profileLoadError && (
                       <>
                         <BodyText style={styles.error}>{"Couldn't load your profile."}</BodyText>
-                        <PrimaryButton label="Try Again" onPress={refreshProfile} />
+                        <PrimaryButton label="Try again" onPress={refreshProfile} />
                       </>
                     )}
 
@@ -487,7 +487,7 @@ export default function SettingsScreen() {
                     <View>
                       <TextField
                         ref={nameInputRef}
-                        label="Display Name"
+                        label="Display name"
                         value={displayNameInput}
                         onChangeText={(text) => {
                           setDisplayNameInput(text);
@@ -504,7 +504,7 @@ export default function SettingsScreen() {
                             onPress={handleRandomName}
                             accessibilityLabel="Random name"
                           >
-                            <BodyText style={styles.randomChipLabel}>RANDOM</BodyText>
+                            <BodyText style={styles.randomChipLabel}>Random</BodyText>
                           </PressableOpacity>
                         }
                       />
@@ -541,14 +541,14 @@ export default function SettingsScreen() {
                       style={[styles.fullWidthButton, styles.signOutButton]}
                       onPress={() => signOut()}
                     >
-                      <BodyText style={[styles.fullWidthButtonLabel, styles.signOutLabel]}>Sign Out</BodyText>
+                      <BodyText style={[styles.fullWidthButtonLabel, styles.signOutLabel]}>Sign out</BodyText>
                     </PressableOpacity>
 
                     <PressableOpacity
                       style={[styles.fullWidthButton, styles.deleteButton]}
                       onPress={handleDeleteAccount}
                     >
-                      <BodyText style={[styles.fullWidthButtonLabel, styles.deleteLabel]}>Delete Account</BodyText>
+                      <BodyText style={[styles.fullWidthButtonLabel, styles.deleteLabel]}>Delete account</BodyText>
                     </PressableOpacity>
                     {deleteError && <BodyText style={styles.error}>{deleteError}</BodyText>}
                   </>
@@ -557,9 +557,9 @@ export default function SettingsScreen() {
                     <BodyText style={styles.note}>
                       Sign in to get ready for friends and leaderboards — the game itself never requires it.
                     </BodyText>
-                    <PrimaryButton label="Create Account" onPress={() => router.push('/sign-up')} />
+                    <PrimaryButton label="Create account" onPress={() => router.push('/sign-up')} />
                     <View style={styles.authButtonRow}>
-                      <ActionButton label="Sign In" tone="neutral" onPress={() => router.push('/sign-in')} />
+                      <ActionButton label="Sign in" tone="neutral" onPress={() => router.push('/sign-in')} />
                     </View>
                   </>
                 )}
@@ -589,13 +589,13 @@ export default function SettingsScreen() {
 
             {/* The last item in the open card: replays the first-launch intro. */}
             <PressableOpacity style={styles.viewIntroLink} onPress={() => setShowIntro(true)}>
-              <BodyText style={styles.link}>View Intro Again</BodyText>
+              <BodyText style={styles.link}>View intro again</BodyText>
             </PressableOpacity>
           </CollapsibleCard>
 
           <View style={styles.footer}>
             <PressableOpacity onPress={handleOpenPrivacyPolicy}>
-              <BodyText style={[styles.privacyLink, styles.footerNote]}>Privacy Policy</BodyText>
+              <BodyText style={[styles.privacyLink, styles.footerNote]}>Privacy policy</BodyText>
             </PressableOpacity>
           </View>
         </ScrollView>
@@ -709,8 +709,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   randomChipLabel: {
     ...fonts.primarySemiBold,
     fontSize: typeScale.label,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
     color: colors.textMuted,
   },
   nameErrorSpacing: {
@@ -734,8 +732,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   fullWidthButtonLabel: {
     ...fonts.primarySemiBold,
     fontSize: typeScale.label,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
   },
   signOutButton: {
     borderColor: colors.textPrimary,

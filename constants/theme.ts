@@ -122,11 +122,12 @@ export const fonts = {
   primaryMedium: { fontFamily: 'System', fontWeight: '500' } as const,
   primarySemiBold: { fontFamily: 'System', fontWeight: '600' } as const,
   primaryBold: { fontFamily: 'System', fontWeight: '700' } as const,
-  // Bold system, for large "hero" display moments: the big score/
-  // percentage, the streak number, and screen titles (the PASS/FAIL
-  // verdict word counts too — same hero tier as the score beside it).
-  // Never body copy or small labels.
-  display: { fontFamily: 'System', fontWeight: '700' } as const,
+  // Semibold system, for large "hero" display moments: the big score/
+  // percentage, the streak number, and screen titles (the Pass/Fail
+  // verdict word counts too, same hero tier as the score beside it).
+  // 600, not 700: hierarchy comes from size, and 700 at display sizes
+  // reads heavy. Never body copy or small labels.
+  display: { fontFamily: 'System', fontWeight: '600' } as const,
   // Fugaz One — the Gamut wordmark in the shared header (see
   // components/AppHeader.tsx's wordmarkTitle style) and the leaderboard's
   // rank numerals (see app/(tabs)/friends.tsx's rank style).
@@ -173,5 +174,8 @@ export const typeScale = {
   specimen: 28, // hex value under the big Today target swatch
   value: 20, // hex value under the small Result swatches, countdown digits
   button: 17, // button label text
-  label: 11, // small uppercase caption labels
+  // Small caption labels, in sentence case. 13 rather than the old 11,
+  // since they are no longer uppercase with wide letter spacing, which
+  // made 11 look bigger than it was.
+  label: 13,
 };

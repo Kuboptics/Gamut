@@ -74,7 +74,7 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 22,
     },
     signature: {
-      fontSize: 10,
+      fontSize: 12,
       marginTop: 2,
     },
     countdown: {

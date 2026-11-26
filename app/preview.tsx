@@ -16,7 +16,7 @@ import { useThemedStyles } from '../context/ThemeContext';
 // A short instrument-style hint, low on the screen. Rotates by shot
 // number within the round rather than randomly, so each new photo in a
 // round gets a different (but predictable) line.
-const FRAMING_TIPS = ['FILL THE FRAME WITH THE COLOR', 'EVEN A SMALL PATCH COUNTS', 'GET CLOSE FOR A TRUE MATCH'];
+const FRAMING_TIPS = ['Fill the frame with the color', 'Even a small patch counts', 'Get close for a true match'];
 
 // Shows the photo the player just took or picked, with Keep/Retake.
 // Nothing is scored here — scoring only ever happens once, at Submit
@@ -38,7 +38,7 @@ export default function PreviewScreen() {
   // now it bounces back to Today with a clear message instead.
   useEffect(() => {
     if (isValidSlot) return;
-    Alert.alert('Photo Not Saved', "Something went wrong placing that photo. Please try again.", [
+    Alert.alert('Photo not saved', "Something went wrong placing that photo. Try again.", [
       { text: 'OK', onPress: () => router.replace('/') },
     ]);
   }, [isValidSlot, router]);
@@ -60,7 +60,7 @@ export default function PreviewScreen() {
       // letting it escape as an uncaught exception, and stay on this
       // screen so the player can retry Keep or Retake.
       console.error('setSlot failed:', error);
-      Alert.alert('Photo Not Saved', "That photo couldn't be saved. Please try again.");
+      Alert.alert('Photo not saved', "That photo couldn't be saved. Try again.");
       return;
     }
     // Replace (not push), matching capture.tsx, so the round's screens

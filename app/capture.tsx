@@ -71,7 +71,7 @@ export default function CaptureScreen() {
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
         <BackButton />
-        <Label>Add Photo</Label>
+        <Label>Add photo</Label>
       </View>
 
       <View style={styles.body}>

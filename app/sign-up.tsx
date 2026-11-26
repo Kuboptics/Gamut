@@ -111,7 +111,7 @@ export default function SignUpScreen() {
         <View style={styles.header}>
           <BackButton />
           <View style={styles.headerText}>
-            <HeroText style={styles.title}>Create Account</HeroText>
+            <HeroText style={styles.title}>Create account</HeroText>
           </View>
           <View style={styles.headerSpacer} />
         </View>
@@ -121,7 +121,7 @@ export default function SignUpScreen() {
             <BodyText style={styles.confirmText}>
               Check your email to confirm your account, then sign in.
             </BodyText>
-            <PrimaryButton label="Go to Sign In" onPress={() => router.replace('/sign-in')} />
+            <PrimaryButton label="Go to sign in" onPress={() => router.replace('/sign-in')} />
           </Panel>
         </View>
       </SafeAreaView>
@@ -137,7 +137,7 @@ export default function SignUpScreen() {
         <View style={styles.header}>
           <BackButton />
           <View style={styles.headerText}>
-            <HeroText style={styles.title}>Create Account</HeroText>
+            <HeroText style={styles.title}>Create account</HeroText>
           </View>
           <View style={styles.headerSpacer} />
         </View>
@@ -165,7 +165,7 @@ export default function SignUpScreen() {
               textContentType="newPassword"
             />
             <TextField
-              label="Display Name (optional)"
+              label="Display name (optional)"
               value={displayName}
               onChangeText={setDisplayName}
               placeholder="Player"
@@ -178,7 +178,7 @@ export default function SignUpScreen() {
                   onPress={handleRandomName}
                   accessibilityLabel="Random name"
                 >
-                  <BodyText style={styles.randomChipLabel}>RANDOM</BodyText>
+                  <BodyText style={styles.randomChipLabel}>Random</BodyText>
                 </PressableOpacity>
               }
             />
@@ -188,19 +188,19 @@ export default function SignUpScreen() {
             <BodyText style={styles.agreement}>
               By creating an account, you agree not to post objectionable content or abusive behavior, and to our{' '}
               <BodyText style={styles.privacyLink} onPress={handleOpenPrivacyPolicy}>
-                Privacy Policy
+                privacy policy
               </BodyText>
               .
             </BodyText>
 
             <PrimaryButton
-              label={isSubmitting ? 'Creating Account…' : 'Create Account'}
+              label={isSubmitting ? 'Creating account…' : 'Create account'}
               onPress={handleSubmit}
               style={isSubmitting ? styles.buttonDisabled : undefined}
             />
 
             <PressableOpacity onPress={() => router.replace('/sign-in')}>
-              <BodyText style={styles.link}>Already have an account? Sign In</BodyText>
+              <BodyText style={styles.link}>Already have an account? Sign in</BodyText>
             </PressableOpacity>
           </Panel>
         </ScrollView>
@@ -263,8 +263,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   randomChipLabel: {
     ...fonts.primarySemiBold,
     fontSize: typeScale.label,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
     color: colors.textMuted,
   },
   link: {

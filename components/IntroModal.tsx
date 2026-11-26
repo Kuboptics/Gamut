@@ -17,7 +17,7 @@ import { PrimaryButton } from './PrimaryButton';
 const INTRO_LINES = [
   "Find today's color somewhere in the real world.",
   'Submit three photos containing it.',
-  'Each is scored — the average decides pass or fail at 50%.',
+  'Each is scored, and the average decides pass or fail at 50%.',
   'Play daily to build your streak.',
 ];
 
@@ -49,7 +49,7 @@ export function IntroModal({ visible, onClose }: IntroModalProps) {
       >
         <Pressable style={StyleSheet.absoluteFillObject} onPress={handleClose} />
         <Panel style={styles.card}>
-          <HeroText style={styles.title}>How To Play</HeroText>
+          <HeroText style={styles.title}>How to play</HeroText>
 
           <View style={styles.rules}>
             {INTRO_LINES.map((line, index) => (
@@ -60,7 +60,7 @@ export function IntroModal({ visible, onClose }: IntroModalProps) {
             ))}
           </View>
 
-          <PrimaryButton label="Got It" onPress={handleClose} />
+          <PrimaryButton label="Got it" onPress={handleClose} />
         </Panel>
       </Animated.View>
     </Modal>

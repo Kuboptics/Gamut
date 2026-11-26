@@ -309,7 +309,7 @@ export default function FriendsScreen() {
             await removeFriend(friend.id);
             refresh();
           } catch {
-            setRemoveError("Couldn't remove that friend — try again.");
+            setRemoveError("Couldn't remove that friend. Try again.");
           }
         },
       },
@@ -337,7 +337,7 @@ export default function FriendsScreen() {
               await blockUser(userId, friend.userId, friend.displayName, friend.id);
               refresh();
             } catch {
-              setRemoveError("Couldn't block that user — try again.");
+              setRemoveError("Couldn't block that user. Try again.");
             }
           },
         },
@@ -381,11 +381,11 @@ export default function FriendsScreen() {
             <Panel style={styles.panel} hue={todayHue}>
               <Label>Friends</Label>
               <BodyText style={styles.note}>
-                Sign in to see your friends leaderboard — the game itself never requires it.
+                Sign in to see your friends leaderboard. The game itself never needs an account.
               </BodyText>
-              <PrimaryButton label="Create Account" onPress={() => router.push('/sign-up')} />
+              <PrimaryButton label="Create account" onPress={() => router.push('/sign-up')} />
               <PressableOpacity onPress={() => router.push('/sign-in')}>
-                <BodyText style={styles.link}>Already have an account? Sign In</BodyText>
+                <BodyText style={styles.link}>Already have an account? Sign in</BodyText>
               </PressableOpacity>
             </Panel>
           </View>
@@ -412,7 +412,7 @@ export default function FriendsScreen() {
             {loadStatus === 'failed' && (
               <Panel style={styles.panel} hue={todayHue}>
                 <BodyText style={styles.error}>{"Couldn't load the leaderboard."}</BodyText>
-                <PrimaryButton label="Try Again" onPress={refresh} />
+                <PrimaryButton label="Try again" onPress={refresh} />
               </Panel>
             )}
 
@@ -480,9 +480,9 @@ export default function FriendsScreen() {
                 above covers that, since we don't know the list is empty). */}
             {loadStatus === 'loaded' && !hasFriends && (
               <Panel style={styles.panel} hue={todayHue}>
-                <Label>No Friends Yet</Label>
+                <Label>No friends yet</Label>
                 <BodyText style={styles.note}>Add a friend to start a leaderboard.</BodyText>
-                <PrimaryButton label="Manage Friends" onPress={() => router.push('/friends/manage')} />
+                <PrimaryButton label="Manage friends" onPress={() => router.push('/friends/manage')} />
               </Panel>
             )}
           </ScrollView>

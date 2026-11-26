@@ -71,7 +71,7 @@ export default function DayDetailScreen() {
 
       <View style={styles.body}>
         <HeroText style={[styles.verdict, passed ? styles.pass : styles.fail]}>
-          {passed ? 'PASS' : 'FAIL'}
+          {passed ? 'Pass' : 'Fail'}
         </HeroText>
 
         <View style={styles.targetZone}>

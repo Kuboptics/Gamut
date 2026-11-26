@@ -250,14 +250,14 @@ export default function SummaryScreen() {
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
-        <HeroText style={styles.title}>Round Result</HeroText>
+        <HeroText style={styles.title}>Round result</HeroText>
       </View>
 
       <Panel style={styles.body} hue={target.hue}>
         <Animated.View entering={revealStep(0)}>
           <ResultCelebration passed={passed}>
             <HeroText style={[styles.verdict, passed ? styles.pass : styles.fail]}>
-              {passed ? 'PASS' : 'FAIL'}
+              {passed ? 'Pass' : 'Fail'}
             </HeroText>
           </ResultCelebration>
         </Animated.View>

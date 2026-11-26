@@ -289,7 +289,7 @@ export function PhotoViewerModal({ entry, initialIndex, onClose }: PhotoViewerMo
       if (error) throw error;
       Alert.alert('Report sent', "Thanks. We'll review this.");
     } catch {
-      Alert.alert('Report not sent', "Couldn't send that report — try again.");
+      Alert.alert('Report not sent', "Couldn't send that report. Try again.");
     }
   }
 

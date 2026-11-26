@@ -16,8 +16,6 @@ const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     base: {
       ...fonts.primary,
-      textTransform: 'uppercase',
-      letterSpacing: 2,
       fontSize: typeScale.label,
       color: colors.textMuted,
     },

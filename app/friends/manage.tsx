@@ -166,7 +166,7 @@ export default function ManageFriendsScreen() {
         setSendError(result.message);
       }
     } catch {
-      setSendError("Couldn't send that request — try again.");
+      setSendError("Couldn't send that request. Try again.");
     } finally {
       setIsSending(false);
     }
@@ -201,7 +201,7 @@ export default function ManageFriendsScreen() {
             await removeFriend(friend.id);
             refresh();
           } catch {
-            setRemoveError("Couldn't remove that friend — try again.");
+            setRemoveError("Couldn't remove that friend. Try again.");
           }
         },
       },
@@ -228,7 +228,7 @@ export default function ManageFriendsScreen() {
               await blockUser(userId, friend.userId, friend.displayName, friend.id);
               refresh();
             } catch {
-              setRemoveError("Couldn't block that user — try again.");
+              setRemoveError("Couldn't block that user. Try again.");
             }
           },
         },
@@ -251,7 +251,7 @@ export default function ManageFriendsScreen() {
             await unblockUser(userId, blockedUser.userId);
             refresh();
           } catch {
-            setRemoveError("Couldn't unblock that user — try again.");
+            setRemoveError("Couldn't unblock that user. Try again.");
           }
         },
       },
@@ -265,7 +265,7 @@ export default function ManageFriendsScreen() {
       <View style={styles.header}>
         <BackButton />
         <View style={styles.headerText}>
-          <HeroText style={styles.title}>Manage Friends</HeroText>
+          <HeroText style={styles.title}>Manage friends</HeroText>
         </View>
         <View style={styles.headerSpacer} />
       </View>
@@ -274,12 +274,12 @@ export default function ManageFriendsScreen() {
         {loadError && (
           <Panel style={styles.panel} hue={todayHue}>
             <BodyText style={styles.error}>{"Couldn't load your friends data."}</BodyText>
-            <PrimaryButton label="Try Again" onPress={refresh} />
+            <PrimaryButton label="Try again" onPress={refresh} />
           </Panel>
         )}
 
         <Panel style={styles.panel} hue={todayHue}>
-          <Label>Your Code</Label>
+          <Label>Your code</Label>
           {myCode ? (
             <>
               <ReadoutText style={styles.code}>{myCode}</ReadoutText>
@@ -303,9 +303,9 @@ export default function ManageFriendsScreen() {
         </Panel>
 
         <Panel style={styles.panel} hue={todayHue}>
-          <Label>Add a Friend</Label>
+          <Label>Add a friend</Label>
           <TextField
-            label="Their Code"
+            label="Their code"
             value={codeInput}
             onChangeText={(text) => {
               setCodeInput(text);
@@ -317,9 +317,9 @@ export default function ManageFriendsScreen() {
             autoCorrect={false}
           />
           {sendError && <BodyText style={styles.error}>{sendError}</BodyText>}
-          {sendSuccess && <BodyText style={styles.success}>Request sent.</BodyText>}
+          {sendSuccess && <BodyText style={styles.success}>Request sent</BodyText>}
           <PrimaryButton
-            label={isSending ? 'Sending…' : 'Send Request'}
+            label={isSending ? 'Sending…' : 'Send request'}
             onPress={handleSendRequest}
             style={isSending ? styles.buttonDisabled : undefined}
           />
@@ -338,7 +338,7 @@ export default function ManageFriendsScreen() {
           {requestsStatus === 'loading' ? (
             <PlaceholderRow actions={['Decline', 'Accept']} />
           ) : !hasAnyRequests ? (
-            requestsStatus === 'loaded' && <BodyText style={styles.note}>No pending requests.</BodyText>
+            requestsStatus === 'loaded' && <BodyText style={styles.note}>No pending requests</BodyText>
           ) : (
             // Only the rows fade in, not the panel.
             <Animated.View style={[styles.rowList, requestsFadeStyle]}>
@@ -392,7 +392,7 @@ export default function ManageFriendsScreen() {
             ))
           ) : friends.length === 0 ? (
             friendsStatus === 'loaded' && (
-              <BodyText style={styles.note}>No friends yet — share your code to add one.</BodyText>
+              <BodyText style={styles.note}>No friends yet. Share your code to add one.</BodyText>
             )
           ) : (
             // Only the rows fade in, not the panel.

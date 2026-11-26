@@ -66,7 +66,5 @@ const styles = StyleSheet.create({
   label: {
     ...fonts.primarySemiBold,
     fontSize: typeScale.label,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
   },
 });

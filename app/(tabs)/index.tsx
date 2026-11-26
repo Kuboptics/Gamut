@@ -211,7 +211,7 @@ function CaptureToday() {
 
   const bankedCount = slots.filter((slot) => slot !== null).length;
   const isRoundComplete = bankedCount >= PHOTOS_PER_ROUND;
-  const primaryLabel = isRoundComplete ? 'Submit Round' : bankedCount === 0 ? 'Start Round' : 'Add Photo';
+  const primaryLabel = isRoundComplete ? 'Submit round' : bankedCount === 0 ? 'Start round' : 'Add photo';
 
   function handlePrimaryAction() {
     Haptics.selectionAsync().catch(() => {});
@@ -219,8 +219,8 @@ function CaptureToday() {
       // Submitting is final — there's no more retaking after this, so a
       // brief confirmation gates the one irreversible step in the app.
       Alert.alert(
-        'Submit Round?',
-        "You won't be able to retake any photos after this — today's result will be final.",
+        'Submit round?',
+        "You won't be able to retake any photos after this. Today's result will be final.",
         [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Submit', style: 'destructive', onPress: () => router.push('/summary') },
@@ -282,7 +282,7 @@ function CompletedToday({ record }: { record: DayRecord }) {
         colorName={colorName}
         footer={
           <HeroText style={[styles.verdict, passed ? styles.verdictPass : styles.verdictFail]}>
-            {passed ? 'PASS' : 'FAIL'}
+            {passed ? 'Pass' : 'Fail'}
           </HeroText>
         }
       />
@@ -403,7 +403,6 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   // ReadoutText's existing tabular/letter-spacing treatment.
   swatchLabelHex: {
     fontSize: typeScale.value,
-    letterSpacing: -0.5,
     opacity: 0.7,
     marginTop: spacing.xs,
   },

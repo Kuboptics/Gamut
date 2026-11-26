@@ -60,7 +60,7 @@ export default function SignInScreen() {
         <View style={styles.header}>
           <BackButton />
           <View style={styles.headerText}>
-            <HeroText style={styles.title}>Sign In</HeroText>
+            <HeroText style={styles.title}>Sign in</HeroText>
           </View>
           <View style={styles.headerSpacer} />
         </View>
@@ -91,13 +91,13 @@ export default function SignInScreen() {
             {error && <BodyText style={styles.error}>{error}</BodyText>}
 
             <PrimaryButton
-              label={isSubmitting ? 'Signing In…' : 'Sign In'}
+              label={isSubmitting ? 'Signing in…' : 'Sign in'}
               onPress={handleSubmit}
               style={isSubmitting ? styles.buttonDisabled : undefined}
             />
 
             <PressableOpacity onPress={() => router.replace('/sign-up')}>
-              <BodyText style={styles.link}>New here? Create Account</BodyText>
+              <BodyText style={styles.link}>New here? Create account</BodyText>
             </PressableOpacity>
           </Panel>
         </ScrollView>

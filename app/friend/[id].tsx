@@ -182,7 +182,7 @@ export default function FriendProfileScreen() {
             await removeFriend(requestId);
             router.back();
           } catch {
-            setRemoveError("Couldn't remove that friend — try again.");
+            setRemoveError("Couldn't remove that friend. Try again.");
           }
         },
       },
@@ -210,7 +210,7 @@ export default function FriendProfileScreen() {
               await blockUser(user.id, id, displayName, requestId);
               router.back();
             } catch {
-              setRemoveError("Couldn't block that user — try again.");
+              setRemoveError("Couldn't block that user. Try again.");
             }
           },
         },
@@ -316,9 +316,9 @@ function SummaryCard({ history, isOwnProfile }: { history: FriendHistory; isOwnP
     <Panel style={styles.summaryCard}>
       <View style={styles.topSection}>
         <View style={styles.heroColumn}>
-          <Label>Overall Average</Label>
+          <Label>Overall average</Label>
           <HeroText style={styles.heroValue}>{history.average}%</HeroText>
-          <Label>Across Every Shot</Label>
+          <Label>Across every shot</Label>
         </View>
         <View style={styles.topDivider} />
         {/* Tappable: opens the tier key below. Press feedback comes from
@@ -353,7 +353,7 @@ function SummaryCard({ history, isOwnProfile }: { history: FriendHistory; isOwnP
             <View style={[styles.bestDaySwatch, { backgroundColor: history.best.hex }]} />
             <HeroText style={styles.bestDayValue}>{history.best.average}%</HeroText>
           </View>
-          <Label>Best Day · {formatMonthDayLabel(history.best.dateKey)}</Label>
+          <Label>Best day · {formatMonthDayLabel(history.best.dateKey)}</Label>
         </View>
         <View style={styles.summaryColumnDivider} />
         <View style={styles.summaryColumn}>
@@ -361,7 +361,7 @@ function SummaryCard({ history, isOwnProfile }: { history: FriendHistory; isOwnP
             <FlameIcon size={20} />
             <HeroText style={styles.streakValue}>{history.streak}</HeroText>
           </View>
-          <Label>Day Streak</Label>
+          <Label>Day streak</Label>
         </View>
       </View>
 
