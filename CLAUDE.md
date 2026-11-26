@@ -5,7 +5,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 ## What Gamut is
 - Daily color-hunting photo game for iOS, built solo by Hadrien under the Kuboptics brand
 - Each day one target color. Player photographs 3 real-world things, gets a scored result, compares with friends
-- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13)
+- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13; 1.2.0 being prepared)
 
 ## How to work with Hadrien
 - Beginner coder on Windows (PowerShell). Plain language, define jargon in one line, short answers, step by step, one change at a time
@@ -25,7 +25,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Apple Team VHUYB3B4JK, App Store Connect App ID 6791673520
 - Supabase project zcmeamkeabxhlwkjhbmg, GitHub Kuboptics/Gamut
 - Project folder: C:\Users\Hadrien\Documents\colorhunt\.claude\worktrees\vectorized-jumping-hellman, branch worktree-vectorized-jumping-hellman
-- runtimeVersion uses the fingerprint policy. EAS channels: development, preview, production
+- runtimeVersion uses the fingerprint policy, with fingerprint.config.js ignoring version and build numbers (so a version bump alone keeps the runtime). EAS channels: development, preview, production
+- Runtimes: 1.1.0 store build is 9d1662c296bdd8c5d4c7bf9734bfcd9d81826560 (frozen on the Afterlight OTA of 2026-11-26, gets no later OTAs). 1.2.0 onward is e1caf17d13e6629ce6dbe76a90a39b325b5afa59 until a real native change
 - Never store keys or passwords in files
 
 ## Shipping workflow
@@ -37,7 +38,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 6. npx eas-cli update --branch production (always name the branch)
 7. Test on a phone running the store build, play one full round
 - Native changes (new module, app.json, eas.json, icon) need eas build plus eas submit, not an OTA
-- OTA applies on the next launch, sometimes needs two relaunches
+- From 1.2.0, hooks/useLaunchUpdate.ts checks for an update behind the splash (2.5 s cap, then up to 6 s download) and restarts into it, so an OTA shows on the first launch. On 1.1.0 an OTA applies on the next launch
 - Standard checks: TypeScript (clean, 0 errors), lint, node --import tsx --test lib/cycle.test.ts lib/leaderboard.test.ts
 - Dev testing: npx expo start --dev-client (Expo Go is SDK 57, project is SDK 54)
 
@@ -57,7 +58,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Streak: any played day counts, pass or fail
 - Friend codes: 6 characters, request via lookup_profile_id_by_code RPC, mutual accept
 
-## Cycle points system (10-day cycles from 2026-11-26, not shipped yet)
+## Cycle points system (10-day cycles from 2026-11-26, shipped by OTA 2026-11-26)
 - Two eras, all computed on each phone (no server logic). Cycle 1: 2026-10-08 to 2026-11-06 (30 days). Cycle 2: 2026-11-07 to 2026-11-25 (cut short to 19 days). From SHORT_CYCLES_START 2026-11-26, every cycle is 10 days (cycle 3 = 2026-11-26 to 2026-12-05). SHORT_CYCLES_START is permanent like CYCLE_ANCHOR
 - Played day = 50 plus day average (50 to 150), missed day = 0, failed day still earns
 - Medals (called badges in code), 10-day cycles: Bronze 300, Silver 650, Gold 950, Diamond 1,250 (max 1,500). Cycles 1 and 2 keep the old thresholds 950, 1,900, 2,800, 3,750 (LEGACY_BADGE_THRESHOLDS)
@@ -73,12 +74,12 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Impeccable is the kept design skill (web oriented, translate to React Native)
 
 ## Open issues
-- Fixed in commit 0282ff9, not shipped yet: scoring now times out after 15 s per photo with "Couldn't develop frame" and Try again (was the cause of the July rollback)
+- Shipped 2026-11-26: scoring now times out after 15 s per photo with "Couldn't develop frame" and Try again (was the cause of the July rollback)
 - Replayed day (clock change or reinstall) overwrites the earlier result via upsert. Server-side block enforcement unconfirmed
 - Score forgery accepted for v1, real fix is server-side scoring in an Edge Function before any wide launch
 - Light splash mentioned in a commit but app.json has one #121212 splash
-- Friend profile redesigned (medal progress, rivalry card, past medals, streak), not shipped yet
-- Profile photos: avatars bucket, profiles.avatar_updated_at and storage policies are live in Supabase. App code not shipped yet. The updated delete-account function (also removes the photo) must be deployed before the OTA
+- Afterlight redesign (all screens), friend profile, profile photos: shipped by OTA 2026-11-26 (tag ota-2026-11-26-afterlight), delete-account deployed
+- Resetting a played day needs every signed-in device cleared first (each device re-uploads a day the server is missing). A proper server-respected reset is a future task
 - Unchecked: leaderboard layout on device, short-screen overflow on day-detail and PhotoViewerModal, swipe-to-dismiss vs paging in the photo viewer, 1080px upload end to end
 - Players on 1.0.0 still see the old streak ranking
 - Supabase free-tier limits are a concern before a bigger launch

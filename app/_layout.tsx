@@ -27,6 +27,7 @@ import { RoundProvider } from '../context/RoundContext';
 import { StreakProvider } from '../context/StreakContext';
 import { SyncProvider } from '../context/SyncContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import { useLaunchUpdate } from '../hooks/useLaunchUpdate';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { hasSeenIntro } from '../lib/introStorage';
 
@@ -69,6 +70,9 @@ function RootLayoutContent() {
   });
   const reducedMotion = useReducedMotion();
   const { colors, scheme, isThemeLoaded } = useTheme();
+  // On a real install, a published update is fetched and applied behind
+  // the splash screen, so it shows on the first launch (see the hook).
+  const isUpdateCheckDone = useLaunchUpdate();
 
   // Shown once, the very first time the app is ever opened on this
   // device — see components/IntroModal.tsx and lib/introStorage.ts.
@@ -87,7 +91,7 @@ function RootLayoutContent() {
   // still being read, flashing dark before snapping to a saved light
   // preference. The native splash image stays up the whole time either
   // way, so there's no blank frame underneath it.
-  const isReady = fontsLoaded && isThemeLoaded;
+  const isReady = fontsLoaded && isThemeLoaded && isUpdateCheckDone;
 
   // The cold-launch fade: the whole app starts invisible and fades in
   // once, at the same moment the splash hides. This component stays
