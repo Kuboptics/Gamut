@@ -1,22 +1,19 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { StyleSheet, Text } from 'react-native';
 
-import { BackButton } from '../components/BackButton';
-import { BodyText } from '../components/BodyText';
-import { HeroText } from '../components/HeroText';
-import { Panel } from '../components/Panel';
+import { AuthScaffold } from '../components/AuthScaffold';
+import { GlassSurface } from '../components/GlassSurface';
 import { PressableOpacity } from '../components/PressableOpacity';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { TextField } from '../components/TextField';
-import { fonts, spacing, typeScale, type ThemeColors } from '../constants/theme';
+import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useThemedStyles } from '../context/ThemeContext';
 import { describeAuthError, isValidEmail } from '../lib/authErrors';
 
-// Signs into an existing Supabase account. Purely optional groundwork for
-// later friends/social features — the game itself never requires this.
+// Signs into an existing account, for friends and the roll call. The game
+// itself never requires this.
 export default function SignInScreen() {
   const router = useRouter();
   const { signIn } = useAuth();
@@ -52,103 +49,74 @@ export default function SignInScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={styles.header}>
-          <BackButton />
-          <View style={styles.headerText}>
-            <HeroText style={styles.title}>Sign in</HeroText>
-          </View>
-          <View style={styles.headerSpacer} />
-        </View>
+    <AuthScaffold title="Welcome back" subtitle="Sign in to see your friends and their rounds.">
+      <GlassSurface radius={24} style={styles.card}>
+        <TextField
+          label="Email"
+          value={email}
+          onChangeText={setEmail}
+          placeholder="you@example.com"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoComplete="email"
+          textContentType="emailAddress"
+        />
+        <TextField
+          label="Password"
+          value={password}
+          onChangeText={setPassword}
+          onSubmitEditing={handleSubmit}
+          placeholder="Your password"
+          secureTextEntry
+          autoCapitalize="none"
+          autoComplete="password"
+          textContentType="password"
+        />
+        {error && <Text style={styles.error}>{error}</Text>}
+      </GlassSurface>
 
-        <ScrollView contentContainerStyle={styles.scrollContent} keyboardShouldPersistTaps="handled">
-          <Panel style={styles.form}>
-            <TextField
-              label="Email"
-              value={email}
-              onChangeText={setEmail}
-              placeholder="you@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              textContentType="emailAddress"
-            />
-            <TextField
-              label="Password"
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Your password"
-              secureTextEntry
-              autoCapitalize="none"
-              autoComplete="password"
-              textContentType="password"
-            />
+      <PrimaryButton
+        label={isSubmitting ? 'Signing in…' : 'Sign in'}
+        onPress={handleSubmit}
+        variant="glass"
+        style={isSubmitting ? styles.buttonBusy : undefined}
+      />
 
-            {error && <BodyText style={styles.error}>{error}</BodyText>}
-
-            <PrimaryButton
-              label={isSubmitting ? 'Signing in…' : 'Sign in'}
-              onPress={handleSubmit}
-              style={isSubmitting ? styles.buttonDisabled : undefined}
-            />
-
-            <PressableOpacity onPress={() => router.replace('/sign-up')}>
-              <BodyText style={styles.link}>New here? Create account</BodyText>
-            </PressableOpacity>
-          </Panel>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+      <PressableOpacity style={styles.switchLink} onPress={() => router.replace('/sign-up')} hitSlop={8}>
+        <Text style={styles.switchText}>
+          New here? <Text style={styles.switchAction}>Create account</Text>
+        </Text>
+      </PressableOpacity>
+    </AuthScaffold>
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  flex: {
-    flex: 1,
-  },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
-  },
-  headerText: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  title: {
-    fontSize: typeScale.value,
-  },
-  headerSpacer: {
-    width: 32,
-  },
-  scrollContent: {
-    paddingBottom: spacing.xxl,
-  },
-  form: {
-    marginHorizontal: spacing.lg,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-    gap: spacing.lg,
-  },
-  error: {
-    color: colors.signal,
-  },
-  buttonDisabled: {
-    opacity: 0.6,
-  },
-  link: {
-    ...fonts.primary,
-    color: colors.textMuted,
-    textAlign: 'center',
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    card: {
+      padding: spacing.xl,
+      gap: spacing.lg,
+    },
+    error: {
+      ...fonts.primary,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.signal,
+    },
+    buttonBusy: {
+      opacity: 0.6,
+    },
+    switchLink: {
+      alignSelf: 'center',
+      paddingVertical: spacing.xs,
+    },
+    switchText: {
+      ...fonts.primary,
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    switchAction: {
+      ...fonts.primaryMedium,
+      color: colors.textPrimary,
+    },
+  });
