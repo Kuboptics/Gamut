@@ -1,28 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { Alert, Image, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Alert, Image, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppHeader } from '../../components/AppHeader';
-import { BodyText } from '../../components/BodyText';
-import { ColorSwatch } from '../../components/ColorSwatch';
-import { HeroText } from '../../components/HeroText';
-import { Label } from '../../components/Label';
-import { Panel } from '../../components/Panel';
+import { GlassSurface } from '../../components/GlassSurface';
 import { PressableOpacity } from '../../components/PressableOpacity';
-import { TabFade } from '../../components/TabFade';
 import { PrimaryButton } from '../../components/PrimaryButton';
-import { ReadoutText } from '../../components/ReadoutText';
-import { StatusDot } from '../../components/StatusDot';
-import { TickRule } from '../../components/TickRule';
-import { fonts, radius, spacing, TAB_BAR_CLEARANCE, typeScale, type ThemeColors } from '../../constants/theme';
+import { TabFade } from '../../components/TabFade';
+import { motionEasing, motionReduceMotion } from '../../constants/motion';
+import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
 import { PASS_THRESHOLD, PHOTOS_PER_ROUND, useRound, type RoundSlots } from '../../context/RoundContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
-import { wcagContrastTextColor } from '../../lib/color';
+import { useCountdown } from '../../lib/CountdownContext';
+import { formatCountdown } from '../../lib/countdown';
 import { nameColor } from '../../lib/colorName';
 import { getDailyTarget } from '../../lib/dailyColor';
 
@@ -37,144 +33,28 @@ function todayKey(): string {
   return `${year}-${month}-${day}`;
 }
 
-// How far the brackets sit outside the swatch's own edges — the wrapper
-// below is always exactly this much bigger than the swatch, on every
-// side, so the brackets can never overlap the swatch or float away from
-// it (unlike a flex-grown wrapper, which can end up far larger than the
-// swatch it's meant to frame).
-const BRACKET_INSET = spacing.xl;
+// The page margin from the Afterlight design.
+const MARGIN = 22;
 
-// The card's own breathing room around its content (the bracket-wrapper
-// plus the footer below it, when there is one) — keeps the card's border
-// away from the brackets, the same way BRACKET_INSET keeps the brackets
-// away from the swatch. CARD_GAP is the single gap between the
-// bracket-wrapper and the footer, so it only counts when a footer exists.
-const CARD_PADDING = spacing.lg;
-const CARD_GAP = spacing.lg;
+// "Daily exposure", the entrance when Today appears: the plate fades in,
+// the name rises in, then each photo slot follows, then the button.
+// Reanimated's ReduceMotion.System turns every step into an instant
+// appearance when the player has Reduce Motion on.
+const EXPOSURE = {
+  plate: 420,
+  textDelay: 160,
+  slotsDelay: 300,
+  slotStagger: 70,
+  rise: 360,
+};
+const BUTTON_DELAY = EXPOSURE.slotsDelay + 3 * EXPOSURE.slotStagger;
 
-// The card housing today's target color — the corner-bracket "specimen
-// slide" treatment CLAUDE.md asks for. Sized to fit its content exactly
-// (no flex growth, no fixed height) and centered in whatever vertical
-// room is actually available above the controls panel. Measures that
-// available room, and the footer's own rendered height, via onLayout
-// (never a fixed pixel value or module-scope Dimensions), then computes
-// an exact pixel size for the bracket-wrapper — whichever of available
-// width/height is smaller — so the swatch inside it shrinks to fit on
-// short screens without ever growing past the wrapper, and therefore
-// never past the brackets either.
-function SpecimenCard({
-  hex,
-  hue,
-  colorName,
-  footer,
-}: {
-  hex: string;
-  hue: number;
-  colorName: string;
-  footer?: ReactNode;
-}) {
-  const [available, setAvailable] = useState({ width: 0, height: 0 });
-  const [footerHeight, setFooterHeight] = useState(0);
-  const styles = useThemedStyles(makeStyles);
-
-  function handleAreaLayout(event: LayoutChangeEvent) {
-    const { width, height } = event.nativeEvent.layout;
-    setAvailable({ width, height });
-  }
-
-  function handleFooterLayout(event: LayoutChangeEvent) {
-    setFooterHeight(event.nativeEvent.layout.height);
-  }
-
-  // No footer means no gap above it either, so the padding stays even on
-  // all four sides and the swatch gets that extra room instead.
-  const verticalChrome = CARD_PADDING * 2 + (footer ? CARD_GAP : 0);
-  const horizontalChrome = CARD_PADDING * 2;
-  const wrapperSize = Math.max(
-    0,
-    Math.min(available.width - horizontalChrome, available.height - verticalChrome - footerHeight)
-  );
-  const swatchSize = Math.max(0, wrapperSize - BRACKET_INSET * 2);
-
-  return (
-    <View style={styles.specimenArea} onLayout={handleAreaLayout}>
-      <Panel style={styles.specimenPanel} hue={hue}>
-        <View style={[styles.bracketWrapper, { width: wrapperSize, height: wrapperSize }]}>
-          <View style={[styles.tick, styles.tickTL, { borderColor: hex }]} />
-          <View style={[styles.tick, styles.tickTR, { borderColor: hex }]} />
-          <View style={[styles.tick, styles.tickBL, { borderColor: hex }]} />
-          <View style={[styles.tick, styles.tickBR, { borderColor: hex }]} />
-          <View style={[styles.swatchSlot, { width: swatchSize, height: swatchSize }]}>
-            <ColorSwatch hex={hex} size="large">
-              <SwatchLabel name={colorName} hex={hex} />
-            </ColorSwatch>
-          </View>
-        </View>
-        {footer && <View onLayout={handleFooterLayout}>{footer}</View>}
-      </Panel>
-    </View>
-  );
+function enterFade(duration: number, delay = 0) {
+  return FadeIn.duration(duration).delay(delay).easing(motionEasing).reduceMotion(motionReduceMotion);
 }
 
-// The color name and hex, centered on the swatch itself. Name above, in
-// Label's existing uppercase/tracked treatment but at a much larger size
-// and bold weight — it's the focal point of the screen now. Hex below,
-// in ReadoutText's existing tabular treatment, increased proportionally
-// but still clearly secondary (smaller, dimmer). Both use the WCAG-
-// luminance contrast flip (not a fixed color) since they sit directly on
-// an arbitrary fill, not on black, and both shrink to fit rather than
-// overflow on a long name or a narrow screen.
-function SwatchLabel({ name, hex }: { name: string; hex: string }) {
-  const styles = useThemedStyles(makeStyles);
-  const textColor = wcagContrastTextColor(hex);
-  return (
-    <View style={styles.swatchLabel} pointerEvents="none">
-      <Label style={[styles.swatchLabelName, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit>
-        {name}
-      </Label>
-      <ReadoutText style={[styles.swatchLabelHex, { color: textColor }]} numberOfLines={1} adjustsFontSizeToFit>
-        {hex}
-      </ReadoutText>
-    </View>
-  );
-}
-
-// A row of the round's 3 slots — every tile is tappable. An empty tile
-// jumps straight to Capture to start it fresh. A filled tile opens that
-// photo full screen first (see app/photo-viewer.tsx), which offers its
-// own Retake button back into Capture for the same slot — leaving the
-// other two slots untouched either way. Never shows a score, only the
-// photos.
-function RoundProgress({ slots }: { slots: RoundSlots }) {
-  const router = useRouter();
-  const styles = useThemedStyles(makeStyles);
-
-  function handlePress(index: number, slot: string | null) {
-    if (slot) {
-      router.push({ pathname: '/photo-viewer', params: { photoUri: slot, slot: String(index) } });
-      return;
-    }
-    router.push({ pathname: '/capture', params: { slot: String(index) } });
-  }
-
-  return (
-    <View style={styles.progressRow}>
-      {slots.map((slot, index) => {
-        if (!slot) {
-          return (
-            <PressableOpacity key={index} onPress={() => handlePress(index, slot)}>
-              <View style={styles.thumbnailEmpty} />
-            </PressableOpacity>
-          );
-        }
-        return (
-          <PressableOpacity key={index} onPress={() => handlePress(index, slot)}>
-            <Image source={{ uri: slot }} style={styles.thumbnail} />
-          </PressableOpacity>
-        );
-      })}
-    </View>
-  );
+function enterRise(delay: number) {
+  return FadeInDown.duration(EXPOSURE.rise).delay(delay).easing(motionEasing).reduceMotion(motionReduceMotion);
 }
 
 // The "Today" screen: dispatches between the pre-round capture flow and
@@ -188,13 +68,86 @@ export default function TodayScreen() {
   const todayRecord = history[todayKey()];
   const swipeHandlers = useTabSwipe(0);
   const styles = useThemedStyles(makeStyles);
+  // The glow follows the day being shown: today's target, or the
+  // submitted record's color (the same color, read from storage).
+  const ambientHex = todayRecord ? todayRecord.hex : getDailyTarget().hex;
 
   return (
-    <View style={styles.swipeArea} {...swipeHandlers}>
+    <View style={styles.screen} {...swipeHandlers}>
+      <AmbientBackground hex={ambientHex} />
       <AppHeader />
-      <TabFade>
-        {todayRecord ? <CompletedToday record={todayRecord} /> : <CaptureToday />}
-      </TabFade>
+      <TabFade>{todayRecord ? <CompletedToday record={todayRecord} /> : <CaptureToday />}</TabFade>
+    </View>
+  );
+}
+
+// "Next color in   14:23:17" between two thin rules.
+function CountdownRow() {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  const countdown = formatCountdown(useCountdown());
+  return (
+    <View style={styles.countdownRow} accessible accessibilityLabel={`Next color in ${countdown}`}>
+      <View style={styles.countdownLabelGroup}>
+        <Ionicons name="time-outline" size={18} color={colors.textMuted} />
+        <Text style={styles.countdownLabel}>Next color in</Text>
+      </View>
+      <Text style={styles.countdownValue}>{countdown}</Text>
+    </View>
+  );
+}
+
+// The three photo slots, as tall panes of glass. An empty slot jumps
+// straight to Capture to start it fresh. A filled slot opens that photo
+// full screen first (see app/photo-viewer.tsx), which offers its own
+// Retake button back into Capture for the same slot, leaving the other
+// two slots untouched.
+function PhotoSlots({ slots }: { slots: RoundSlots }) {
+  const router = useRouter();
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+
+  function handlePress(index: number, slot: string | null) {
+    Haptics.selectionAsync().catch(() => {});
+    if (slot) {
+      router.push({ pathname: '/photo-viewer', params: { photoUri: slot, slot: String(index) } });
+      return;
+    }
+    router.push({ pathname: '/capture', params: { slot: String(index) } });
+  }
+
+  return (
+    <View style={styles.slotRow}>
+      {slots.map((slot, index) => {
+        const frameLabel = String(index + 1).padStart(2, '0');
+        return (
+          <Animated.View
+            key={index}
+            style={styles.slotCell}
+            entering={enterRise(EXPOSURE.slotsDelay + index * EXPOSURE.slotStagger)}
+          >
+            <PressableOpacity
+              style={styles.slotPress}
+              onPress={() => handlePress(index, slot)}
+              accessibilityLabel={slot ? `Frame ${index + 1}, tap to view` : `Frame ${index + 1}, empty, tap to add`}
+            >
+              <GlassSurface radius={16} style={styles.slot}>
+                {slot ? (
+                  <>
+                    <Image source={{ uri: slot }} style={styles.slotPhoto} />
+                    <Text style={[styles.slotNumber, styles.slotNumberOnPhoto]}>{frameLabel}</Text>
+                  </>
+                ) : (
+                  <>
+                    <Ionicons name="add" size={30} color={colors.textPrimary} />
+                    <Text style={[styles.slotNumber, styles.slotNumberEmpty]}>{frameLabel}</Text>
+                  </>
+                )}
+              </GlassSurface>
+            </PressableOpacity>
+          </Animated.View>
+        );
+      })}
     </View>
   );
 }
@@ -235,283 +188,395 @@ function CaptureToday() {
   }
 
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <SpecimenCard hex={target.hex} hue={target.hue} colorName={colorName} />
+    <View style={[styles.body, { paddingBottom: spacing.lg + insets.bottom + TAB_BAR_CLEARANCE }]}>
+      {/* The plate and its name are one group, so they sit closer to each
+          other than to the countdown below. */}
+      <View style={styles.colorGroup}>
+        {/* The flat color plate: the exact target color, never shaded,
+            tinted, blurred or overlaid, so the player always sees the true
+            color. */}
+        <Animated.View
+          style={[styles.plate, { backgroundColor: target.hex }]}
+          entering={enterFade(EXPOSURE.plate)}
+          accessible
+          accessibilityLabel={`Today's color: ${colorName}, ${target.hex}`}
+        />
 
-      <Panel
-        style={[styles.controlsPanel, { marginBottom: spacing.lg + insets.bottom + TAB_BAR_CLEARANCE }]}
-        hue={target.hue}
-      >
-        {!isLoaded && <Label style={styles.roundInfo}>Loading…</Label>}
+        <Animated.View style={styles.nameBlock} entering={enterRise(EXPOSURE.textDelay)}>
+          <Text style={styles.colorName} numberOfLines={1} adjustsFontSizeToFit>
+            {colorName}
+          </Text>
+          <Text style={styles.hex}>{target.hex}</Text>
+        </Animated.View>
+      </View>
 
-        {isLoaded && (
-          <>
-            <RoundProgress slots={slots} />
-            <Label style={styles.roundInfo}>
-              {bankedCount} of {PHOTOS_PER_ROUND} captured
-            </Label>
+      <Animated.View entering={enterRise(EXPOSURE.textDelay + 60)}>
+        <CountdownRow />
+      </Animated.View>
 
-            <TickRule />
-
-            <PrimaryButton label={primaryLabel} onPress={handlePrimaryAction} />
-          </>
-        )}
-      </Panel>
-    </SafeAreaView>
+      {isLoaded ? (
+        <>
+          <PhotoSlots slots={slots} />
+          <Animated.View entering={enterFade(EXPOSURE.rise, BUTTON_DELAY)}>
+            <PrimaryButton
+              label={primaryLabel}
+              onPress={handlePrimaryAction}
+              variant="glass"
+              tint={target.hex}
+              showArrow
+            />
+          </Animated.View>
+        </>
+      ) : (
+        <Text style={styles.countdownLabel}>Loading…</Text>
+      )}
+    </View>
   );
 }
 
-// State 2: today's round has been submitted — the color, the three
-// photos and their scores, and the overall verdict, until the next
-// drop. This is final: submitting locked the day, so tapping a photo
-// just views it larger (as any past day's photo does from Calendar) —
-// there's no retaking it anymore.
+// State 2: today's round has been submitted. A glass card with the best
+// photo and the round's score and verdict, the three frames with their
+// scores, the lock until tomorrow, and the countdown. This is final:
+// tapping a photo just views it larger, there's no retaking it anymore.
 function CompletedToday({ record }: { record: DayRecord }) {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const colorName = nameColor(record.hue, record.saturation, record.lightness);
+  const countdown = formatCountdown(useCountdown());
   const passed = record.outcome === 'passed';
+  // Same rounding as app/summary.tsx uses for the round's result.
+  const average =
+    record.scores.length === 0
+      ? 0
+      : Math.round(record.scores.reduce((sum, score) => sum + score, 0) / record.scores.length);
+  // The card shows the frame that matched best.
+  const bestIndex = record.scores.reduce((best, score, index) => (score > record.scores[best] ? index : best), 0);
+  const bestUri = record.photoUris[bestIndex];
+
+  function openPhoto(uri: string) {
+    router.push({ pathname: '/photo-viewer', params: { photoUri: uri } });
+  }
 
   return (
-    <SafeAreaView style={styles.container} edges={['left', 'right']}>
-      <SpecimenCard
-        hex={record.hex}
-        hue={record.hue}
-        colorName={colorName}
-        footer={
-          <HeroText style={[styles.verdict, passed ? styles.verdictPass : styles.verdictFail]}>
-            {passed ? 'Pass' : 'Fail'}
-          </HeroText>
-        }
-      />
+    <View style={[styles.body, styles.bodyCompleted, { paddingBottom: spacing.lg + insets.bottom + TAB_BAR_CLEARANCE }]}>
+      <Animated.View entering={enterFade(EXPOSURE.plate)}>
+        <GlassSurface radius={24} style={styles.heroCard}>
+          {bestUri && (
+            <PressableOpacity onPress={() => openPhoto(bestUri)} accessibilityLabel="Best frame, tap to view">
+              <Image source={{ uri: bestUri }} style={styles.heroPhoto} />
+            </PressableOpacity>
+          )}
+          <View style={styles.heroScore}>
+            <View style={styles.scoreLine} accessible accessibilityLabel={`${average} out of 100`}>
+              <Text style={styles.score}>{average}</Text>
+              <Text style={styles.scoreOutOf}>/100</Text>
+            </View>
+            <View style={[styles.verdictPill, passed ? styles.verdictPillPass : styles.verdictPillFail]}>
+              <Ionicons name={passed ? 'checkmark' : 'close'} size={18} color={colors.textPrimary} />
+              <Text style={styles.verdictText}>{passed ? 'Pass' : 'Fail'}</Text>
+            </View>
+          </View>
+        </GlassSurface>
+      </Animated.View>
 
-      <Panel
-        style={[styles.controlsPanel, { marginBottom: spacing.lg + insets.bottom + TAB_BAR_CLEARANCE }]}
-        hue={record.hue}
-      >
-        <Label style={styles.breakdownHeader}>Breakdown</Label>
+      <View style={styles.rule} />
 
-        <View style={styles.photoStrip}>
-          {record.photoUris.map((uri, index) => {
-            const score = record.scores[index];
-            const shotPassed = score >= PASS_THRESHOLD;
-            return (
+      <View style={styles.resultRow}>
+        {record.photoUris.map((uri, index) => {
+          const score = record.scores[index] ?? 0;
+          return (
+            <Animated.View
+              key={index}
+              style={styles.slotCell}
+              entering={enterRise(EXPOSURE.slotsDelay + index * EXPOSURE.slotStagger)}
+            >
               <PressableOpacity
-                key={index}
-                style={styles.photoCell}
-                onPress={() => router.push({ pathname: '/photo-viewer', params: { photoUri: uri } })}
+                accessibilityLabel={`Frame ${index + 1}, ${score} out of 100`}
+                onPress={() => openPhoto(uri)}
               >
-                <Image source={{ uri }} style={styles.photoThumb} />
-                <View style={styles.photoScoreRow}>
-                  <BodyText style={styles.photoScoreValue}>{score}%</BodyText>
-                  <StatusDot passed={shotPassed} />
-                </View>
+                <GlassSurface radius={16} style={styles.resultTile}>
+                  <Image source={{ uri }} style={styles.resultPhoto} />
+                  <Text style={styles.photoScore}>{score}</Text>
+                  {/* A thin meter in the day's color, as long as the score. */}
+                  <View style={styles.meterTrack}>
+                    <View
+                      style={[
+                        styles.meterFill,
+                        {
+                          width: `${score}%`,
+                          backgroundColor: score >= PASS_THRESHOLD ? record.hex : colors.textMuted,
+                        },
+                      ]}
+                    />
+                  </View>
+                </GlassSurface>
               </PressableOpacity>
-            );
-          })}
-        </View>
+            </Animated.View>
+          );
+        })}
+      </View>
 
-        <View style={styles.lockedRow}>
-          <Ionicons name="lock-closed" size={12} color={colors.signal} />
-          <Label style={styles.lockedLabel}>Locked until tomorrow&apos;s color</Label>
+      <Animated.View entering={enterFade(EXPOSURE.rise, BUTTON_DELAY)}>
+        <GlassSurface radius={20} style={styles.infoBar}>
+          <Ionicons name="lock-closed-outline" size={18} color={colors.textPrimary} />
+          <Text style={styles.infoText}>Today&apos;s frame is complete</Text>
+        </GlassSurface>
+      </Animated.View>
+
+      <GlassSurface radius={20} style={[styles.infoBar, styles.infoBarSplit]}>
+        <View style={styles.countdownLabelGroup}>
+          <Ionicons name="time-outline" size={18} color={colors.textMuted} />
+          <Text style={styles.infoMuted}>Next color in</Text>
         </View>
-      </Panel>
-    </SafeAreaView>
+        <Text style={styles.infoValue}>{countdown}</Text>
+      </GlassSurface>
+    </View>
   );
 }
 
-const TICK_SIZE = 18;
-const THUMBNAIL_SIZE = 56;
+const PLATE_RADIUS = 20;
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  // Paints the theme background behind everything, like the other tabs'
-  // outer views do. Without it, the native tab screen underneath (which
-  // react-native-screens hard-codes to white) shows through while
-  // TabFade's content is part-way through fading in.
-  swipeArea: {
+  // The theme background, with the day's ambient glow drawn on top of it
+  // (AmbientBackground) and everything else above that.
+  screen: {
     flex: 1,
     backgroundColor: colors.background,
   },
-  container: {
+  body: {
     flex: 1,
-    backgroundColor: colors.background,
+    paddingHorizontal: MARGIN,
+    gap: spacing.xl,
   },
-  // The flex:1 measuring area between the shared header and controlsPanel
-  // — plain,
-  // no surface/border of its own. SpecimenCard measures this via onLayout
-  // to know how much room the card actually has, then centers the
-  // card (sized to its own content, see specimenPanel below) inside it —
-  // any leftover space here is neutral background, not dead space inside
-  // the visible card.
-  specimenArea: {
-    flex: 1,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.md,
-    justifyContent: 'center',
+  bodyCompleted: {
+    gap: 20,
+    paddingTop: spacing.lg,
   },
-  // The visible card: sized by its content (bracket-wrapper + footer),
-  // not flex-grown and not a fixed height — CARD_PADDING is its own
-  // breathing room, CARD_GAP the single gap before the footer. Width
-  // still spans specimenArea's full (already-margined) width, matching
-  // every other panel on this screen. overflow: 'hidden' is a safety net:
-  // if the bracket-wrapper below ever miscalculates its size, it gets
-  // visibly clipped to this card instead of covering the header above it.
-  specimenPanel: {
-    width: '100%',
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.lg,
-    alignItems: 'center',
+  // The plate and its name: a tighter gap inside the group than the 24
+  // between groups, so they read as one thing.
+  colorGroup: {
     gap: spacing.lg,
-    overflow: 'hidden',
-  },
-  // Sized to an exact pixel square by SpecimenCard: the swatch's size
-  // plus BRACKET_INSET on every side, never a fixed value or aspectRatio
-  // left to resolve itself. The four brackets are its direct children,
-  // positioned at ITS corners (see tick* below) — so they sit exactly
-  // BRACKET_INSET outside the swatch, on every screen size, and can never
-  // be clipped by the card or overlap the swatch.
-  bracketWrapper: {
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // The swatch's immediate container, sized to an exact pixel square by
-  // SpecimenCard — overflow: 'hidden' clips any future sizing error
-  // instead of letting it paint over the brackets.
-  swatchSlot: {
-    overflow: 'hidden',
-  },
-  // Centered over the swatch fill (see SwatchLabel) — inset from the
-  // swatch's own edges so long names shrink/wrap before ever reaching them.
-  swatchLabel: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.lg,
-    maxWidth: '100%',
-  },
-  // The focal point of the screen — bold system font (fonts.display),
-  // substantially larger than before. Label's own uppercase transform and
-  // letterSpacing:2 are untouched, inherited from Label's base style;
-  // this override only changes weight, font size, and alignment.
-  swatchLabelName: {
-    ...fonts.display,
-    fontSize: 36,
-    textAlign: 'center',
-  },
-  // Increased proportionally from before, but still clearly secondary —
-  // smaller than the name above it, dimmer, and below it. Keeps
-  // ReadoutText's existing tabular/letter-spacing treatment.
-  swatchLabelHex: {
-    fontSize: typeScale.value,
-    opacity: 0.7,
-    marginTop: spacing.xs,
-  },
-  tick: {
-    position: 'absolute',
-    width: TICK_SIZE,
-    height: TICK_SIZE,
-    borderColor: colors.textMuted,
-  },
-  tickTL: { top: 0, left: 0, borderTopWidth: 1, borderLeftWidth: 1 },
-  tickTR: { top: 0, right: 0, borderTopWidth: 1, borderRightWidth: 1 },
-  tickBL: { bottom: 0, left: 0, borderBottomWidth: 1, borderLeftWidth: 1 },
-  tickBR: { bottom: 0, right: 0, borderBottomWidth: 1, borderRightWidth: 1 },
-  // The verdict is the same hero tier as the score it sits beside, so
-  // it's Fugaz One (HeroText) rather than the Work Sans readout treatment.
-  verdict: {
-    fontSize: typeScale.specimen,
-    letterSpacing: -0.5,
     marginTop: spacing.sm,
   },
-  verdictPass: {
-    color: colors.positive,
-  },
-  verdictFail: {
-    color: colors.signal,
-  },
-  // Layout only — the surface fill/border/radius now come from Panel.
-  controlsPanel: {
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-    gap: spacing.lg,
-  },
-  progressRow: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.sm,
-  },
-  // overflow: 'hidden' clips the picture itself (not just the border) to
-  // the rounded corners — thumbnailEmpty has no picture to clip, but
-  // gets the same radius/curve so an empty slot still looks like the
-  // same shape as a filled one.
-  thumbnail: {
-    width: THUMBNAIL_SIZE,
-    height: THUMBNAIL_SIZE,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  thumbnailEmpty: {
-    width: THUMBNAIL_SIZE,
-    height: THUMBNAIL_SIZE,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 8,
+  // Wider than tall, like a printed color sample, with soft corners.
+  plate: {
+    aspectRatio: 2.25,
+    borderRadius: PLATE_RADIUS,
     borderCurve: 'continuous',
   },
-  roundInfo: {
-    textAlign: 'center',
+  nameBlock: {
+    gap: spacing.xs,
   },
-  photoStrip: {
+  colorName: {
+    ...fonts.primary,
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -0.4,
+    color: colors.textPrimary,
+  },
+  // The hex in Space Mono: the camera-readout detail, the same voice a
+  // camera uses for its exposure numbers.
+  hex: {
+    ...fonts.mono,
+    fontSize: 14,
+    color: colors.textMuted,
+  },
+  countdownRow: {
     flexDirection: 'row',
-    justifyContent: 'center',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: spacing.lg,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.textPrimary + '24',
+  },
+  countdownLabelGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
     gap: spacing.md,
   },
-  // A nested layer of depth: a secondary-surface chip under each photo,
-  // one step lighter than the panel it sits in — its own small radius,
-  // separate from photoThumb's own rounding below.
-  photoCell: {
-    alignItems: 'center',
-    gap: spacing.xs,
-    padding: spacing.sm,
-    backgroundColor: colors.secondarySurface,
-    borderRadius: radius.sm,
+  countdownLabel: {
+    ...fonts.primary,
+    fontSize: 15,
+    color: colors.textMuted,
   },
-  // Same rounding as RoundProgress's thumbnail/thumbnailEmpty above, so
-  // every small photo on this screen reads as one consistent shape.
-  photoThumb: {
-    width: THUMBNAIL_SIZE,
-    height: THUMBNAIL_SIZE,
-    borderRadius: 8,
-    borderCurve: 'continuous',
-    overflow: 'hidden',
-  },
-  photoScoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs,
-  },
-  photoScoreValue: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.label,
+  countdownValue: {
+    ...fonts.light,
+    fontSize: 26,
+    letterSpacing: 2,
+    color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
-  // A small header above the per-photo scores, once the round's in — the
-  // Label style already used for every other small caption in the app.
-  breakdownHeader: {
+  // The slots take whatever height is left between the countdown and the
+  // button, up to a tall portrait pane, and never less than a usable
+  // square-ish tile on short phones. The row owns the height (flex: 1)
+  // and every level inside it stretches to fill it, so the button below
+  // always starts where the slots end. (Sizing each slot from its own
+  // width instead made iOS measure the row as nearly zero high, and the
+  // button drew on top of the slots.)
+  slotRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+    flex: 1,
+    minHeight: 120,
+    maxHeight: 230,
+  },
+  // The after-round frames size themselves from their photos instead.
+  resultRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  slotCell: {
+    flex: 1,
+  },
+  slotPress: {
+    flex: 1,
+  },
+  // The bottom padding lifts the "+" a little above the true middle, into
+  // the space left above the frame number, which reads as centered.
+  slot: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingBottom: spacing.xxl,
+  },
+  slotPhoto: {
+    ...StyleSheet.absoluteFillObject,
+  },
+  slotNumber: {
+    ...fonts.primary,
+    fontSize: 17,
+    color: colors.textPrimary,
+  },
+  slotNumberEmpty: {
+    position: 'absolute',
+    bottom: spacing.lg,
+  },
+  slotNumberOnPhoto: {
+    position: 'absolute',
+    bottom: spacing.md,
+    color: '#F2F0E8',
+    textShadowColor: 'rgba(0, 0, 0, 0.6)',
+    textShadowRadius: 3,
+  },
+  // Nested corners: the photo's radius (12) is the card's (24) minus the
+  // padding between them (12), so the two curves run parallel.
+  heroCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+    padding: spacing.md,
+  },
+  heroPhoto: {
+    width: 128,
+    height: 128,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+  },
+  heroScore: {
+    flex: 1,
+    gap: spacing.md,
+  },
+  scoreLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  score: {
+    ...fonts.light,
+    fontSize: 60,
+    lineHeight: 66,
+    letterSpacing: -1.5,
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  scoreOutOf: {
+    ...fonts.light,
+    fontSize: 26,
+    color: colors.textMuted,
+    marginLeft: spacing.xs,
+  },
+  verdictPill: {
+    alignSelf: 'flex-start',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  verdictPillPass: {
+    borderColor: colors.positive,
+    backgroundColor: colors.positive + '2E',
+  },
+  verdictPillFail: {
+    borderColor: colors.signal,
+    backgroundColor: colors.signal + '2E',
+  },
+  verdictText: {
+    ...fonts.primaryMedium,
+    fontSize: 17,
+    color: colors.textPrimary,
+  },
+  rule: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.textPrimary + '24',
+  },
+  resultTile: {
+    padding: spacing.xs,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  resultPhoto: {
+    width: '100%',
+    aspectRatio: 1.05,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+  },
+  photoScore: {
+    ...fonts.primary,
+    fontSize: 20,
+    color: colors.textPrimary,
     textAlign: 'center',
   },
-  lockedRow: {
+  meterTrack: {
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: colors.textPrimary + '1F',
+    marginHorizontal: spacing.md,
+    overflow: 'hidden',
+  },
+  meterFill: {
+    height: '100%',
+    borderRadius: 2,
+  },
+  infoBar: {
+    height: 60,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xs,
+    gap: spacing.md,
+    paddingHorizontal: spacing.lg,
   },
-  lockedLabel: {
-    color: colors.signal,
+  infoBarSplit: {
+    justifyContent: 'space-between',
+  },
+  infoText: {
+    ...fonts.primary,
+    fontSize: 16,
+    color: colors.textPrimary,
+  },
+  infoMuted: {
+    ...fonts.primary,
+    fontSize: 16,
+    color: colors.textMuted,
+  },
+  infoValue: {
+    ...fonts.primary,
+    fontSize: 20,
+    letterSpacing: 1.5,
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
   },
 });

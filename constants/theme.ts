@@ -12,15 +12,15 @@
 export type ThemeColors = typeof darkColors;
 
 export const darkColors = {
-  // A softened near-black rather than pure #000000 — a neutral (no
-  // color/blue cast) charcoal ramp, less harsh against white/surface
-  // elements while still reading as "black" at a glance.
-  background: '#121212',
-  surface: '#1B1B1B',
-  border: '#262626',
-  secondarySurface: '#303030',
-  textPrimary: '#FFFFFF',
-  textMuted: '#8A8A8A',
+  // Afterlight palette: a warm charcoal ramp (slight brown cast, never
+  // blue), with warm off-white text. The day's color adds atmosphere on
+  // top through components/AmbientBackground.tsx, never through these.
+  background: '#10100E',
+  surface: '#191916',
+  border: '#2E2D29',
+  secondarySurface: '#24231F',
+  textPrimary: '#F2F0E8',
+  textMuted: '#B9B5AA',
   // Used extremely sparingly, only for live/alert states like the countdown dot.
   signal: '#D71921',
   // A deliberate, narrow exception to the single-signal-color rule
@@ -58,7 +58,7 @@ export const darkColors = {
   // Same value as secondarySurface in dark mode. Light mode uses the
   // border value instead, because secondarySurface's #ECE9E3 nearly
   // vanishes on a tinted near-white panel once the box pulses down.
-  placeholder: '#303030',
+  placeholder: '#24231F',
 };
 
 // Light counterpart to darkColors above, same keys and same narrow
@@ -71,12 +71,12 @@ export const darkColors = {
 // light panels too (see getDailyAccent in lib/dailyColor.ts), where
 // blue-tinted panels are the darkest case.
 export const lightColors: ThemeColors = {
-  background: '#F5F3EF',
+  background: '#F3F0E8',
   surface: '#FFFFFF',
-  border: '#E3E0DA',
-  secondarySurface: '#ECE9E3',
-  textPrimary: '#121212',
-  textMuted: '#686868',
+  border: '#DDD8CC',
+  secondarySurface: '#E9E5DA',
+  textPrimary: '#191916',
+  textMuted: '#57554F',
   signal: '#CE1820',
   // Adjusted from the proposed #2E8B3E, which failed 4.5:1 as text on
   // both light surfaces (3.88:1 on background, 4.30:1 on surface).
@@ -97,7 +97,7 @@ export const lightColors: ThemeColors = {
   tierBronze: '#A35E32',
   link: '#196ABB',
   // Same value as `border` above — see darkColors.placeholder for why.
-  placeholder: '#E3E0DA',
+  placeholder: '#DDD8CC',
 };
 
 // Still today's palette, unchanged in shape or behavior — every current
@@ -115,19 +115,22 @@ export const colors: ThemeColors = darkColors;
 // fontWeight style prop only accepts specific literals like '400', not
 // any string, so this is required for the spreads below to type-check.
 export const fonts = {
-  // The iOS system font (SF) — the primary grotesque for nearly
-  // everything: labels, body copy, buttons, list rows, general UI.
-  // The app's default type.
-  primary: { fontFamily: 'System', fontWeight: '400' } as const,
-  primaryMedium: { fontFamily: 'System', fontWeight: '500' } as const,
-  primarySemiBold: { fontFamily: 'System', fontWeight: '600' } as const,
-  primaryBold: { fontFamily: 'System', fontWeight: '700' } as const,
-  // Semibold system, for large "hero" display moments: the big score/
-  // percentage, the streak number, and screen titles (the Pass/Fail
-  // verdict word counts too, same hero tier as the score beside it).
-  // 600, not 700: hierarchy comes from size, and 700 at display sizes
-  // reads heavy. Never body copy or small labels.
-  display: { fontFamily: 'System', fontWeight: '600' } as const,
+  // Inter, the interface family: labels, body copy, buttons, list rows.
+  // Each weight is its own font file, so the family name picks the
+  // weight and fontWeight stays '400' (iOS would otherwise look for a
+  // bolder face that isn't registered and fall back to the system font).
+  primary: { fontFamily: 'Inter_400Regular', fontWeight: '400' } as const,
+  primaryMedium: { fontFamily: 'Inter_500Medium', fontWeight: '400' } as const,
+  primarySemiBold: { fontFamily: 'Inter_600SemiBold', fontWeight: '400' } as const,
+  primaryBold: { fontFamily: 'Inter_600SemiBold', fontWeight: '400' } as const,
+  // Screen titles and other hero text. Hierarchy comes from size, not a
+  // heavier weight.
+  display: { fontFamily: 'Inter_600SemiBold', fontWeight: '400' } as const,
+  // Big thin numbers, like the round score (78 /100).
+  light: { fontFamily: 'Inter_300Light', fontWeight: '400' } as const,
+  // Space Mono: hex codes, timestamps, frame numbers and other metadata,
+  // the app's camera-readout voice.
+  mono: { fontFamily: 'SpaceMono_400Regular', fontWeight: '400' } as const,
   // Fugaz One — the Gamut wordmark in the shared header (see
   // components/AppHeader.tsx's wordmarkTitle style) and the leaderboard's
   // rank numerals (see app/(tabs)/friends.tsx's rank style).

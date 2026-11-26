@@ -1,4 +1,11 @@
 import { FugazOne_400Regular } from '@expo-google-fonts/fugaz-one';
+import {
+  Inter_300Light,
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+} from '@expo-google-fonts/inter';
+import { SpaceMono_400Regular } from '@expo-google-fonts/space-mono';
 import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
@@ -23,10 +30,11 @@ import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { hasSeenIntro } from '../lib/introStorage';
 
-// Keep the splash screen up until Fugaz One (the wordmark font) has
-// loaded, so we never flash default system text before switching to it.
-// Everything else already uses the system font, so there's nothing else
-// to wait on.
+// Keep the splash screen up until every custom font has loaded (Inter for
+// the interface, Space Mono for hex codes and other camera readouts,
+// Fugaz One for the leaderboard's rank numerals), so we never flash
+// default system text before switching to them. Only fonts a screen
+// actually uses are loaded, since each one adds to launch time.
 SplashScreen.preventAutoHideAsync();
 
 // Must match expo-splash-screen's backgroundColor in app.json. It sits
@@ -53,6 +61,11 @@ export default function RootLayout() {
 function RootLayoutContent() {
   const [fontsLoaded] = useFonts({
     FugazOne_400Regular,
+    Inter_300Light,
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    SpaceMono_400Regular,
   });
   const reducedMotion = useReducedMotion();
   const { colors, scheme, isThemeLoaded } = useTheme();
