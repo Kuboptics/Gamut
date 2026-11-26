@@ -1,9 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useRouter } from 'expo-router';
+import { useId } from 'react';
 import { Alert, Image, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppHeader } from '../../components/AppHeader';
@@ -97,6 +99,27 @@ function CountdownRow() {
   );
 }
 
+// A soft dark fade over the bottom of a slot photo, so the white frame
+// number on top stays readable even on a white or bright photo. Clear at
+// the middle of the photo, about 60% black at the bottom edge.
+function PhotoShade() {
+  const styles = useThemedStyles(makeStyles);
+  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
+  return (
+    <View style={styles.photoShade} pointerEvents="none">
+      <Svg width="100%" height="100%">
+        <Defs>
+          <SvgLinearGradient id={`shade${id}`} x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor="#000000" stopOpacity={0} />
+            <Stop offset="1" stopColor="#000000" stopOpacity={0.6} />
+          </SvgLinearGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#shade${id})`} />
+      </Svg>
+    </View>
+  );
+}
+
 // The three photo slots, as tall panes of glass. An empty slot jumps
 // straight to Capture to start it fresh. A filled slot opens that photo
 // full screen first (see app/photo-viewer.tsx), which offers its own
@@ -135,6 +158,7 @@ function PhotoSlots({ slots }: { slots: RoundSlots }) {
                 {slot ? (
                   <>
                     <Image source={{ uri: slot }} style={styles.slotPhoto} />
+                    <PhotoShade />
                     <Text style={[styles.slotNumber, styles.slotNumberOnPhoto]}>{frameLabel}</Text>
                   </>
                 ) : (
@@ -250,9 +274,7 @@ function CompletedToday({ record }: { record: DayRecord }) {
     record.scores.length === 0
       ? 0
       : Math.round(record.scores.reduce((sum, score) => sum + score, 0) / record.scores.length);
-  // The card shows the frame that matched best.
-  const bestIndex = record.scores.reduce((best, score, index) => (score > record.scores[best] ? index : best), 0);
-  const bestUri = record.photoUris[bestIndex];
+  const colorName = nameColor(record.hue, record.saturation, record.lightness);
 
   function openPhoto(uri: string) {
     router.push({ pathname: '/photo-viewer', params: { photoUri: uri } });
@@ -262,11 +284,15 @@ function CompletedToday({ record }: { record: DayRecord }) {
     <View style={[styles.body, styles.bodyCompleted, { paddingBottom: spacing.lg + insets.bottom + TAB_BAR_CLEARANCE }]}>
       <Animated.View entering={enterFade(EXPOSURE.plate)}>
         <GlassSurface radius={24} style={styles.heroCard}>
-          {bestUri && (
-            <PressableOpacity onPress={() => openPhoto(bestUri)} accessibilityLabel="Best frame, tap to view">
-              <Image source={{ uri: bestUri }} style={styles.heroPhoto} />
-            </PressableOpacity>
-          )}
+          {/* The day's color as a flat swatch, so each photo appears only
+              once (in the row below) and the true color stays on screen. */}
+          <View style={styles.heroColor} accessible accessibilityLabel={`Today's color: ${colorName}, ${record.hex}`}>
+            <View style={[styles.heroSwatch, { backgroundColor: record.hex }]} />
+            <Text style={styles.heroColorName} numberOfLines={1} adjustsFontSizeToFit>
+              {colorName}
+            </Text>
+            <Text style={styles.heroHex}>{record.hex}</Text>
+          </View>
           <View style={styles.heroScore}>
             <View style={styles.scoreLine} accessible accessibilityLabel={`${average} out of 100`}>
               <Text style={styles.score}>{average}</Text>
@@ -349,9 +375,12 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     paddingHorizontal: MARGIN,
     gap: spacing.xl,
   },
+  // After the round there's less to show than before it, so the content
+  // sits in the vertical middle instead of leaving an empty band above
+  // the tab bar.
   bodyCompleted: {
     gap: 20,
-    paddingTop: spacing.lg,
+    justifyContent: 'center',
   },
   // The plate and its name: a tighter gap inside the group than the 24
   // between groups, so they read as one thing.
@@ -444,6 +473,13 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   slotPhoto: {
     ...StyleSheet.absoluteFillObject,
   },
+  photoShade: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: '50%',
+  },
   slotNumber: {
     ...fonts.primary,
     fontSize: 17,
@@ -468,11 +504,26 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.lg,
     padding: spacing.md,
   },
-  heroPhoto: {
+  heroColor: {
     width: 128,
-    height: 128,
+    gap: spacing.xs,
+  },
+  heroSwatch: {
+    width: 128,
+    height: 88,
     borderRadius: 12,
     borderCurve: 'continuous',
+    marginBottom: spacing.xs,
+  },
+  heroColorName: {
+    ...fonts.primary,
+    fontSize: 17,
+    color: colors.textPrimary,
+  },
+  heroHex: {
+    ...fonts.mono,
+    fontSize: 12,
+    color: colors.textMuted,
   },
   heroScore: {
     flex: 1,

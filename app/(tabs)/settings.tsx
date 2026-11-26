@@ -12,6 +12,7 @@ import { AppHeader } from '../../components/AppHeader';
 import { AppearanceToggle } from '../../components/AppearanceToggle';
 import { BodyText } from '../../components/BodyText';
 import { CardTitle, cardLayoutStyles, CollapsibleCard } from '../../components/CollapsibleCard';
+import { DevResetToday } from '../../components/DevResetToday';
 import { Divider } from '../../components/Divider';
 import { IntroModal } from '../../components/IntroModal';
 import { Label } from '../../components/Label';
@@ -597,6 +598,8 @@ export default function SettingsScreen() {
             <PressableOpacity onPress={handleOpenPrivacyPolicy}>
               <BodyText style={[styles.privacyLink, styles.footerNote]}>Privacy policy</BodyText>
             </PressableOpacity>
+            {/* Renders nothing outside development builds. */}
+            <DevResetToday />
           </View>
         </ScrollView>
       </TabFade>

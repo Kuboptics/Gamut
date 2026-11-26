@@ -1,28 +1,38 @@
+import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as ImageManipulator from 'expo-image-manipulator';
 import { useRouter } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import Animated, { FadeIn } from 'react-native-reanimated';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Image, StyleSheet, Text, View, type StyleProp, type TextStyle } from 'react-native';
+import Animated, {
+  Easing,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BodyText } from '../components/BodyText';
-import { HeroText } from '../components/HeroText';
-import { Label } from '../components/Label';
-import { Panel } from '../components/Panel';
+import { AmbientBackground } from '../components/AmbientBackground';
+import { AppHeader } from '../components/AppHeader';
+import { DevelopingFrames } from '../components/DevelopingFrames';
+import { FlameIcon } from '../components/FlameIcon';
+import { FpsMeter } from '../components/FpsMeter';
+import { GlassSurface } from '../components/GlassSurface';
 import { PixelSampler } from '../components/PixelSampler';
 import { PrimaryButton } from '../components/PrimaryButton';
-import { ResultCelebration } from '../components/ResultCelebration';
-import { motionDuration, motionEasing, REVEAL_STAGGER_MS } from '../constants/motion';
-import { fonts, spacing, typeScale, type ThemeColors } from '../constants/theme';
+import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
 import { useHistory } from '../context/HistoryContext';
 import { PASS_THRESHOLD, PHOTOS_PER_ROUND, useRound } from '../context/RoundContext';
+import { useStreak } from '../context/StreakContext';
 import { useSync } from '../context/SyncContext';
-import { useThemedStyles } from '../context/ThemeContext';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { findBestPatch } from '../lib/bestPatch';
-import type { RGB } from '../lib/color';
+import { nameColor } from '../lib/colorName';
+import { pointsForDay } from '../lib/cycle';
+import { rgbToHex, type RGB } from '../lib/color';
 import { getDailyTarget } from '../lib/dailyColor';
 import { scoreFromDistance } from '../lib/scoring';
 import { setThumbnailUploadMarker } from '../lib/thumbnailUploadStatus';
@@ -37,13 +47,64 @@ function todayKey(): string {
   return `${year}-${month}-${day}`;
 }
 
-// The reveal fades in one beat at a time — verdict, then average, then
-// the caption, then the individual shots — rather than appearing all at
-// once. Reanimated's FadeIn already respects the OS "Reduce Motion"
-// setting by default, so no extra handling is needed here. Duration and
-// easing come from the app's one shared set of motion values.
-function revealStep(step: number) {
-  return FadeIn.delay(step * REVEAL_STAGGER_MS).duration(motionDuration.base).easing(motionEasing);
+// One scored photo: its score and the hex of the patch it came from
+// (null if the photo couldn't be read).
+type FrameResult = { score: number; foundHex: string | null };
+
+// How long a photo may take to score before the screen offers Try again.
+// Scoring normally takes well under a second per photo.
+const SCORE_TIMEOUT_MS = 15000;
+// The least time each frame stays on "Developing your frames": the
+// crossfade with the beam gliding back to the top (500ms) plus one full
+// sweep down (1760ms), so every frame gets one clean pass of the scanner.
+// See components/DevelopingFrames.tsx.
+const FRAME_MIN_MS = 2300;
+// The pause on "Exposure complete" before the reveal.
+const EXPOSURE_HOLD_MS = 450;
+
+// The focus pull from "Developing your frames" to the result: one
+// timeline of REVEAL_MS, with each element moving in its own window of
+// it (0 = start of the timeline, 1 = end). The developing screen recedes
+// first; the result's pieces rise in one after another, overlapping.
+const REVEAL_MS = 1100;
+const REVEAL_DEVELOPING_OUT = 0.4;
+const REVEAL_WINDOWS = {
+  score: [0.15, 0.6],
+  plate: [0.25, 0.7],
+  frames: [0.35, 0.8],
+  stats: [0.45, 0.9],
+  button: [0.55, 1],
+} as const;
+// When the score has faded in enough for its count-up to start.
+const REVEAL_COUNT_AT = 0.35;
+// How far each piece rises, and how much smaller it starts, so it seems
+// to come forward out of the screen rather than slide.
+const REVEAL_RISE = 14;
+const REVEAL_START_SCALE = 0.97;
+
+// How far through its own window an element is, from 0 to 1.
+function windowProgress(progress: number, start: number, end: number): number {
+  'worklet';
+  return Math.min(1, Math.max(0, (progress - start) / (end - start)));
+}
+
+function easeOutCubic(t: number): number {
+  'worklet';
+  return 1 - Math.pow(1 - t, 3);
+}
+
+// One piece of the result rising in during its window of the timeline.
+function useRevealPiece(progress: SharedValue<number>, [start, end]: readonly [number, number]) {
+  return useAnimatedStyle(() => {
+    const eased = easeOutCubic(windowProgress(progress.value, start, end));
+    return {
+      opacity: eased,
+      transform: [
+        { translateY: (1 - eased) * REVEAL_RISE },
+        { scale: REVEAL_START_SCALE + (1 - REVEAL_START_SCALE) * eased },
+      ],
+    };
+  });
 }
 
 // Scores exactly one photo — the same pipeline app/preview.tsx used to
@@ -59,7 +120,20 @@ function revealStep(step: number) {
 // PixelSampler three times in a row while "Scoring…" was on screen,
 // which was the cause of the loading-text jitter. Per-photo state below
 // resets on the `photoUri` effect instead of relying on a fresh mount.
-function PhotoScorer({ photoUri, targetRgb, onScore }: { photoUri: string; targetRgb: RGB; onScore: (score: number) => void }) {
+//
+// onScore also reports the exact color of the patch the score came from
+// (as a hex), or null when the photo couldn't be read at all. The result
+// screen shows it next to the target. Nothing else changes: the score is
+// computed exactly as before.
+function PhotoScorer({
+  photoUri,
+  targetRgb,
+  onScore,
+}: {
+  photoUri: string;
+  targetRgb: RGB;
+  onScore: (score: number, foundHex: string | null) => void;
+}) {
   const [sampleImageUri, setSampleImageUri] = useState<string | null>(null);
 
   useEffect(() => {
@@ -80,7 +154,7 @@ function PhotoScorer({ photoUri, targetRgb, onScore }: { photoUri: string; targe
       .catch(() => {
         // Can't read this photo for some reason — score it 0 rather than
         // stalling the submit forever on one bad file.
-        if (!cancelled) onScore(0);
+        if (!cancelled) onScore(0, null);
       });
 
     return () => {
@@ -91,10 +165,49 @@ function PhotoScorer({ photoUri, targetRgb, onScore }: { photoUri: string; targe
 
   function handleSample(tileColors: RGB[]) {
     const bestPatch = findBestPatch(tileColors, targetRgb);
-    onScore(scoreFromDistance(bestPatch.distance));
+    onScore(scoreFromDistance(bestPatch.distance), rgbToHex(bestPatch.color));
   }
 
-  return <PixelSampler imageUri={sampleImageUri} onSample={handleSample} onError={() => onScore(0)} />;
+  return <PixelSampler imageUri={sampleImageUri} onSample={handleSample} onError={() => onScore(0, null)} />;
+}
+
+// The round's average counting up from 0 when the result appears, with
+// an ease-out so it slows into the final number. Its own component on
+// purpose: the per-frame state change then redraws this one Text, not
+// the whole result page (glow, glass tiles and photos), which is what
+// made the count stutter. Shows the final value at once under Reduce
+// Motion.
+const COUNT_UP_MS = 900;
+
+//
+// It holds at 0 until `start` turns true (once the score has faded in
+// during the focus pull), so the number never counts while invisible.
+function CountUp({ value, start, style }: { value: number; start: boolean; style: StyleProp<TextStyle> }) {
+  const reducedMotion = useReducedMotion();
+  const [shown, setShown] = useState(reducedMotion ? value : 0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setShown(value);
+      return;
+    }
+    if (!start) return;
+    let startTime: number | null = null;
+    let frameId: number;
+
+    function tick(timestamp: number) {
+      if (startTime === null) startTime = timestamp;
+      const progress = Math.min(1, (timestamp - startTime) / COUNT_UP_MS);
+      const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
+      setShown(Math.round(eased * value));
+      if (progress < 1) frameId = requestAnimationFrame(tick);
+    }
+
+    frameId = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frameId);
+  }, [value, start, reducedMotion]);
+
+  return <Text style={style}>{shown}</Text>;
 }
 
 // The screen reached only by pressing "Submit Round" on Today, once all
@@ -109,6 +222,12 @@ export default function SummaryScreen() {
   const { pushRecord, pushThumbnails } = useSync();
   const target = getDailyTarget();
   const styles = useThemedStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  const { colors } = useTheme();
+  const reducedMotion = useReducedMotion();
+  // Derived from history, so once recordDay below saves today it already
+  // counts today's round.
+  const { currentStreak } = useStreak();
 
   const photoUris = slots.filter((uri): uri is string => uri !== null);
   const allFilled = photoUris.length === PHOTOS_PER_ROUND;
@@ -121,15 +240,123 @@ export default function SummaryScreen() {
     if (!allFilled) router.replace('/');
   }, [allFilled, router]);
 
-  const [scores, setScores] = useState<number[]>([]);
+  // One entry per scored photo, in order: its score and the color found
+  // in it. The found color is for the result screen only and isn't saved
+  // anywhere (recordDay below only receives the scores, as before).
+  const [results, setResults] = useState<FrameResult[]>([]);
+  const scores = useMemo(() => results.map((result) => result.score), [results]);
+  const foundHexes = useMemo(() => results.map((result) => result.foundHex), [results]);
   const allScored = scores.length === PHOTOS_PER_ROUND;
 
-  function handleScore(score: number) {
-    setScores((current) => [...current, score]);
+  // Timeout and retry. If a photo hasn't been scored after
+  // SCORE_TIMEOUT_MS, the screen shows "Couldn't develop frame" with Try
+  // again instead of waiting forever (the cause of the July rollback).
+  // Each try has a number; an answer that arrives from an earlier,
+  // abandoned try is ignored, so a late answer can never be counted
+  // against the wrong photo.
+  const [attempt, setAttempt] = useState(0);
+  const attemptRef = useRef(0);
+  const [stalled, setStalled] = useState(false);
+
+  function handleScore(index: number, attemptAtStart: number, score: number, foundHex: string | null) {
+    if (attemptAtStart !== attemptRef.current) return;
+    setStalled(false);
+    // Only ever appends the photo it was asked about, never twice.
+    setResults((current) => (current.length === index ? [...current, { score, foundHex }] : current));
   }
+
+  useEffect(() => {
+    if (allScored) return;
+    const timer = setTimeout(() => setStalled(true), SCORE_TIMEOUT_MS);
+    return () => clearTimeout(timer);
+  }, [results.length, attempt, allScored]);
+
+  function handleRetry() {
+    attemptRef.current += 1;
+    setAttempt(attemptRef.current);
+    setStalled(false);
+  }
+
+  // Pacing for "Developing your frames": the frame count on screen
+  // follows the real scoring but gives each frame at least FRAME_MIN_MS,
+  // so the moment builds instead of flashing past. It never runs ahead
+  // of a score that has really come back.
+  const [developedCount, setDevelopedCount] = useState(0);
+  const lastAdvanceRef = useRef(0);
+  useEffect(() => {
+    lastAdvanceRef.current = Date.now();
+  }, []);
+  useEffect(() => {
+    if (developedCount >= results.length) return;
+    const wait = Math.max(0, FRAME_MIN_MS - (Date.now() - lastAdvanceRef.current));
+    const timer = setTimeout(() => {
+      lastAdvanceRef.current = Date.now();
+      setDevelopedCount((count) => count + 1);
+    }, wait);
+    return () => clearTimeout(timer);
+  }, [developedCount, results.length]);
+
+  // "Focus pull": once every frame is developed and "Exposure complete" has
+  // held for a beat, one timeline (`reveal`, 0 to 1, run on Reanimated's
+  // UI thread) moves everything at once. The developing screen recedes
+  // while the result rises in from a little depth, piece by piece (see
+  // the REVEAL_* windows and revealPieceStyle). Only opacity and
+  // transforms change, so nothing is rebuilt during the move.
+  const framesDeveloped = allScored && developedCount >= PHOTOS_PER_ROUND;
+  const reveal = useSharedValue(0);
+  // The timeline has started: the result page can be touched.
+  const [revealStarted, setRevealStarted] = useState(false);
+  // The score has faded in enough to start counting.
+  const [countStarted, setCountStarted] = useState(false);
+  // The timeline has finished: the developing screen can be removed.
+  const [revealDone, setRevealDone] = useState(false);
+  useEffect(() => {
+    if (!framesDeveloped || revealStarted) return;
+    const timer = setTimeout(() => {
+      setRevealStarted(true);
+      if (reducedMotion) {
+        reveal.value = 1;
+        setCountStarted(true);
+        setRevealDone(true);
+        return;
+      }
+      reveal.value = withTiming(1, { duration: REVEAL_MS, easing: Easing.linear });
+    }, EXPOSURE_HOLD_MS);
+    return () => clearTimeout(timer);
+  }, [framesDeveloped, revealStarted, reducedMotion, reveal]);
+  useEffect(() => {
+    if (!revealStarted || revealDone) return;
+    const countTimer = setTimeout(() => setCountStarted(true), REVEAL_MS * REVEAL_COUNT_AT);
+    const doneTimer = setTimeout(() => setRevealDone(true), REVEAL_MS);
+    return () => {
+      clearTimeout(countTimer);
+      clearTimeout(doneTimer);
+    };
+  }, [revealStarted, revealDone]);
 
   const average = allScored ? Math.round(scores.reduce((sum, score) => sum + score, 0) / scores.length) : 0;
   const passed = average >= PASS_THRESHOLD;
+
+  // The screen's one success/warning haptic, as the result starts to
+  // appear.
+  useEffect(() => {
+    if (!revealStarted) return;
+    Haptics.notificationAsync(
+      passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning
+    ).catch(() => {});
+  }, [revealStarted, passed]);
+
+  // The developing screen recedes: fades out and settles back a little.
+  const developingStyle = useAnimatedStyle(() => {
+    const eased = easeOutCubic(windowProgress(reveal.value, 0, REVEAL_DEVELOPING_OUT));
+    return { opacity: 1 - eased, transform: [{ scale: 1 - 0.06 * eased }] };
+  });
+  // The result's pieces rise in one after another.
+  const scoreStyle = useRevealPiece(reveal, REVEAL_WINDOWS.score);
+  const plateStyle = useRevealPiece(reveal, REVEAL_WINDOWS.plate);
+  const framesStyle = useRevealPiece(reveal, REVEAL_WINDOWS.frames);
+  const statsStyle = useRevealPiece(reveal, REVEAL_WINDOWS.stats);
+  const buttonStyle = useRevealPiece(reveal, REVEAL_WINDOWS.button);
 
   // Records the full day's record (for the Calendar screen, day-detail
   // view, and the streak — see StreakContext, which derives the streak
@@ -174,12 +401,8 @@ export default function SummaryScreen() {
         console.warn('[summary] thumbnail upload failed; will retry next foreground', dateKey, error);
         setThumbnailUploadMarker(userId, { dateKey, uploaded: false });
       });
-
-    // A success/warning notification haptic on reveal — one clear signal
-    // for the one moment on this screen that actually matters.
-    Haptics.notificationAsync(
-      passed ? Haptics.NotificationFeedbackType.Success : Haptics.NotificationFeedbackType.Warning
-    ).catch(() => {});
+    // The success/warning haptic fires as the result appears (the
+    // revealStarted effect above).
   }, [
     allScored,
     passed,
@@ -195,35 +418,8 @@ export default function SummaryScreen() {
     user,
   ]);
 
-  // The average counts up from 0 rather than snapping straight to its
-  // final value — a plain requestAnimationFrame loop driving React
-  // state, not Reanimated, since it's animating a number rather than a
-  // style. Skips straight to the final value under reduced motion.
-  const reducedMotion = useReducedMotion();
-  const [displayedAverage, setDisplayedAverage] = useState(0);
-  useEffect(() => {
-    if (!allScored) return;
-    if (reducedMotion) {
-      setDisplayedAverage(average);
-      return;
-    }
-
-    const duration = 700;
-    let startTime: number | null = null;
-    let frameId: number;
-
-    function tick(timestamp: number) {
-      if (startTime === null) startTime = timestamp;
-      const elapsed = timestamp - startTime;
-      const progress = Math.min(1, elapsed / duration);
-      const eased = 1 - Math.pow(1 - progress, 3); // ease-out cubic
-      setDisplayedAverage(Math.round(eased * average));
-      if (progress < 1) frameId = requestAnimationFrame(tick);
-    }
-
-    frameId = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frameId);
-  }, [average, allScored, reducedMotion]);
+  // The count-up of the average lives in CountUp (below the screen), so
+  // only that one number redraws each frame, not the whole result page.
 
   // Submitting is final either way — pass or fail, there's nothing left
   // to retry today, so this is the only action once revealed.
@@ -234,148 +430,300 @@ export default function SummaryScreen() {
 
   if (!allFilled) return null; // bouncing to Today; nothing to show
 
-  if (!allScored) {
-    return (
-      <SafeAreaView style={styles.container}>
-        <View style={styles.scoringBody}>
-          <View style={styles.scoringTextBox}>
-            <HeroText style={styles.title}>Scoring…</HeroText>
-          </View>
-        </View>
-        <PhotoScorer photoUri={photoUris[scores.length]} targetRgb={target.rgb} onScore={handleScore} />
-      </SafeAreaView>
-    );
-  }
+  const scoringIndex = results.length;
+  const scoringAttempt = attempt;
+  const colorName = nameColor(target.hue, target.saturation, target.lightness);
 
+  // One screen for the whole moment, so nothing is rebuilt at the reveal:
+  // - The result page is built as soon as all three scores are in (while
+  //   the frames are still developing on top of it), invisible and not
+  //   touchable. The focus pull then only changes its pieces' opacity
+  //   and position, which costs nothing to draw.
+  // - "Developing your frames" sits above it until the reveal.
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.header}>
-        <HeroText style={styles.title}>Round result</HeroText>
-      </View>
+    <View style={styles.container}>
+      <AmbientBackground hex={target.hex} />
+      <AppHeader />
 
-      <Panel style={styles.body} hue={target.hue}>
-        <Animated.View entering={revealStep(0)}>
-          <ResultCelebration passed={passed}>
-            <HeroText style={[styles.verdict, passed ? styles.pass : styles.fail]}>
-              {passed ? 'Pass' : 'Fail'}
-            </HeroText>
-          </ResultCelebration>
-        </Animated.View>
-
-        <Animated.View entering={revealStep(1)}>
-          <HeroText style={styles.average}>{displayedAverage}%</HeroText>
-        </Animated.View>
-
-        <Animated.View entering={revealStep(2)}>
-          <Label>Average of {scores.length} shots</Label>
-        </Animated.View>
-
-        <Animated.View style={styles.scoreList} entering={revealStep(3)}>
-          {scores.map((score, index) => (
-            <View key={index} style={styles.scoreRow}>
-              <Label>Shot {index + 1}</Label>
-              <BodyText style={styles.scoreValue}>{score}%</BodyText>
+      {allScored && (
+        <View
+          style={[styles.resultBody, { paddingBottom: spacing.lg + insets.bottom }]}
+          pointerEvents={revealStarted ? 'auto' : 'none'}
+          accessibilityElementsHidden={!revealStarted}
+          importantForAccessibility={revealStarted ? 'auto' : 'no-hide-descendants'}
+        >
+          <Animated.View style={[styles.scoreBlock, scoreStyle]}>
+            <View style={styles.scoreLine} accessible accessibilityLabel={`${average} out of 100`}>
+              <CountUp value={average} start={countStarted} style={styles.score} />
+              <Text style={styles.scoreOutOf}>/100</Text>
             </View>
-          ))}
-        </Animated.View>
-      </Panel>
+            <View style={[styles.verdictPill, passed ? styles.verdictPillPass : styles.verdictPillFail]}>
+              <Ionicons name={passed ? 'checkmark' : 'close'} size={18} color={colors.textPrimary} />
+              <Text style={styles.verdictText}>{passed ? 'Pass' : 'Fail'}</Text>
+            </View>
+            <Text style={styles.verdictLine}>{passed ? 'The colors match' : 'Not quite this time'}</Text>
+          </Animated.View>
 
-      <View style={styles.actions}>
-        <PrimaryButton label="Done" onPress={handleDone} />
-      </View>
-    </SafeAreaView>
+          {/* The true daily color, flat and exact, with its name below. */}
+          <Animated.View style={[styles.plateGroup, plateStyle]}>
+            <View
+              style={[styles.plate, { backgroundColor: target.hex }]}
+              accessible
+              accessibilityLabel={`Target color: ${colorName}, ${target.hex}`}
+            />
+            <Text style={styles.plateCaption}>
+              {colorName}
+              <Text style={styles.captionDot}>{'  •  '}</Text>
+              <Text style={styles.captionHex}>{target.hex}</Text>
+            </Text>
+          </Animated.View>
+
+          <Animated.View style={[styles.frameRow, framesStyle]}>
+            {scores.map((score, index) => {
+              const foundHex = foundHexes[index];
+              return (
+                <GlassSurface key={index} radius={16} style={styles.frameTile}>
+                  <Image source={{ uri: photoUris[index] }} style={styles.framePhoto} />
+                  <View
+                    style={styles.frameText}
+                    accessible
+                    accessibilityLabel={`Frame ${index + 1}: ${score} out of 100${foundHex ? `, found ${foundHex}` : ''}`}
+                  >
+                    <Text style={styles.foundHex}>{foundHex ?? 'No match'}</Text>
+                    <Text style={styles.frameScore}>
+                      {score}
+                      <Text style={styles.frameOutOf}>/100</Text>
+                    </Text>
+                  </View>
+                </GlassSurface>
+              );
+            })}
+          </Animated.View>
+
+          <Animated.View style={statsStyle}>
+          <GlassSurface radius={20} style={styles.statsBar}>
+            <View style={styles.stat}>
+              <Ionicons name="star-outline" size={18} color={target.hex} />
+              <Text style={styles.statValue}>+{pointsForDay(average)} pts</Text>
+            </View>
+            <View style={styles.statDivider} />
+            <View style={styles.stat}>
+              <FlameIcon size={16} />
+              <Text style={styles.statLabel}>{currentStreak} day streak</Text>
+            </View>
+          </GlassSurface>
+          </Animated.View>
+
+          <View style={styles.spacer} />
+
+          <Animated.View style={buttonStyle}>
+            <PrimaryButton label="Continue" onPress={handleDone} variant="glass" tint={target.hex} showArrow />
+          </Animated.View>
+        </View>
+      )}
+
+      {/* Above the result page until the focus pull has finished; it
+          recedes (developingStyle) while the result rises in. */}
+      {!revealDone && (
+        <Animated.View
+          style={[StyleSheet.absoluteFill, developingStyle]}
+          pointerEvents={revealStarted ? 'none' : 'box-none'}
+        >
+          <DevelopingFrames
+            photoUris={photoUris}
+            hex={target.hex}
+            developedCount={developedCount}
+            stalled={stalled}
+            onRetry={handleRetry}
+          />
+        </Animated.View>
+      )}
+
+      {/* The hidden scorer sits in a 1 x 1 box pinned outside the layout.
+          The WebView inside it comes with a wrapper that stretches to fill
+          free space, and it appears and disappears between photos, so in
+          the normal flow it kept pushing the developing screen up and
+          down. Re-created only on Try again (the key), so a retry starts a
+          fresh analysis. */}
+      {!allScored && (
+        <View style={styles.hiddenScorer} pointerEvents="none">
+          <PhotoScorer
+            key={attempt}
+            photoUri={photoUris[scoringIndex]}
+            targetRgb={target.rgb}
+            onScore={(score, foundHex) => handleScore(scoringIndex, scoringAttempt, score, foundHex)}
+          />
+        </View>
+      )}
+
+      {/* Development builds only (renders nothing for players). Phases:
+          scoring = photos still being analysed; developing = all scored,
+          result page built but hidden; reveal = the focus pull; result. */}
+      <FpsMeter
+        phase={!allScored ? 'scoring' : !revealStarted ? 'developing' : !revealDone ? 'reveal' : 'result'}
+      />
+    </View>
   );
 }
+
+const MARGIN = 22;
 
 const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
   },
-  header: {
-    alignItems: 'center',
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
-  },
-  title: {
-    fontSize: typeScale.specimen,
-    letterSpacing: -0.5,
-  },
-  // Pinned to all four edges of the screen (position: absolute) instead
-  // of flex: 1. During the native-stack push transition, this
-  // container's parent is resized mid-animation, and a flex: 1 child
-  // recomputes its centering against each of those intermediate sizes,
-  // walking the "Scoring…" text up/down as it goes (this was the cause
-  // of the loading-screen jitter). Anchoring with absolute + inset 0
-  // measures against the screen's edges directly instead.
-  scoringBody: {
+  hiddenScorer: {
     position: 'absolute',
-    top: 0,
     left: 0,
-    right: 0,
-    bottom: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
+    top: 0,
+    width: 1,
+    height: 1,
+    overflow: 'hidden',
+    opacity: 0,
   },
-  // Fixed height, centered within the now-pinned scoringBody frame above.
-  scoringTextBox: {
-    height: 120,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Layout only — the surface fill/border/radius now come from Panel.
-  body: {
+  resultBody: {
     flex: 1,
-    marginHorizontal: spacing.lg,
-    marginBottom: spacing.lg,
+    paddingHorizontal: MARGIN,
+    gap: spacing.xl,
+  },
+  scoreBlock: {
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  scoreLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+  },
+  score: {
+    ...fonts.light,
+    fontSize: 80,
+    lineHeight: 88,
+    letterSpacing: -2,
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  scoreOutOf: {
+    ...fonts.light,
+    fontSize: 32,
+    color: colors.textMuted,
+    marginLeft: spacing.xs,
+  },
+  verdictPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderWidth: 1,
+    borderRadius: 999,
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+  },
+  verdictPillPass: {
+    borderColor: colors.positive,
+    backgroundColor: colors.positive + '2E',
+  },
+  verdictPillFail: {
+    borderColor: colors.signal,
+    backgroundColor: colors.signal + '2E',
+  },
+  verdictText: {
+    ...fonts.primaryMedium,
+    fontSize: 17,
+    color: colors.textPrimary,
+  },
+  verdictLine: {
+    ...fonts.primary,
+    fontSize: 15,
+    color: colors.textPrimary,
+  },
+  plateGroup: {
+    gap: spacing.md,
+  },
+  // The exact target color: flat, never shaded or overlaid.
+  plate: {
+    height: 72,
+    borderRadius: 20,
+    borderCurve: 'continuous',
+  },
+  plateCaption: {
+    ...fonts.primary,
+    fontSize: 14,
+    color: colors.textMuted,
+    textAlign: 'center',
+  },
+  captionDot: {
+    color: colors.textMuted,
+  },
+  captionHex: {
+    ...fonts.mono,
+    fontSize: 13,
+    color: colors.textMuted,
+  },
+  frameRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  // Nested corners: the photo's radius (12) is the tile's (16) minus the
+  // padding between them (4).
+  frameTile: {
+    flex: 1,
+    padding: spacing.xs,
+    paddingBottom: spacing.md,
+  },
+  framePhoto: {
+    width: '100%',
+    aspectRatio: 1.15,
+    borderRadius: 12,
+    borderCurve: 'continuous',
+  },
+  frameText: {
+    alignItems: 'center',
+    gap: 2,
+    marginTop: spacing.sm,
+  },
+  foundHex: {
+    ...fonts.mono,
+    fontSize: 12,
+    color: colors.textMuted,
+  },
+  frameScore: {
+    ...fonts.primary,
+    fontSize: 16,
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+  },
+  frameOutOf: {
+    color: colors.textMuted,
+  },
+  statsBar: {
+    height: 56,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  stat: {
+    flex: 1,
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.sm,
-    paddingHorizontal: spacing.xl,
   },
-  // The verdict is the same hero tier as the score beside it — Fugaz
-  // One (HeroText), green/red matching the Today completed state.
-  verdict: {
-    fontSize: typeScale.specimen,
-    letterSpacing: -0.5,
-    marginBottom: spacing.sm,
+  statDivider: {
+    width: StyleSheet.hairlineWidth,
+    height: 24,
+    backgroundColor: colors.textPrimary + '33',
   },
-  pass: {
-    color: colors.positive,
-  },
-  fail: {
-    color: colors.signal,
-  },
-  // The big score/percentage — Fugaz One (HeroText), not the Work Sans
-  // readout treatment (that's reserved for the hex code and countdown).
-  average: {
-    fontSize: typeScale.display,
-    letterSpacing: -0.5,
+  statValue: {
+    ...fonts.primary,
+    fontSize: 17,
+    color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
   },
-  scoreList: {
-    marginTop: spacing.xl,
-    width: '100%',
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: colors.border,
+  statLabel: {
+    ...fonts.primary,
+    fontSize: 15,
+    color: colors.textPrimary,
   },
-  scoreRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.md,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colors.border,
-  },
-  // A small list-row value, not a hero moment — Work Sans (BodyText).
-  scoreValue: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.value,
-    fontVariant: ['tabular-nums'],
-  },
-  actions: {
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-    gap: spacing.md,
+  spacer: {
+    flex: 1,
   },
 });

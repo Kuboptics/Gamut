@@ -49,6 +49,11 @@ type HistoryContextValue = {
   // so a fresher local record (e.g. one not yet uploaded) never loses to
   // a stale cloud read. See context/SyncContext.tsx.
   mergeRecords: (incoming: StoredHistory) => void;
+  // Removes one day from this phone's history. Development only: used by
+  // the "Reset today" button in Settings (shown only in development
+  // builds) so a round can be replayed while testing. It never touches
+  // the cloud copy, so a signed-in account would sync the day back.
+  forgetDay: (dateKey: string) => void;
 };
 
 const HistoryContext = createContext<HistoryContextValue | null>(null);
@@ -136,6 +141,14 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
               next[dateKey] = record;
             }
           }
+          return next;
+        });
+      },
+      forgetDay: (dateKey: string) => {
+        setHistory((current) => {
+          if (!(dateKey in current)) return current;
+          const next = { ...current };
+          delete next[dateKey];
           return next;
         });
       },
