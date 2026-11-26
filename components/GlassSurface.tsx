@@ -1,5 +1,5 @@
-import { useId, type ReactNode } from 'react';
-import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { useId, useState, type ReactNode } from 'react';
+import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '../context/ThemeContext';
@@ -35,35 +35,42 @@ export function GlassSurface({ children, style, radius = 16, tint }: GlassSurfac
   const sheen = SHEEN[scheme];
   // The sheen is white light in both modes; only its strength changes.
   const base = '#FFFFFF';
+  // The surface's real size in points. The sheen is drawn at this exact
+  // size and redrawn whenever it changes: with percentage sizes, iOS kept
+  // the gradient at the first size it saw, so a card that opened (like
+  // How points work) showed a lighter band ending halfway down.
+  const [size, setSize] = useState({ width: 0, height: 0 });
+
+  function handleLayout(event: LayoutChangeEvent) {
+    const { width, height } = event.nativeEvent.layout;
+    if (width !== size.width || height !== size.height) setSize({ width, height });
+  }
 
   return (
     <View
-      style={[
-        styles.surface,
-        { borderRadius: radius, borderColor: sheen.edge },
-        style,
-      ]}
+      style={[styles.surface, { borderRadius: radius, borderColor: sheen.edge }, style]}
+      onLayout={handleLayout}
     >
-      {/* Sized through a plain View so the web preview doesn't fall back
-          to a 300 x 150 SVG; see components/AmbientBackground.tsx. */}
-      <View style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Svg width="100%" height="100%">
-          <Defs>
-            <LinearGradient id={`sheen${id}`} x1="0" y1="0" x2="1" y2="1">
-              <Stop offset="0" stopColor={base} stopOpacity={sheen.from} />
-              <Stop offset="1" stopColor={base} stopOpacity={sheen.to} />
-            </LinearGradient>
-            {tint && (
-              <LinearGradient id={`tint${id}`} x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor={tint} stopOpacity={TINT.from} />
-                <Stop offset="1" stopColor={tint} stopOpacity={TINT.to} />
+      {size.width > 0 && size.height > 0 && (
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Svg key={`${size.width}x${size.height}`} width={size.width} height={size.height}>
+            <Defs>
+              <LinearGradient id={`sheen${id}`} x1="0" y1="0" x2="1" y2="1">
+                <Stop offset="0" stopColor={base} stopOpacity={sheen.from} />
+                <Stop offset="1" stopColor={base} stopOpacity={sheen.to} />
               </LinearGradient>
-            )}
-          </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#sheen${id})`} />
-          {tint && <Rect x="0" y="0" width="100%" height="100%" fill={`url(#tint${id})`} />}
-        </Svg>
-      </View>
+              {tint && (
+                <LinearGradient id={`tint${id}`} x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor={tint} stopOpacity={TINT.from} />
+                  <Stop offset="1" stopColor={tint} stopOpacity={TINT.to} />
+                </LinearGradient>
+              )}
+            </Defs>
+            <Rect x="0" y="0" width={size.width} height={size.height} fill={`url(#sheen${id})`} />
+            {tint && <Rect x="0" y="0" width={size.width} height={size.height} fill={`url(#tint${id})`} />}
+          </Svg>
+        </View>
+      )}
       {children}
     </View>
   );

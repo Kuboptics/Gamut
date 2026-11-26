@@ -57,13 +57,14 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Streak: any played day counts, pass or fail
 - Friend codes: 6 characters, request via lookup_profile_id_by_code RPC, mutual accept
 
-## 30-day cycle points system (shipped 2026-10-08, build 13 OTA)
-- Cycles repeat every 30 days from 2026-10-08 (cycle 1 ends 2026-11-06). Today is in cycle 2 (starts 2026-11-07), so the first badges and the first crown are now due
+## Cycle points system (10-day cycles from 2026-11-26, not shipped yet)
+- Two eras, all computed on each phone (no server logic). Cycle 1: 2026-10-08 to 2026-11-06 (30 days). Cycle 2: 2026-11-07 to 2026-11-25 (cut short to 19 days). From SHORT_CYCLES_START 2026-11-26, every cycle is 10 days (cycle 3 = 2026-11-26 to 2026-12-05). SHORT_CYCLES_START is permanent like CYCLE_ANCHOR
 - Played day = 50 plus day average (50 to 150), missed day = 0, failed day still earns
-- Badges: Bronze 950, Silver 1,900, Gold 2,800, Diamond 3,750 (max 4,500)
+- Medals (called badges in code), 10-day cycles: Bronze 300, Silver 650, Gold 950, Diamond 1,250 (max 1,500). Cycles 1 and 2 keep the old thresholds 950, 1,900, 2,800, 3,750 (LEGACY_BADGE_THRESHOLDS)
 - Leaderboard order: cycle points, streak, today's score, name A to Z, user id. Crown for previous cycle winner, computed on each phone, none in cycle 1
-- Files: lib/cycle.ts, lib/pointsExplainer.ts, lib/leaderboardRanking.ts, components/CollapsibleCard.tsx, constants/theme.ts
-- Friends: big "Cycle N" title, 30 circles in 2 rows of 15. Progress: 30 numbered tiles, points card, badge bar, collapsible "How points work". Settings: collapsible cards
+- Files: lib/cycle.ts, lib/pointsExplainer.ts, lib/leaderboardRanking.ts, components/MedalProgress.tsx, components/Medal.tsx
+- Friends: "Cycle N" title, one circle per cycle day. Progress ("Your archive"): next-medal showcase with ring and estimate, scaled medal track with a You marker, contact sheet of real day colors, streak, glass "How points work" with medal designs
+- Players on an older version still compute 30-day cycles until they get the update
 
 ## Design
 - Quiet dark precision-instrument look, photo is the hero. Dark #121212 / #1B1B1B / #262626 / #303030, light and dark and system themes
@@ -72,7 +73,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Impeccable is the kept design skill (web oriented, translate to React Native)
 
 ## Open issues
-- Scoring screen has no timeout or error state, hangs forever if the WebView never replies (cause of the July rollback)
+- Fixed in commit 0282ff9, not shipped yet: scoring now times out after 15 s per photo with "Couldn't develop frame" and Try again (was the cause of the July rollback)
 - Replayed day (clock change or reinstall) overwrites the earlier result via upsert. Server-side block enforcement unconfirmed
 - Score forgery accepted for v1, real fix is server-side scoring in an Edge Function before any wide launch
 - Light splash mentioned in a commit but app.json has one #121212 splash

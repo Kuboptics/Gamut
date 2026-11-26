@@ -125,7 +125,7 @@ function PhotoShade() {
 // full screen first (see app/photo-viewer.tsx), which offers its own
 // Retake button back into Capture for the same slot, leaving the other
 // two slots untouched.
-function PhotoSlots({ slots }: { slots: RoundSlots }) {
+function PhotoSlots({ slots, hex }: { slots: RoundSlots; hex: string }) {
   const router = useRouter();
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
@@ -133,7 +133,7 @@ function PhotoSlots({ slots }: { slots: RoundSlots }) {
   function handlePress(index: number, slot: string | null) {
     Haptics.selectionAsync().catch(() => {});
     if (slot) {
-      router.push({ pathname: '/photo-viewer', params: { photoUri: slot, slot: String(index) } });
+      router.push({ pathname: '/photo-viewer', params: { photoUri: slot, slot: String(index), hex } });
       return;
     }
     router.push({ pathname: '/capture', params: { slot: String(index) } });
@@ -240,7 +240,7 @@ function CaptureToday() {
 
       {isLoaded ? (
         <>
-          <PhotoSlots slots={slots} />
+          <PhotoSlots slots={slots} hex={target.hex} />
           <Animated.View entering={enterFade(EXPOSURE.rise, BUTTON_DELAY)}>
             <PrimaryButton
               label={primaryLabel}
@@ -276,8 +276,11 @@ function CompletedToday({ record }: { record: DayRecord }) {
       : Math.round(record.scores.reduce((sum, score) => sum + score, 0) / record.scores.length);
   const colorName = nameColor(record.hue, record.saturation, record.lightness);
 
-  function openPhoto(uri: string) {
-    router.push({ pathname: '/photo-viewer', params: { photoUri: uri } });
+  function openPhoto(uri: string, index: number) {
+    router.push({
+      pathname: '/photo-viewer',
+      params: { photoUri: uri, hex: record.hex, frame: String(index + 1), score: String(record.scores[index] ?? 0) },
+    });
   }
 
   return (
@@ -319,7 +322,7 @@ function CompletedToday({ record }: { record: DayRecord }) {
             >
               <PressableOpacity
                 accessibilityLabel={`Frame ${index + 1}, ${score} out of 100`}
-                onPress={() => openPhoto(uri)}
+                onPress={() => openPhoto(uri, index)}
               >
                 <GlassSurface radius={16} style={styles.resultTile}>
                   <Image source={{ uri }} style={styles.resultPhoto} />

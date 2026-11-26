@@ -78,7 +78,7 @@ export type LeaderboardEntry = {
   // entry since that's what the row/photo-viewer already has in hand.
   // Null when `playedToday` is false.
   hex: string | null;
-  // Points earned so far in the current 30-day cycle (lib/cycle.ts),
+  // Points earned so far in the current cycle (lib/cycle.ts),
   // today's round included once it's been played.
   cyclePoints: number;
   // The badge those points already reach, or null below Bronze.
@@ -140,7 +140,7 @@ export async function fetchLeaderboard(userId: string, friendIds: string[]): Pro
       scores: todayRow?.scores ?? [],
       hex: todayRow?.hex ?? null,
       cyclePoints: points,
-      badgeSoFar: badgeForPoints(points),
+      badgeSoFar: badgeForPoints(points, currentCycle),
       hasCrown: crowned.has(id),
     };
   });

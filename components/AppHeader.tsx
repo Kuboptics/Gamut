@@ -8,7 +8,7 @@ import { todayKey } from '../lib/streak';
 
 // The top bar of every tab screen (see app/(tabs)/index.tsx, progress.tsx,
 // friends.tsx, settings.tsx): the spaced GAMUT wordmark on the left and,
-// on the right, where today sits in the 30-day cycle, in the monospaced
+// on the right, where today sits in the current cycle, in the monospaced
 // camera-readout voice. The countdown to the next color lives on Today
 // itself, next to the color it counts down for.
 //
@@ -21,7 +21,9 @@ import { todayKey } from '../lib/streak';
 // screen, and a tab that has never been shown isn't on screen yet, so on
 // that tab's first frame it could report 0 and then jump the whole screen
 // down by the notch height a frame later.
-export function AppHeader() {
+// showMeta: false hides the cycle and day on the right, for a screen that
+// already shows where you are in the cycle itself (Progress).
+export function AppHeader({ showMeta = true }: { showMeta?: boolean } = {}) {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const { cycleNumber, dayInCycle } = cycleInfo(todayKey());
@@ -31,10 +33,12 @@ export function AppHeader() {
       <Text style={styles.wordmark} accessibilityRole="header" accessibilityLabel="Gamut">
         GAMUT
       </Text>
-      <View accessible accessibilityLabel={`Cycle ${cycleNumber}, day ${dayInCycle}`}>
-        <Text style={styles.meta}>CYCLE {cycleNumber}</Text>
-        <Text style={styles.meta}>DAY {dayInCycle}</Text>
-      </View>
+      {showMeta && (
+        <View accessible accessibilityLabel={`Cycle ${cycleNumber}, day ${dayInCycle}`}>
+          <Text style={styles.meta}>CYCLE {cycleNumber}</Text>
+          <Text style={styles.meta}>DAY {dayInCycle}</Text>
+        </View>
+      )}
     </View>
   );
 }

@@ -1,19 +1,28 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, StyleSheet, View, type LayoutChangeEvent } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { Image, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { BodyText } from '../components/BodyText';
-import { PressableOpacity } from '../components/PressableOpacity';
-import { fonts, spacing, typeScale, type ThemeColors } from '../constants/theme';
+import { AmbientBackground } from '../components/AmbientBackground';
+import { FocusBrackets } from '../components/FocusBrackets';
+import { PrimaryButton } from '../components/PrimaryButton';
+import { motionEasing, motionReduceMotion } from '../constants/motion';
+import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { PHOTOS_PER_ROUND } from '../context/RoundContext';
-import { useThemedStyles } from '../context/ThemeContext';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import { getDailyTarget } from '../lib/dailyColor';
+
+// The page margin from the Afterlight design.
+const MARGIN = 22;
+// Room around the photo for the autofocus brackets, which sit outside it.
+const BRACKET_ROOM = 14;
 
 // "contain" sizing math: the largest box with `image`'s aspect ratio
-// that still fits inside `available` — same result resizeMode="contain"
-// would render, just computed ahead of time so the wrapper view below
-// can be sized to exactly the visible picture (not its letterboxed
-// bounding box), for rounding the picture's own corners.
+// that still fits inside `available`, the same result resizeMode="contain"
+// would render, computed ahead of time so the photo's box can be sized to
+// exactly the visible picture (not its letterboxed bounding box). That
+// way its rounded corners and the brackets land on the picture itself.
 function containSize(
   image: { width: number; height: number } | null,
   available: { width: number; height: number }
@@ -25,25 +34,37 @@ function containSize(
   return { width: available.height * imageRatio, height: available.height };
 }
 
-// A simple full-screen viewer for one already-banked photo — just the
-// photo and a close button, no score or verdict. An optional `slot`
-// param (passed only by app/(tabs)/index.tsx's RoundProgress, for a
-// still-in-progress round) also shows a Retake button, using the same
-// navigation back into Capture that app/preview.tsx's own Retake uses.
-// Opened without a valid slot — e.g. CompletedToday's post-submit photos
-// — this looks exactly as it did before: just Close.
+// Full screen view of one photo, over the day's ambient light: the frame
+// number (and its score, once the round is in), the photo inside
+// autofocus brackets, and Close. Optional params:
+// - slot: a frame of the round still in progress (from Today's slots),
+//   which also shows Retake, back into Capture for that same slot.
+// - hex: the day's color, for the glow and the Retake tint. Defaults to
+//   today's color.
+// - frame: the frame number (1-3), for the label.
+// - score: the frame's score, shown next to the label.
 export default function PhotoViewerScreen() {
-  const params = useLocalSearchParams<{ photoUri: string; slot?: string }>();
+  const params = useLocalSearchParams<{
+    photoUri: string;
+    slot?: string;
+    hex?: string;
+    frame?: string;
+    score?: string;
+  }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
 
   const parsedSlot = Number(params.slot);
   const isValidSlot = Number.isInteger(parsedSlot) && parsedSlot >= 0 && parsedSlot < PHOTOS_PER_ROUND;
+  const hex = params.hex && /^#[0-9A-Fa-f]{6}$/.test(params.hex) ? params.hex : getDailyTarget().hex;
+  const frameNumber = isValidSlot ? parsedSlot + 1 : Number(params.frame);
+  const hasFrame = Number.isInteger(frameNumber) && frameNumber >= 1 && frameNumber <= PHOTOS_PER_ROUND;
+  const score = params.score !== undefined && params.score !== '' ? Number(params.score) : null;
 
-  // The frame's available room (measured) and the photo's own natural
-  // pixel size (fetched once per uri) — together these size pictureBox
-  // below to exactly the rendered picture, so its rounded corners land
-  // on the picture itself rather than on empty letterboxed space.
+  // The room available to the photo (measured) and the photo's own pixel
+  // size (fetched once per uri), together sizing the photo box exactly.
   const [frameSize, setFrameSize] = useState({ width: 0, height: 0 });
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
 
@@ -57,7 +78,7 @@ export default function PhotoViewerScreen() {
         if (!cancelled) setImageSize({ width, height });
       },
       () => {
-        // Unreadable size; pictureBox falls back to the full frame below.
+        // Unreadable size: the photo box falls back to the full area.
       }
     );
     return () => {
@@ -65,7 +86,7 @@ export default function PhotoViewerScreen() {
     };
   }, [params.photoUri]);
 
-  function handleFrameLayout(event: LayoutChangeEvent) {
+  function handleAreaLayout(event: LayoutChangeEvent) {
     const { width, height } = event.nativeEvent.layout;
     setFrameSize({ width, height });
   }
@@ -77,100 +98,106 @@ export default function PhotoViewerScreen() {
   }
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.photoFrame}>
-        <View style={styles.photoMeasureArea} onLayout={handleFrameLayout}>
-          <View style={[styles.pictureBox, pictureBox]}>
-            <Image source={{ uri: params.photoUri }} style={styles.photo} resizeMode="contain" />
-          </View>
+    <View style={styles.screen}>
+      <AmbientBackground hex={hex} />
+
+      <View style={[styles.topBar, { paddingTop: insets.top + spacing.lg }]}>
+        <Text style={styles.frameLabel}>
+          {hasFrame ? `FRAME ${String(frameNumber).padStart(2, '0')} / ${String(PHOTOS_PER_ROUND).padStart(2, '0')}` : 'FRAME'}
+        </Text>
+        {score !== null && Number.isFinite(score) && (
+          <Text style={styles.score} accessibilityLabel={`${score} out of 100`}>
+            {score}
+            <Text style={styles.scoreOutOf}>/100</Text>
+          </Text>
+        )}
+      </View>
+
+      <View style={styles.photoArea}>
+        <View style={styles.measureArea} onLayout={handleAreaLayout}>
+          <Animated.View
+            style={[styles.pictureBox, pictureBox]}
+            entering={FadeIn.duration(300).easing(motionEasing).reduceMotion(motionReduceMotion)}
+          >
+            <View style={styles.pictureClip}>
+              <Image source={{ uri: params.photoUri }} style={styles.photo} resizeMode="contain" />
+            </View>
+            {imageSize && <FocusBrackets inset={10} size={22} color={colors.textPrimary} />}
+          </Animated.View>
         </View>
       </View>
 
-      <View style={styles.actions}>
-        <PressableOpacity style={styles.closeButton} onPress={() => router.back()}>
-          <BodyText style={styles.actionLabel}>Close</BodyText>
-        </PressableOpacity>
+      <View style={[styles.actions, { paddingBottom: spacing.lg + insets.bottom }]}>
+        <PrimaryButton label="Close" onPress={() => router.back()} variant="glass" style={styles.action} />
         {isValidSlot && (
-          <PressableOpacity style={styles.retakeButton} onPress={handleRetake}>
-            <BodyText style={styles.actionLabel}>Retake</BodyText>
-          </PressableOpacity>
+          <PrimaryButton label="Retake" onPress={handleRetake} variant="glass" tint={hex} style={styles.action} />
         )}
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  photoFrame: {
-    flex: 1,
-    padding: spacing.xl,
-  },
-  // Fills photoFrame's own padded-in space — onLayout here measures
-  // exactly the room available to the picture, with no manual padding
-  // subtraction needed.
-  photoMeasureArea: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  // Sized by pictureBox (see containSize) to the picture's own rendered
-  // dimensions, so overflow: hidden clips exactly at the picture's edges
-  // — the iOS-style rounding lands on the photo itself, never on
-  // letterboxed empty space around it.
-  pictureBox: {
-    overflow: 'hidden',
-    borderRadius: 20,
-    borderCurve: 'continuous',
-  },
-  photo: {
-    width: '100%',
-    height: '100%',
-  },
-  // Close (left) always renders; Retake (right) only when there's a
-  // valid slot. flex: 1 on both buttons below means Close alone still
-  // stretches to the row's full width when Retake is absent.
-  actions: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.xl,
-  },
-  // retakeButton and closeButton below are styled identically on
-  // purpose — one quiet look for both, dim border and no fill, rounded
-  // to match this screen's photo (see pictureBox above).
-  retakeButton: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderCurve: 'continuous',
-  },
-  closeButton: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: spacing.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 14,
-    borderCurve: 'continuous',
-  },
-  // Explicit color, not left to BodyText's own default — before this
-  // screen was migrated, BodyText (already theme-aware) could resolve
-  // to the live theme's text color while this screen's own background
-  // stayed on the static dark value, so a light-mode viewer showed
-  // near-black text (correctly resolved) on a background stuck dark
-  // (not yet resolved) — invisible by coincidence, not by design. Now
-  // that container/closeButton/retakeButton all read from the same
-  // `colors` this label does, they can't drift apart like that again.
-  actionLabel: {
-    ...fonts.primarySemiBold,
-    fontSize: typeScale.button,
-    color: colors.textPrimary,
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    topBar: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      paddingHorizontal: MARGIN,
+      paddingBottom: spacing.md,
+    },
+    frameLabel: {
+      ...fonts.mono,
+      fontSize: 13,
+      letterSpacing: 1,
+      color: colors.textMuted,
+    },
+    score: {
+      ...fonts.light,
+      fontSize: 24,
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    scoreOutOf: {
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    // Padded so the brackets, which sit just outside the photo, never
+    // touch the screen edge or the buttons.
+    photoArea: {
+      flex: 1,
+      paddingHorizontal: MARGIN + BRACKET_ROOM,
+      paddingVertical: BRACKET_ROOM + spacing.sm,
+    },
+    measureArea: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+    },
+    // Sized to exactly the rendered picture (see containSize). Not clipped
+    // itself, so the brackets can sit outside it.
+    pictureBox: {},
+    pictureClip: {
+      ...StyleSheet.absoluteFillObject,
+      overflow: 'hidden',
+      borderRadius: 20,
+      borderCurve: 'continuous',
+    },
+    photo: {
+      width: '100%',
+      height: '100%',
+    },
+    actions: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      paddingHorizontal: MARGIN,
+      paddingTop: spacing.md,
+    },
+    action: {
+      flex: 1,
+    },
+  });

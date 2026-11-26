@@ -1,7 +1,16 @@
-// The repeating 30-day points cycle for the friends leaderboard. Every
-// played day earns BASE_POINTS_PER_DAY plus that day's average score
-// (0-100), so 50-150 points a day; a missed day earns nothing. Points add
-// up over one cycle, and the total decides the end-of-cycle badge.
+// The repeating points cycle for the friends leaderboard. Every played
+// day earns BASE_POINTS_PER_DAY plus that day's average score (0-100), so
+// 50-150 points a day; a missed day earns nothing. Points add up over one
+// cycle, and the total decides the cycle's medal.
+//
+// Two eras:
+// - Cycles 1 and 2 were 30-day cycles from CYCLE_ANCHOR. Cycle 2 was cut
+//   short on the day the 10-day cycles started (it runs 2026-11-07 to
+//   2026-11-25, 19 days).
+// - From SHORT_CYCLES_START (cycle 3 onward), every cycle lasts CYCLE_DAYS
+//   (10) days, with medal thresholds scaled to match.
+// Past cycles keep their own length and thresholds, so nothing already
+// earned changes.
 //
 // Plain functions only — no React, no Supabase — so the same math can run
 // anywhere (leaderboard, profile, tests) and always agrees with itself.
@@ -14,14 +23,28 @@
 // PERMANENT. These define which days belong to which cycle. Changing any
 // of them after release would silently rewrite every past cycle's result.
 export const CYCLE_ANCHOR = '2026-10-08'; // first day of cycle number 1
-export const CYCLE_DAYS = 30;
+export const LEGACY_CYCLE_DAYS = 30; // cycles 1 and 2, and anything before the anchor
+export const SHORT_CYCLES_START = '2026-11-26'; // first day of the first 10-day cycle
+export const FIRST_SHORT_CYCLE = 3; // the number of that first 10-day cycle
+export const CYCLE_DAYS = 10; // the length of every cycle from SHORT_CYCLES_START
 export const BASE_POINTS_PER_DAY = 50;
 
 export type Badge = 'diamond' | 'gold' | 'silver' | 'bronze';
+type BadgeThreshold = { badge: Badge; minPoints: number };
 
-// Minimum cycle points for each badge. Ordered highest first —
-// badgeForPoints below returns the first one a total reaches.
-export const BADGE_THRESHOLDS: readonly { badge: Badge; minPoints: number }[] = [
+// Minimum cycle points for each medal in a 10-day cycle (out of a perfect
+// 1,500). Ordered highest first: badgeForPoints returns the first one a
+// total reaches. Roughly 3, 5 to 6, 8 and all 10 played days.
+export const BADGE_THRESHOLDS: readonly BadgeThreshold[] = [
+  { badge: 'diamond', minPoints: 1250 },
+  { badge: 'gold', minPoints: 950 },
+  { badge: 'silver', minPoints: 650 },
+  { badge: 'bronze', minPoints: 300 },
+];
+
+// The thresholds of the 30-day era (cycles 1 and 2), kept so medals from
+// those cycles are still judged by the rules they were played under.
+export const LEGACY_BADGE_THRESHOLDS: readonly BadgeThreshold[] = [
   { badge: 'diamond', minPoints: 3750 },
   { badge: 'gold', minPoints: 2800 },
   { badge: 'silver', minPoints: 1900 },
@@ -51,19 +74,36 @@ function dateKeyFromUtcDayNumber(dayNumber: number): string {
 }
 
 const ANCHOR_DAY_NUMBER = utcDayNumber(CYCLE_ANCHOR);
+const SHORT_START_DAY_NUMBER = utcDayNumber(SHORT_CYCLES_START);
+
+// The first and last day (as day numbers) of a given cycle.
+function cycleDayRange(cycleNumber: number): { start: number; end: number } {
+  if (cycleNumber >= FIRST_SHORT_CYCLE) {
+    const start = SHORT_START_DAY_NUMBER + (cycleNumber - FIRST_SHORT_CYCLE) * CYCLE_DAYS;
+    return { start, end: start + CYCLE_DAYS - 1 };
+  }
+  const start = ANCHOR_DAY_NUMBER + (cycleNumber - 1) * LEGACY_CYCLE_DAYS;
+  // The last 30-day cycle ends the day before the 10-day cycles begin.
+  const end = cycleNumber === FIRST_SHORT_CYCLE - 1 ? SHORT_START_DAY_NUMBER - 1 : start + LEGACY_CYCLE_DAYS - 1;
+  return { start, end };
+}
 
 // The first and last date key of a given cycle. Cycle 1 starts on
 // CYCLE_ANCHOR; cycle 0 is the 30 days just before it, and so on.
 export function cycleRangeFor(cycleNumber: number): { startKey: string; endKey: string } {
-  const startDayNumber = ANCHOR_DAY_NUMBER + (cycleNumber - 1) * CYCLE_DAYS;
-  return {
-    startKey: dateKeyFromUtcDayNumber(startDayNumber),
-    endKey: dateKeyFromUtcDayNumber(startDayNumber + CYCLE_DAYS - 1),
-  };
+  const { start, end } = cycleDayRange(cycleNumber);
+  return { startKey: dateKeyFromUtcDayNumber(start), endKey: dateKeyFromUtcDayNumber(end) };
+}
+
+// How many days a given cycle lasts: 10 from cycle 3, 30 before (19 for
+// the shortened cycle 2).
+export function cycleLength(cycleNumber: number): number {
+  const { start, end } = cycleDayRange(cycleNumber);
+  return end - start + 1;
 }
 
 // Which cycle a day falls in, and where in that cycle it sits.
-// dayInCycle runs 1-30; daysLeft is how many days come after this one.
+// dayInCycle runs from 1; daysLeft is how many days come after this one.
 export function cycleInfo(dateKey: string): {
   cycleNumber: number;
   dayInCycle: number;
@@ -71,18 +111,25 @@ export function cycleInfo(dateKey: string): {
   startKey: string;
   endKey: string;
 } {
-  // Days since the anchor: 0 on the anchor itself, negative before it.
-  const daysSinceAnchor = utcDayNumber(dateKey) - ANCHOR_DAY_NUMBER;
-  // Math.floor (not a plain division or %) so dates before the anchor
-  // round down into cycle 0, -1, ... instead of wrongly landing in cycle 1.
-  const cycleNumber = Math.floor(daysSinceAnchor / CYCLE_DAYS) + 1;
-  const dayInCycle = daysSinceAnchor - (cycleNumber - 1) * CYCLE_DAYS + 1;
+  const dayNumber = utcDayNumber(dateKey);
+  // Math.floor (not a plain division or %) so dates before an era's start
+  // round down instead of wrongly landing in the next cycle.
+  const cycleNumber =
+    dayNumber >= SHORT_START_DAY_NUMBER
+      ? Math.floor((dayNumber - SHORT_START_DAY_NUMBER) / CYCLE_DAYS) + FIRST_SHORT_CYCLE
+      : Math.floor((dayNumber - ANCHOR_DAY_NUMBER) / LEGACY_CYCLE_DAYS) + 1;
+  const { start, end } = cycleDayRange(cycleNumber);
   return {
     cycleNumber,
-    dayInCycle,
-    daysLeft: CYCLE_DAYS - dayInCycle,
+    dayInCycle: dayNumber - start + 1,
+    daysLeft: end - dayNumber,
     ...cycleRangeFor(cycleNumber),
   };
+}
+
+// The medal thresholds a given cycle is judged by.
+export function thresholdsForCycle(cycleNumber: number): readonly BadgeThreshold[] {
+  return cycleNumber >= FIRST_SHORT_CYCLE ? BADGE_THRESHOLDS : LEGACY_BADGE_THRESHOLDS;
 }
 
 // Points for one played day: the base plus the day's average, rounded
@@ -111,7 +158,9 @@ export function cyclePoints(rows: { date_key: string; average: number }[], cycle
   return total;
 }
 
-// The badge a cycle total earns, or null below the Bronze threshold.
-export function badgeForPoints(points: number): Badge | null {
-  return BADGE_THRESHOLDS.find((threshold) => points >= threshold.minPoints)?.badge ?? null;
+// The medal a cycle total earns, or null below Bronze. Judged by the
+// given cycle's own thresholds; without a cycle number, by the 10-day
+// thresholds used from cycle 3 on.
+export function badgeForPoints(points: number, cycleNumber: number = FIRST_SHORT_CYCLE): Badge | null {
+  return thresholdsForCycle(cycleNumber).find((threshold) => points >= threshold.minPoints)?.badge ?? null;
 }

@@ -4,12 +4,11 @@ import { StyleSheet } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { motionDuration, motionEasing } from '../constants/motion';
-import { spacing, typeScale } from '../constants/theme';
+import { fonts, spacing } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { getDailyTarget } from '../lib/dailyColor';
 import { HeroText } from './HeroText';
-import { Panel } from './Panel';
+import { GlassSurface } from './GlassSurface';
 import { PressableOpacity } from './PressableOpacity';
 
 type CollapsibleCardProps = {
@@ -39,7 +38,6 @@ export function CollapsibleCard({ title, children, defaultOpen = false, onOpenCh
   const { colors } = useTheme();
   const reducedMotion = useReducedMotion();
   const [open, setOpen] = useState(defaultOpen);
-  const todayHue = getDailyTarget().hue;
 
   function handleToggle() {
     const nextOpen = !open;
@@ -48,7 +46,7 @@ export function CollapsibleCard({ title, children, defaultOpen = false, onOpenCh
   }
 
   return (
-    <Panel style={styles.panel} hue={todayHue}>
+    <GlassSurface radius={20} style={styles.panel}>
       <PressableOpacity
         style={styles.header}
         onPress={handleToggle}
@@ -72,7 +70,7 @@ export function CollapsibleCard({ title, children, defaultOpen = false, onOpenCh
           {children}
         </Animated.View>
       )}
-    </Panel>
+    </GlassSurface>
   );
 }
 
@@ -91,9 +89,10 @@ export function CardTitle({ children }: { children: ReactNode }) {
 // No theme colors in here (the chevron's color is set inline), so these
 // styles don't need to follow the light/dark switch.
 const styles = StyleSheet.create({
-  // Layout only, the surface fill/border/radius come from Panel.
+  // Layout only: the glass, edge and radius come from GlassSurface. The
+  // side margin matches the Afterlight page margin (22).
   panel: {
-    marginHorizontal: spacing.lg,
+    marginHorizontal: 22,
     marginBottom: spacing.lg,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.lg,
@@ -106,16 +105,21 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     minHeight: 44,
   },
-  // The same bold system face as the Friends "Cycle N" title (HeroText),
-  // one size step smaller.
+  // Inter medium, the size of a section heading.
   title: {
-    fontSize: typeScale.value,
+    ...fonts.primaryMedium,
+    fontSize: 17,
   },
   // The card's content, with a little room under the header row and the
   // same space between each block the screen puts inside it.
+  // A clear gap under the title row, and the same 24 between each block
+  // inside, so the open card reads as a title above its content.
   content: {
-    paddingTop: spacing.sm,
-    gap: spacing.lg,
+    paddingTop: spacing.lg,
+    marginTop: spacing.sm,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: 'rgba(127, 127, 127, 0.25)',
+    gap: spacing.xl,
   },
 });
 

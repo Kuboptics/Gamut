@@ -73,7 +73,7 @@ const HOW_IT_WORKS = [
       'Your average also decides your points for the day.',
   },
   {
-    title: 'Points and badges',
+    title: 'Points and medals',
     body: SETTINGS_POINTS_AND_BADGES_BODY,
   },
   {

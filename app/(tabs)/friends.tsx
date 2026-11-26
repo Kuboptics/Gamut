@@ -23,7 +23,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useFadeIn } from '../../hooks/useFadeIn';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
-import { CYCLE_DAYS, cycleInfo } from '../../lib/cycle';
+import { cycleInfo, cycleLength } from '../../lib/cycle';
 import { getDailyTarget, getTodayRingColor } from '../../lib/dailyColor';
 import { blockUser, fetchFriends, fetchIncomingRequests, removeFriend, type Friend } from '../../lib/friends';
 import { fetchLeaderboard, rankLeaderboard, type LeaderboardEntry } from '../../lib/leaderboard';
@@ -55,8 +55,9 @@ const MANAGE_ICON_SIZE = 20;
 // How many grey placeholder rows the leaderboard shows while loading.
 const PLACEHOLDER_ROW_COUNT = 3;
 
-// The cycle's 30 days are shown as 2 rows of this many circles.
-const CYCLE_CIRCLES_PER_ROW = 15;
+// The cycle's days are shown in rows of up to this many circles: one
+// row for a 10-day cycle.
+const CYCLE_CIRCLES_PER_ROW = 10;
 
 // Light mode's ring around today's circle: the ring's thickness, and the
 // see-through gap between it and the circle. The ring sits at the cell's
@@ -75,9 +76,9 @@ const TODAY_RING_GAP = 1.5;
 // those same three numbers. Noon rather than midnight, because in a few
 // time zones a daylight-saving change happens at midnight and that local
 // midnight doesn't exist.
-function cycleDayColors(startKey: string, dayInCycle: number): (string | null)[] {
+function cycleDayColors(startKey: string, dayInCycle: number, days: number): (string | null)[] {
   const [year, month, day] = startKey.split('-').map(Number);
-  return Array.from({ length: CYCLE_DAYS }, (_, index) => {
+  return Array.from({ length: days }, (_, index) => {
     if (index >= dayInCycle) return null;
     const utcDate = new Date(Date.UTC(year, month - 1, day + index));
     const localNoon = new Date(utcDate.getUTCFullYear(), utcDate.getUTCMonth(), utcDate.getUTCDate(), 12);
@@ -95,7 +96,7 @@ function CycleTitle() {
     <View
       accessible
       accessibilityRole="header"
-      accessibilityLabel={`Cycle ${cycleNumber}, day ${dayInCycle} of ${CYCLE_DAYS}, ${daysLeftText(daysLeft)}`}
+      accessibilityLabel={`Cycle ${cycleNumber}, day ${dayInCycle} of ${cycleLength(cycleNumber)}, ${daysLeftText(daysLeft)}`}
     >
       <HeroText style={styles.cycleTitle} maxFontSizeMultiplier={ROW_NUMBER_MAX_FONT_SCALE}>
         Cycle {cycleNumber}
@@ -117,11 +118,13 @@ function CycleTitle() {
 function CycleCircles() {
   const styles = useThemedStyles(makeStyles);
   const { scheme } = useTheme();
-  const { dayInCycle, startKey } = cycleInfo(todayKey());
-  // All 30 colors worked out once here (a table lookup each), not in
-  // every circle.
-  const dayColors = cycleDayColors(startKey, dayInCycle);
-  const circleRows = [dayColors.slice(0, CYCLE_CIRCLES_PER_ROW), dayColors.slice(CYCLE_CIRCLES_PER_ROW)];
+  const { cycleNumber, dayInCycle, startKey } = cycleInfo(todayKey());
+  // All the cycle's colors worked out once here (a table lookup each),
+  // not in every circle.
+  const dayColors = cycleDayColors(startKey, dayInCycle, cycleLength(cycleNumber));
+  const circleRows = Array.from({ length: Math.ceil(dayColors.length / CYCLE_CIRCLES_PER_ROW) }, (_, rowIndex) =>
+    dayColors.slice(rowIndex * CYCLE_CIRCLES_PER_ROW, (rowIndex + 1) * CYCLE_CIRCLES_PER_ROW)
+  );
 
   return (
     <View style={styles.cycleCircles} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
