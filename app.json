@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gamut",
     "slug": "kubopticss-project",
-    "version": "1.2.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "colorhunt",
@@ -30,13 +30,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#F3F0E8",
-          "image": "./assets/images/splash-ring.png",
-          "imageWidth": 122,
-          "dark": {
-            "backgroundColor": "#10100E",
-            "image": "./assets/images/splash-ring.png"
-          }
+          "backgroundColor": "#121212",
+          "image": "./assets/images/icon.png",
+          "imageWidth": 160
         }
       ],
       "expo-font",
