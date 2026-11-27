@@ -40,7 +40,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Native changes (new module, app.json, eas.json, icon) need eas build plus eas submit, not an OTA
 - From 1.2.0, hooks/useLaunchUpdate.ts checks for an update behind the splash (2.5 s cap, then up to 6 s download) and restarts into it, so an OTA shows on the first launch. On 1.1.0 an OTA applies on the next launch
 - Standard checks: TypeScript (clean, 0 errors), lint, node --import tsx --test lib/cycle.test.ts lib/leaderboard.test.ts
-- Dev testing: npx expo start --dev-client (Expo Go is SDK 57, project is SDK 54)
+- Dev testing: npx expo start --dev-client (Expo Go is SDK 57, project is SDK 54). Development builds are a separate app, "Gamut Dev" (com.kuboptics.gamut.dev, scheme colorhunt-dev), via APP_VARIANT=development set as an EAS environment variable on the development environment (not in eas.json). It installs next to the store or TestFlight app
 
 ## Build lessons
 - Silent "nothing changes, no error" in the UI: suspect a missing or wrong RLS policy first
@@ -49,6 +49,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Diagnose by measuring (log real layout values), not guessing
 - Icons: PNG RGB, no alpha, no baked rounded corners, full square. EAS servers are case-sensitive
 - Use eas-build-post-install, not pre-install
+- eas.json is part of the fingerprint, byte for byte: editing it, or git rewriting its line endings to CRLF, changes the runtime and cuts off OTA reach. Keep it LF and leave it alone unless a new store build is planned
 - Do not change CYCLE_ANCHOR (2026-10-08)
 
 ## Game rules as built (code check 2026-10-08)
