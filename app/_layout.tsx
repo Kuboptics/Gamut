@@ -11,6 +11,7 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
@@ -43,6 +44,12 @@ SplashScreen.preventAutoHideAsync();
 // The launch screen's backgrounds in app.json (expo-splash-screen), which
 // match the app's own dark and light backgrounds.
 const SPLASH_BACKGROUND = { dark: '#10100E', light: '#F3F0E8' };
+
+// The 1.1.0 App Store app still has its old launch screen (the square
+// icon), so the launch moment, which starts as a copy of the new one,
+// would not line up there. It plays only on 1.2.0 and later.
+const LEGACY_RUNTIME = '9d1662c296bdd8c5d4c7bf9734bfcd9d81826560';
+const HAS_NEW_LAUNCH_SCREEN = Updates.runtimeVersion !== LEGACY_RUNTIME;
 
 // Well past the 350ms launch fade: if the app still isn't fully visible
 // by then, something went wrong and it's forced visible.
@@ -82,7 +89,7 @@ function RootLayoutContent() {
   const [showIntro, setShowIntro] = useState(false);
   // The launch moment (components/LaunchMoment.tsx) covers the app from
   // the moment the launch screen hides until its short animation ends.
-  const [showLaunchMoment, setShowLaunchMoment] = useState(true);
+  const [showLaunchMoment, setShowLaunchMoment] = useState(HAS_NEW_LAUNCH_SCREEN);
   useEffect(() => {
     hasSeenIntro().then((seen) => {
       if (!seen) setShowIntro(true);
