@@ -5,7 +5,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 ## What Gamut is
 - Daily color-hunting photo game for iOS, built solo by Hadrien under the Kuboptics brand
 - Each day one target color. Player photographs 3 real-world things, gets a scored result, compares with friends
-- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13; 1.2.0 rebuilt with the new launch screen, to be resubmitted)
+- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13, running the OTA of 2026-11-27; 1.2.0 build 16 submitted for review 2026-11-27, manual release)
 
 ## How to work with Hadrien
 - Beginner coder on Windows (PowerShell). Plain language, define jargon in one line, short answers, step by step, one change at a time
@@ -84,6 +84,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Unchecked: leaderboard layout on device, short-screen overflow on day-detail and PhotoViewerModal, swipe-to-dismiss vs paging in the photo viewer, 1080px upload end to end
 - Players on 1.0.0 still see the old streak ranking
 - Supabase free-tier limits are a concern before a bigger launch
+- Apple ITMS-90725: from April 2027 uploads must be built with the iOS 27 SDK (Xcode 27), so upgrade the Expo SDK before then (a native change, new store build)
+- eas submit --non-interactive needs submit.production.ios.ascAppId (6791673520) in eas.json, but eas.json is part of the fingerprint: add it only for the submit command and restore the file byte for byte afterwards (done for build 16)
 - Monetization later means switching DSA status to trader
 - CLAUDE.md and NEXT.md in the repo are stale (they wrongly say Expo Go only, server-driven daily color, central 60% sampling, Hard mode, single daily attempt). Replace them with this file
 
