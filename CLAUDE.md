@@ -26,7 +26,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Supabase project zcmeamkeabxhlwkjhbmg, GitHub Kuboptics/Gamut
 - Project folder: C:\Users\Hadrien\Documents\colorhunt\.claude\worktrees\vectorized-jumping-hellman, branch worktree-vectorized-jumping-hellman
 - runtimeVersion uses the fingerprint policy, with fingerprint.config.js ignoring version and build numbers (so a version bump alone keeps the runtime). EAS channels: development, preview, production
-- Runtimes: 1.1.0 store build is 9d1662c296bdd8c5d4c7bf9734bfcd9d81826560 (frozen on the Afterlight OTA of 2026-11-26, gets no later OTAs). 1.2.0 onward is 1de4ed521dcef89994e5cde5ae75a537703b349c (new launch screen) until a real native change. The earlier 1.2.0 build 15 (ec93cc4) was only on TestFlight and was pulled from review
+- Runtimes: 1.1.0 store build is 9d1662c296bdd8c5d4c7bf9734bfcd9d81826560. It can still get OTAs from branch ota-legacy-1.1.0: today's code merged in, with app.json, app.config.js restored and fingerprint.config.js removed as at tag ota-2026-11-26-afterlight, then check the fingerprint is 9d1662 and run eas update --branch production --platform ios from that branch (done 2026-11-27, tag ota-2026-11-27-legacy-1.1.0). Only safe while no native library has been added since 1.1.0. The launch moment is skipped on that runtime (old launch screen). 1.2.0 onward is 1de4ed521dcef89994e5cde5ae75a537703b349c (new launch screen) until a real native change. The earlier 1.2.0 build 15 (ec93cc4) was only on TestFlight and was pulled from review
 - Never store keys or passwords in files
 
 ## Shipping workflow
