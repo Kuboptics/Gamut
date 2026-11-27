@@ -12,8 +12,8 @@ import { AvatarPreviewModal } from '../../components/AvatarPreviewModal';
 import { BackButton } from '../../components/BackButton';
 import { FlameIcon } from '../../components/FlameIcon';
 import { GlassSurface } from '../../components/GlassSurface';
-import { Medal } from '../../components/Medal';
 import { MedalProgress } from '../../components/MedalProgress';
+import { PastMedals } from '../../components/PastMedals';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../../constants/theme';
@@ -21,7 +21,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useAvatarUrls } from '../../lib/avatars';
-import { badgeForPoints, cycleInfo, cyclePoints, type Badge } from '../../lib/cycle';
+import { cycleInfo, cyclePoints } from '../../lib/cycle';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { blockUser, removeFriend } from '../../lib/friends';
 import { fetchFriendHistory, type FriendHistory } from '../../lib/friendProfile';
@@ -29,8 +29,6 @@ import { todayKey } from '../../lib/streak';
 
 // The page margin from the Afterlight design.
 const MARGIN = 22;
-// The most past medals shown, newest first.
-const PAST_MEDALS_SHOWN = 6;
 // About 30% larger than the earlier 72, so the photo reads as a portrait.
 const AVATAR_SIZE = 94;
 
@@ -226,13 +224,6 @@ function ProfileBody({
         ? "You're tied."
         : `${leader === 'you' ? "You're" : `${history.displayName} is`} ahead by ${lead.toLocaleString('en-US')} ${lead === 1 ? 'point' : 'points'}.`;
 
-  // The medal earned in each finished cycle, newest first, judged by that
-  // cycle's own thresholds. Cycles without a medal are left out.
-  const pastMedals: { cycle: number; badge: Badge }[] = [];
-  for (let cycle = cycleNumber - 1; cycle >= 1; cycle -= 1) {
-    const badge = badgeForPoints(cyclePoints(rows, cycle), cycle);
-    if (badge) pastMedals.push({ cycle, badge });
-  }
 
   return (
     <ScrollView
@@ -327,24 +318,8 @@ function ProfileBody({
       )}
 
       {/* Past medals */}
-      <Animated.View style={styles.section} entering={enterRise(180)}>
-        <Text style={styles.sectionLabel}>Past medals</Text>
-        {pastMedals.length === 0 ? (
-          <Text style={styles.note}>No medals yet. They are awarded at the end of each cycle.</Text>
-        ) : (
-          <View style={styles.medalRow}>
-            {pastMedals.slice(0, PAST_MEDALS_SHOWN).map((medal) => (
-              <View
-                key={medal.cycle}
-                style={styles.medalCell}
-                accessibilityLabel={`Cycle ${medal.cycle}, ${medal.badge}`}
-              >
-                <Medal badge={medal.badge} size={40} earned />
-                <Text style={styles.medalCycle}>Cycle {medal.cycle}</Text>
-              </View>
-            ))}
-          </View>
-        )}
+      <Animated.View entering={enterRise(180)}>
+        <PastMedals rows={rows} currentCycle={cycleNumber} />
       </Animated.View>
 
       {/* Streak and days played */}
@@ -534,25 +509,6 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 15,
       lineHeight: 20,
       color: colors.textPrimary,
-    },
-    medalRow: {
-      flexDirection: 'row',
-      flexWrap: 'wrap',
-      gap: spacing.lg,
-    },
-    medalCell: {
-      alignItems: 'center',
-      gap: spacing.xs,
-    },
-    medalCycle: {
-      ...fonts.mono,
-      fontSize: 11,
-      color: colors.textMuted,
-    },
-    note: {
-      ...fonts.primary,
-      fontSize: 14,
-      color: colors.textMuted,
     },
     statsBar: {
       height: 56,
