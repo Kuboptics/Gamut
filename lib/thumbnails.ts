@@ -4,14 +4,17 @@
 // when to call these, and lib/leaderboard.ts decides when to read them
 // back.
 //
-// Unlike round_results (one row per day, keyed by date), a thumbnail's
-// path never includes the date — it's just `${userId}/${slot}.jpg` for
-// slot 0, 1, 2. Uploading today's shots overwrites yesterday's file at
-// that same path, so storage never accumulates and nothing needs an
-// explicit delete step: the bucket always holds at most 3 tiny files per
-// user. The leaderboard only ever asks for a friend's thumbnails when
-// their `round_results` row for *today* exists, so stale bytes sitting
-// at that path from a day they didn't play are simply never requested.
+// Each round's photos live under that day's date:
+// `${userId}/${dateKey}/${slot}.jpg` for slot 0, 1, 2. A new path every
+// day means the Friends tab can never show yesterday's photo next to
+// today's score (the photos upload a little after the score, sometimes
+// minutes later if the app was closed), and no saved copy of an older
+// file can be served in its place. After a successful upload, the
+// player's older days are deleted, so the bucket still holds about one
+// round per player.
+//
+// Players still on 1.1.0 upload to the old fixed path, `${userId}/0.jpg`
+// and so on. Those files are shown only if they were saved today.
 
 import * as ImageManipulator from 'expo-image-manipulator';
 import { Image } from 'react-native';
@@ -30,13 +33,24 @@ const UPLOAD_TIMEOUT_MS = 30_000;
 // PhotoViewerModal.tsx) — the viewer is what sets the real size floor
 // here, not the leaderboard square. 1080 on the long edge is comfortably
 // sharp full-screen on any current phone while staying a modest file
-// size at 0.85 JPEG quality; still only 3 of these per user, overwritten
-// each round, so the larger size doesn't accumulate.
+// size at 0.85 JPEG quality; older days are deleted after each upload, so
+// the larger size doesn't accumulate.
 const THUMBNAIL_LONG_EDGE = 1080;
 const THUMBNAIL_QUALITY = 0.85;
 
-export function thumbnailPath(userId: string, slot: number): string {
+export function thumbnailPath(userId: string, dateKey: string, slot: number): string {
+  return `${userId}/${dateKey}/${slot}.jpg`;
+}
+
+// Where 1.1.0 and earlier saved photos, overwritten every day.
+function legacyThumbnailPath(userId: string, slot: number): string {
   return `${userId}/${slot}.jpg`;
+}
+
+// Local midnight at the start of `dateKey`, in milliseconds.
+function startOfDayMs(dateKey: string): number {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Date(year, month - 1, day).getTime();
 }
 
 // react-native's own Image.getSize, promisified — no new dependency.
@@ -87,33 +101,26 @@ function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise
   });
 }
 
-// Resizes and uploads every photo in a round to this user's 3 stable
-// slots, overwriting whatever was there before. Fire-and-forget from the
-// caller's side (see SyncContext.pushThumbnails) — a failure here just
-// means friends don't see squares for today, nothing else in the app
-// depends on it.
+// Resizes and uploads every photo in a round to that day's folder.
+// Fire-and-forget from the caller's side (see SyncContext.pushThumbnails):
+// a failure here just means friends don't see today's photos, nothing
+// else in the app depends on it.
 //
 // Reads each file as an arrayBuffer, not a Blob. In React Native, a Blob
 // from fetch(uri).blob() doesn't carry real bytes through supabase-js's
-// upload() the way it does in a browser — the object gets created at the
-// right path (so it looks successful, and even signs/reads fine) but its
-// contents come out empty/corrupt. arrayBuffer() reads the actual bytes
-// directly, which is what Supabase's own React Native docs use for this
-// exact reason.
+// upload() the way it does in a browser: the object gets created at the
+// right path but its contents come out empty. arrayBuffer() reads the
+// actual bytes, which is what Supabase's React Native docs use.
 //
-// The 3 slots are independent (Promise.allSettled, not Promise.all): one
-// slot failing must not abort the other two mid-flight, which used to
-// leave the bucket in a silent mixed state — 2 slots correctly overwritten
-// with today's photo, 1 still holding yesterday's — while being reported
-// to the caller as a single all-or-nothing failure. Now it really is
-// all-or-nothing: if any slot fails, the whole call still throws (so the
-// retry marker stays "not uploaded" and a later retry re-sends all 3,
-// which is safe since upload() always upserts), but the thrown error names
-// exactly which slot(s) failed instead of hiding that from the logs.
-export async function uploadThumbnails(userId: string, photoUris: string[]): Promise<void> {
+// The 3 slots are independent (Promise.allSettled): one slot failing
+// doesn't abort the other two. If any slot fails, the whole call still
+// throws, so the retry marker stays "not uploaded" and a later retry
+// re-sends all 3 (safe, since upload() upserts). The error names which
+// slots failed. Once all 3 are up, older days are cleaned up.
+export async function uploadThumbnails(userId: string, dateKey: string, photoUris: string[]): Promise<void> {
   const results = await Promise.allSettled(
     photoUris.map(async (photoUri, slot) => {
-      const path = thumbnailPath(userId, slot);
+      const path = thumbnailPath(userId, dateKey, slot);
       const controller = new AbortController();
       try {
         await withTimeout(
@@ -144,15 +151,100 @@ export async function uploadThumbnails(userId: string, photoUris: string[]): Pro
   if (failedSlots.length > 0) {
     throw new Error(`Thumbnail upload failed for slot(s): ${failedSlots.join(', ')}`);
   }
+
+  // A failed cleanup only leaves old files behind; it never affects
+  // today's photos, so it never fails the upload.
+  await removeOlderThumbnails(userId, dateKey).catch((error) => {
+    console.warn('[thumbnails] cleanup of older days failed', error);
+  });
 }
 
-// Batch-mints short-lived signed URLs for a set of thumbnail paths in
-// one request — used by the leaderboard to show everyone's squares
-// without a round-trip per file. Returns only the paths that resolved;
-// a friend who hasn't uploaded a thumbnail for a path (or any other
-// per-file failure) is just missing from the map, not an error for the
-// whole batch.
-export async function fetchThumbnailUrls(paths: string[]): Promise<Map<string, string>> {
+// Deletes this player's photos from every day except `keepDateKey`,
+// including the old fixed-path files from 1.1.0. Only ever touches the
+// player's own folder (the storage rules allow nothing else). These are
+// the server copies for the Friends tab only; the photos on the phone,
+// used by the Progress day pages, are separate and never touched.
+async function removeOlderThumbnails(userId: string, keepDateKey: string): Promise<void> {
+  const { data: entries, error } = await supabase.storage.from(BUCKET).list(userId, { limit: 100 });
+  if (error) throw error;
+
+  const toRemove: string[] = [];
+  for (const entry of entries ?? []) {
+    // A folder (a day) has no id; a file has one.
+    if (entry.id === null) {
+      if (entry.name === keepDateKey) continue;
+      const { data: files, error: listError } = await supabase.storage
+        .from(BUCKET)
+        .list(`${userId}/${entry.name}`, { limit: 20 });
+      if (listError) throw listError;
+      for (const file of files ?? []) toRemove.push(`${userId}/${entry.name}/${file.name}`);
+    } else {
+      // The old fixed-path files (0.jpg, 1.jpg, 2.jpg) from 1.1.0.
+      toRemove.push(`${userId}/${entry.name}`);
+    }
+  }
+
+  if (toRemove.length === 0) return;
+  const { error: removeError } = await supabase.storage.from(BUCKET).remove(toRemove);
+  if (removeError) throw removeError;
+  console.log('[thumbnails] removed older files', toRemove.length);
+}
+
+// Signed links for today's photos of each player who played today, in
+// slot order (an empty string where a photo hasn't arrived yet, so slots
+// stay lined up with scores). Today's dated files come first; for a
+// player whose dated files are missing (still on 1.1.0), the old
+// fixed-path files are used only if they were saved today, so an older
+// round's photos never show under today's score.
+export async function fetchTodayThumbnails(
+  userIds: string[],
+  dateKey: string,
+  photosPerRound: number
+): Promise<Map<string, string[]>> {
+  const byUser = new Map<string, string[]>();
+  if (userIds.length === 0) return byUser;
+
+  const slots = Array.from({ length: photosPerRound }, (_, slot) => slot);
+  const datedPaths = userIds.flatMap((id) => slots.map((slot) => thumbnailPath(id, dateKey, slot)));
+  const urlByPath = await signPaths(datedPaths);
+
+  const missing: string[] = [];
+  for (const id of userIds) {
+    const urls = slots.map((slot) => urlByPath.get(thumbnailPath(id, dateKey, slot)) ?? '');
+    byUser.set(id, urls);
+    if (urls.every((url) => url === '')) missing.push(id);
+  }
+
+  // The 1.1.0 fallback: one listing per such player, to read when the
+  // old files were saved.
+  const dayStart = startOfDayMs(dateKey);
+  const legacyPaths: string[] = [];
+  await Promise.all(
+    missing.map(async (id) => {
+      const { data: entries, error } = await supabase.storage.from(BUCKET).list(id, { limit: 100 });
+      if (error) return;
+      for (const slot of slots) {
+        const file = (entries ?? []).find((entry) => entry.id !== null && entry.name === `${slot}.jpg`);
+        const savedAt = file?.updated_at ?? file?.created_at;
+        if (savedAt && Date.parse(savedAt) >= dayStart) legacyPaths.push(legacyThumbnailPath(id, slot));
+      }
+    })
+  );
+  if (legacyPaths.length > 0) {
+    const legacyUrls = await signPaths(legacyPaths);
+    for (const id of missing) {
+      byUser.set(
+        id,
+        slots.map((slot) => legacyUrls.get(legacyThumbnailPath(id, slot)) ?? '')
+      );
+    }
+  }
+  return byUser;
+}
+
+// Batch-mints short-lived signed links in one request. A path with no
+// file (or any other per-file failure) is just missing from the map.
+async function signPaths(paths: string[]): Promise<Map<string, string>> {
   const urlByPath = new Map<string, string>();
   if (paths.length === 0) return urlByPath;
 

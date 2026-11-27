@@ -159,6 +159,13 @@ export function getDailyTarget(date: Date = new Date()): DailyTarget {
   return baseCandidate(dateStr, 0);
 }
 
+// The target for a "YYYY-MM-DD" day key (local calendar day), for showing
+// past days in their own color. Noon avoids any daylight saving edge.
+export function getDailyTargetForKey(dateKey: string): DailyTarget {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return getDailyTarget(new Date(year, month - 1, day, 12));
+}
+
 // Tames today's hue into muted chrome for Panel (see components/Panel.tsx)
 // — same hue as the target, but a fixed saturation/lightness that never
 // depends on the day's own brightness. That's what keeps every day's tint

@@ -39,11 +39,24 @@ Deno.serve(async (req) => {
     }
     const userId = userData.user.id;
 
-    const { error: storageError } = await admin.storage
-      .from('thumbnails')
-      .remove([`${userId}/0.jpg`, `${userId}/1.jpg`, `${userId}/2.jpg`]);
-    if (storageError) {
-      console.error('thumbnail cleanup failed for', userId, storageError.message);
+    // Their round photos: the old fixed files (0.jpg, 1.jpg, 2.jpg) and
+    // every dated day folder (userId/YYYY-MM-DD/0.jpg...).
+    try {
+      const thumbnailPaths = [`${userId}/0.jpg`, `${userId}/1.jpg`, `${userId}/2.jpg`];
+      const { data: entries } = await admin.storage.from('thumbnails').list(userId, { limit: 1000 });
+      for (const entry of entries ?? []) {
+        if (entry.id !== null) continue; // files are covered above
+        const { data: files } = await admin.storage
+          .from('thumbnails')
+          .list(`${userId}/${entry.name}`, { limit: 100 });
+        for (const file of files ?? []) thumbnailPaths.push(`${userId}/${entry.name}/${file.name}`);
+      }
+      const { error: storageError } = await admin.storage.from('thumbnails').remove(thumbnailPaths);
+      if (storageError) {
+        console.error('thumbnail cleanup failed for', userId, storageError.message);
+      }
+    } catch (thumbnailError) {
+      console.error('thumbnail cleanup failed for', userId, thumbnailError);
     }
 
     // Their profile photo, if they had one. Removing a file that doesn't

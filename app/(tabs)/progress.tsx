@@ -21,7 +21,7 @@ import { useStreak } from '../../context/StreakContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { cycleInfo, cycleLength, cyclePoints, cycleRangeFor } from '../../lib/cycle';
-import { getDailyTarget } from '../../lib/dailyColor';
+import { getDailyTarget, getDailyTargetForKey } from '../../lib/dailyColor';
 import {
   BADGE_LADDER,
   BADGES_SECTION_TITLE,
@@ -115,8 +115,8 @@ export default function ProgressScreen() {
 
           {/* The contact sheet: one frame per day of the cycle. Played days
               show that day's actual target color and open the day; today,
-              not played yet, is outlined in today's color; missed days are
-              a faint outline; days still to come are a faint fill. */}
+              not played yet, is outlined in today's color; missed days show
+              their color faded; days still to come are a faint fill. */}
           <Animated.View style={styles.sheet} entering={FadeIn.duration(420).delay(180).reduceMotion(motionReduceMotion)}>
             {gridRows.map((rowKeys, rowIndex) => (
               <View key={rowIndex} style={styles.sheetRow}>
@@ -140,7 +140,8 @@ export default function ProgressScreen() {
                       key={dateKey}
                       style={[
                         styles.cell,
-                        isFuture ? styles.cellFuture : styles.cellMissed,
+                        isFuture ? styles.cellFuture : isToday ? null : styles.cellMissed,
+                        !isFuture && !isToday && { backgroundColor: getDailyTargetForKey(dateKey).hex },
                         isToday && { borderColor: todayTarget.hex, borderWidth: 1.5, borderStyle: 'solid' },
                       ]}
                       accessibilityLabel={`Day ${dayNumber}, ${isToday ? 'today, not played yet' : isFuture ? 'still to come' : 'missed'}`}
@@ -264,9 +265,10 @@ const makeStyles = (colors: ThemeColors) =>
       borderWidth: 1.5,
       borderColor: colors.textPrimary,
     },
+    // A missed day keeps its color, faded, so a finished cycle shows
+    // every color.
     cellMissed: {
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: colors.textPrimary + '33',
+      opacity: 0.3,
     },
     cellFuture: {
       backgroundColor: colors.textPrimary + '0A',

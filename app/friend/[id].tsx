@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { Avatar } from '../../components/Avatar';
+import { AvatarPreviewModal } from '../../components/AvatarPreviewModal';
 import { BackButton } from '../../components/BackButton';
 import { FlameIcon } from '../../components/FlameIcon';
 import { GlassSurface } from '../../components/GlassSurface';
@@ -30,7 +31,8 @@ import { todayKey } from '../../lib/streak';
 const MARGIN = 22;
 // The most past medals shown, newest first.
 const PAST_MEDALS_SHOWN = 6;
-const AVATAR_SIZE = 72;
+// About 30% larger than the earlier 72, so the photo reads as a portrait.
+const AVATAR_SIZE = 94;
 
 // A day's average, rounded the same way the result screen does.
 function dayAverage(record: DayRecord): number {
@@ -194,6 +196,7 @@ function ProfileBody({
   const { cycleNumber, daysLeft } = cycleInfo(today);
   const todayHex = getDailyTarget().hex;
   const { history: myHistory } = useHistory();
+  const [isPhotoPreviewOpen, setIsPhotoPreviewOpen] = useState(false);
 
   const rows = history.days.map((day) => ({
     date_key: day.dateKey,
@@ -238,13 +241,21 @@ function ProfileBody({
     >
       {/* Who */}
       <Animated.View style={styles.identity} entering={enterRise(0)}>
-        <Avatar
-          name={history.displayName}
-          size={AVATAR_SIZE}
-          url={avatarUrl}
-          ringColor={isOwnProfile ? todayHex : undefined}
+        {/* Tap the photo for a larger preview (only when there is a photo). */}
+        <PressableOpacity
+          onPress={() => setIsPhotoPreviewOpen(true)}
+          disabled={!avatarUrl}
+          accessibilityRole={avatarUrl ? 'button' : undefined}
+          accessibilityLabel={avatarUrl ? 'View profile photo' : undefined}
           style={styles.avatar}
-        />
+        >
+          <Avatar
+            name={history.displayName}
+            size={AVATAR_SIZE}
+            url={avatarUrl}
+            ringColor={isOwnProfile ? todayHex : undefined}
+          />
+        </PressableOpacity>
         <Text style={styles.name} numberOfLines={1}>
           {isOwnProfile ? 'You' : history.displayName}
         </Text>
@@ -352,6 +363,12 @@ function ProfileBody({
           </View>
         </GlassSurface>
       </Animated.View>
+      <AvatarPreviewModal
+        visible={isPhotoPreviewOpen}
+        name={isOwnProfile ? 'You' : history.displayName}
+        url={avatarUrl}
+        onClose={() => setIsPhotoPreviewOpen(false)}
+      />
     </ScrollView>
   );
 }

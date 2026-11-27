@@ -5,7 +5,7 @@ import { badgeForPoints, cycleInfo, cyclePoints, type Badge } from './cycle';
 import { crownedUserIds } from './leaderboardRanking';
 import { computeStreak, todayKey } from './streak';
 import { supabase } from './supabase';
-import { fetchThumbnailUrls, thumbnailPath } from './thumbnails';
+import { fetchTodayThumbnails } from './thumbnails';
 
 // The ranking rules live in lib/leaderboardRanking.ts (so they can be
 // unit-tested without Supabase) — re-exported here so screens keep
@@ -149,14 +149,12 @@ export async function fetchLeaderboard(userId: string, friendIds: string[]): Pro
     };
   });
 
-  // Only fetch thumbnails for people who actually played today — nobody
-  // else has anything current to show (see lib/thumbnails.ts for why a
-  // stale file from an earlier day is never a concern here).
+  // Only fetch photos for people who actually played today. Photos are
+  // stored under the day's date (see lib/thumbnails.ts), so a friend
+  // whose photos haven't arrived yet shows empty frames, never an older
+  // round's photos.
   const playedTodayIds = entriesWithoutThumbnails.filter((entry) => entry.playedToday).map((entry) => entry.userId);
-  const paths = playedTodayIds.flatMap((id) =>
-    Array.from({ length: PHOTOS_PER_ROUND }, (_, slot) => thumbnailPath(id, slot))
-  );
-  const urlByPath = await fetchThumbnailUrls(paths);
+  const urlsByUser = await fetchTodayThumbnails(playedTodayIds, today, PHOTOS_PER_ROUND);
 
   return entriesWithoutThumbnails.map((entry) => {
     if (!entry.playedToday) return { ...entry, thumbnailUrls: [] };
@@ -165,10 +163,7 @@ export async function fetchLeaderboard(userId: string, friendIds: string[]): Pro
     // line up with scores[slot], the same slot ordering RoundContext
     // uses, or the photo viewer would pair a shot with the wrong score.
     // FriendThumbnails only renders the non-empty ones.
-    const thumbnailUrls = Array.from(
-      { length: PHOTOS_PER_ROUND },
-      (_, slot) => urlByPath.get(thumbnailPath(entry.userId, slot)) ?? ''
-    );
+    const thumbnailUrls = urlsByUser.get(entry.userId) ?? Array.from({ length: PHOTOS_PER_ROUND }, () => '');
     return { ...entry, thumbnailUrls };
   });
 }

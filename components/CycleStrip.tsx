@@ -4,7 +4,7 @@ import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useHistory } from '../context/HistoryContext';
 import { useThemedStyles } from '../context/ThemeContext';
 import { cycleInfo, cycleLength } from '../lib/cycle';
-import { getDailyTarget } from '../lib/dailyColor';
+import { getDailyTarget, getDailyTargetForKey } from '../lib/dailyColor';
 import { todayKey } from '../lib/streak';
 
 // A YYYY-MM-DD key `days` after `startKey`, computed in UTC so a daylight
@@ -21,8 +21,9 @@ function daysLeftText(daysLeft: number): string {
 
 // Where today sits in the current cycle, as a strip rather than another
 // line of text: "CYCLE 3", one thin segment per day, "9 days left".
-// Past days are lit (brighter when you played them), today is in today's
-// color, and days to come are faint. Used under the screen titles on
+// Every past day keeps its own color (full when you played it, dimmed
+// when you missed it), so a finished cycle shows all its colors. Today is
+// in today's color, and days to come are faint. Used under the screen titles on
 // Progress and Friends.
 export function CycleStrip() {
   const styles = useThemedStyles(makeStyles);
@@ -49,9 +50,7 @@ export function CycleStrip() {
               dateKey === today
                 ? { backgroundColor: todayHex }
                 : dateKey < today
-                  ? history[dateKey]
-                    ? styles.played
-                    : styles.missed
+                  ? [{ backgroundColor: getDailyTargetForKey(dateKey).hex }, !history[dateKey] && styles.missed]
                   : styles.future,
             ]}
           />
@@ -85,11 +84,9 @@ const makeStyles = (colors: ThemeColors) =>
       height: 4,
       borderRadius: 2,
     },
-    played: {
-      backgroundColor: colors.textPrimary + 'B3',
-    },
+    // A missed day still shows its color, only fainter.
     missed: {
-      backgroundColor: colors.textPrimary + '40',
+      opacity: 0.35,
     },
     future: {
       backgroundColor: colors.textPrimary + '1A',

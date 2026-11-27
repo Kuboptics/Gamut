@@ -23,7 +23,7 @@ type SyncContextValue = {
   // so there's nothing else that would re-upload them). Returns a promise
   // so the caller (app/summary.tsx) can track whether this specific
   // attempt succeeded, but callers are never required to await it.
-  pushThumbnails: (photoUris: string[]) => Promise<void>;
+  pushThumbnails: (photoUris: string[], dateKey: string) => Promise<void>;
 };
 
 const SyncContext = createContext<SyncContextValue | null>(null);
@@ -33,9 +33,9 @@ const SyncContext = createContext<SyncContextValue | null>(null);
 // for thumbnails, which don't otherwise get a second chance (see the
 // pushThumbnails doc comment). Only ever acts on the single most recent
 // local round: if the marker's dateKey isn't the latest one in history,
-// this does nothing, since the thumbnails bucket only ever holds one
-// round's photos and re-uploading an older day would overwrite today's
-// correct ones — e.g. after cloud sync (mergeRecords) brings in a newer
+// this does nothing, since only the latest round's photos are kept for
+// friends (older days are deleted after each upload), so re-uploading an
+// older day would only be removed again — e.g. after cloud sync (mergeRecords) brings in a newer
 // day recorded on another device while this device's marker still points
 // at an older, locally-failed upload. That means an old failure can go
 // unretried and eventually get silently overwritten by the next round's
@@ -79,7 +79,7 @@ async function retryThumbnailUploadIfNeeded(userId: string, history: StoredHisto
   }
 
   try {
-    await uploadThumbnails(userId, record.photoUris);
+    await uploadThumbnails(userId, marker.dateKey, record.photoUris);
     await setThumbnailUploadMarker(userId, { dateKey: marker.dateKey, uploaded: true });
   } catch (error) {
     console.warn('[SyncContext] thumbnail retry failed; will try again next foreground', error);
@@ -154,9 +154,9 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           // pick it up and upload it then.
         });
       },
-      pushThumbnails: (photoUris) => {
+      pushThumbnails: (photoUris, dateKey) => {
         if (!userId) return Promise.resolve();
-        return uploadThumbnails(userId, photoUris).catch((error) => {
+        return uploadThumbnails(userId, dateKey, photoUris).catch((error) => {
           console.warn('[SyncContext] pushThumbnails upload failed', error);
           throw error;
         });

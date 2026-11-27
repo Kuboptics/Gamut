@@ -392,7 +392,7 @@ export default function SummaryScreen() {
     // timing.
     const userId = user?.id ?? null;
     setThumbnailUploadMarker(userId, { dateKey, uploaded: false });
-    pushThumbnails(photoUris)
+    pushThumbnails(photoUris, dateKey)
       .then(() => {
         console.log('[summary] thumbnail upload succeeded', dateKey);
         setThumbnailUploadMarker(userId, { dateKey, uploaded: true });
