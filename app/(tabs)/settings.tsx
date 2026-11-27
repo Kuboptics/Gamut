@@ -486,269 +486,284 @@ export default function SettingsScreen() {
             </Text>
           </Animated.View>
 
-          {/* You: photo, name and email, or an invitation to sign in. */}
-          {isAuthLoaded && (
-            <Animated.View entering={enterRise(60)}>
-              <GlassSurface radius={24} style={styles.card}>
-                {user ? (
-                  <>
-                    <View style={styles.profileRow}>
-                      <PressableOpacity
-                        onPress={handleAvatarPress}
-                        disabled={isSavingAvatar}
-                        accessibilityRole="button"
-                        accessibilityLabel={myAvatarUrl ? 'Change profile photo' : 'Add profile photo'}
-                      >
-                        <Avatar name={savedName || 'Player'} size={PROFILE_AVATAR} url={myAvatarUrl} />
-                        <View style={[styles.cameraBadge, { borderColor: colors.background }]}>
-                          {isSavingAvatar ? (
-                            <ActivityIndicator size="small" color={colors.textPrimary} />
-                          ) : (
-                            <Ionicons name="camera" size={13} color={colors.textPrimary} />
+          {/* Everything below waits for the sign-in state and the
+              reminder setting, both stored on the phone, so the cards rise
+              in once at their real size instead of the profile card
+              appearing late and the reminder time row popping open. */}
+          {isAuthLoaded && isLoaded && (
+            <>
+              {/* You: photo, name and email, or an invitation to sign in. */}
+              {isAuthLoaded && (
+                <Animated.View entering={enterRise(60)}>
+                  <GlassSurface radius={24} style={styles.card}>
+                    {user ? (
+                      <>
+                        <View style={styles.profileRow}>
+                          <PressableOpacity
+                            onPress={handleAvatarPress}
+                            disabled={isSavingAvatar}
+                            accessibilityRole="button"
+                            accessibilityLabel={myAvatarUrl ? 'Change profile photo' : 'Add profile photo'}
+                          >
+                            <Avatar name={savedName || 'Player'} size={PROFILE_AVATAR} url={myAvatarUrl} />
+                            <View style={[styles.cameraBadge, { borderColor: colors.background }]}>
+                              {isSavingAvatar ? (
+                                <ActivityIndicator size="small" color={colors.textPrimary} />
+                              ) : (
+                                <Ionicons name="camera" size={13} color={colors.textPrimary} />
+                              )}
+                            </View>
+                          </PressableOpacity>
+                          <View style={styles.profileText}>
+                            <Text style={styles.profileName} numberOfLines={1}>
+                              {savedName || ' '}
+                            </Text>
+                            <Text style={styles.profileEmail} numberOfLines={1}>
+                              {user.email}
+                            </Text>
+                            <Text style={styles.profileHint}>
+                              {isSavingAvatar
+                                ? 'Saving your photo…'
+                                : myAvatarUrl
+                                  ? 'Tap your photo to change it'
+                                  : 'Tap the circle to add a photo'}
+                            </Text>
+                          </View>
+                        </View>
+                        {avatarError && <Text style={styles.error}>{avatarError}</Text>}
+
+                        {profileLoadError && (
+                          <View style={styles.inlineGroup}>
+                            <Text style={styles.error}>Couldn&apos;t load your profile.</Text>
+                            <PrimaryButton label="Try again" onPress={refreshProfile} variant="glass" />
+                          </View>
+                        )}
+
+                        <View style={styles.cardDivider} />
+
+                        {/* The name field, with Save only while there's an
+                        unsaved change. */}
+                        <View>
+                          <TextField
+                            ref={nameInputRef}
+                            label="Display name"
+                            value={displayNameInput}
+                            onChangeText={(text) => {
+                              setDisplayNameInput(text);
+                              setNameError(null);
+                            }}
+                            onSubmitEditing={handleSaveName}
+                            placeholder="Player"
+                            maxLength={MAX_DISPLAY_NAME_LENGTH}
+                            autoComplete="name"
+                            textContentType="name"
+                            accessory={
+                              <PressableOpacity onPress={handleRandomName} accessibilityLabel="Random name" hitSlop={6}>
+                                <GlassSurface radius={14} style={styles.randomChip}>
+                                  <Ionicons name="shuffle" size={14} color={colors.textPrimary} />
+                                  <Text style={styles.randomChipLabel}>Random</Text>
+                                </GlassSurface>
+                              </PressableOpacity>
+                            }
+                          />
+                          {nameError && <Text style={[styles.error, styles.nameErrorSpacing]}>{nameError}</Text>}
+                          {isNameDirty && (
+                            <Animated.View
+                              style={styles.saveRow}
+                              entering={
+                                reducedMotion ? undefined : FadeIn.duration(motionDuration.base).easing(motionEasing)
+                              }
+                              exiting={
+                                reducedMotion ? undefined : FadeOut.duration(motionDuration.base).easing(motionEasing)
+                              }
+                            >
+                              <PrimaryButton
+                                label="Save name"
+                                onPress={handleSaveName}
+                                variant="glass"
+                                tint={todayTarget.hex}
+                              />
+                            </Animated.View>
                           )}
                         </View>
-                      </PressableOpacity>
-                      <View style={styles.profileText}>
-                        <Text style={styles.profileName} numberOfLines={1}>
-                          {savedName || ' '}
-                        </Text>
-                        <Text style={styles.profileEmail} numberOfLines={1}>
-                          {user.email}
-                        </Text>
-                        <Text style={styles.profileHint}>
-                          {isSavingAvatar
-                            ? 'Saving your photo…'
-                            : myAvatarUrl
-                              ? 'Tap your photo to change it'
-                              : 'Tap the circle to add a photo'}
-                        </Text>
-                      </View>
-                    </View>
-                    {avatarError && <Text style={styles.error}>{avatarError}</Text>}
-
-                    {profileLoadError && (
-                      <View style={styles.inlineGroup}>
-                        <Text style={styles.error}>Couldn&apos;t load your profile.</Text>
-                        <PrimaryButton label="Try again" onPress={refreshProfile} variant="glass" />
-                      </View>
-                    )}
-
-                    <View style={styles.cardDivider} />
-
-                    {/* The name field, with Save only while there's an
-                        unsaved change. */}
-                    <View>
-                      <TextField
-                        ref={nameInputRef}
-                        label="Display name"
-                        value={displayNameInput}
-                        onChangeText={(text) => {
-                          setDisplayNameInput(text);
-                          setNameError(null);
-                        }}
-                        onSubmitEditing={handleSaveName}
-                        placeholder="Player"
-                        maxLength={MAX_DISPLAY_NAME_LENGTH}
-                        autoComplete="name"
-                        textContentType="name"
-                        accessory={
-                          <PressableOpacity onPress={handleRandomName} accessibilityLabel="Random name" hitSlop={6}>
-                            <GlassSurface radius={14} style={styles.randomChip}>
-                              <Ionicons name="shuffle" size={14} color={colors.textPrimary} />
-                              <Text style={styles.randomChipLabel}>Random</Text>
-                            </GlassSurface>
-                          </PressableOpacity>
-                        }
-                      />
-                      {nameError && <Text style={[styles.error, styles.nameErrorSpacing]}>{nameError}</Text>}
-                      {isNameDirty && (
-                        <Animated.View
-                          style={styles.saveRow}
-                          entering={
-                            reducedMotion ? undefined : FadeIn.duration(motionDuration.base).easing(motionEasing)
-                          }
-                          exiting={
-                            reducedMotion ? undefined : FadeOut.duration(motionDuration.base).easing(motionEasing)
-                          }
-                        >
-                          <PrimaryButton
-                            label="Save name"
-                            onPress={handleSaveName}
-                            variant="glass"
-                            tint={todayTarget.hex}
-                          />
-                        </Animated.View>
-                      )}
-                    </View>
-                  </>
-                ) : (
-                  <View style={styles.inlineGroup}>
-                    <Text style={styles.signedOutTitle}>Play with friends</Text>
-                    <Text style={styles.cardBody}>
-                      An account lets you add friends and compare rounds. The game itself never needs one.
-                    </Text>
-                    <PrimaryButton
-                      label="Create account"
-                      onPress={() => router.push('/sign-up')}
-                      variant="glass"
-                      tint={todayTarget.hex}
-                    />
-                    <PressableOpacity style={styles.textButton} onPress={() => router.push('/sign-in')}>
-                      <Text style={styles.textButtonLabel}>I already have an account</Text>
-                    </PressableOpacity>
-                  </View>
-                )}
-              </GlassSurface>
-            </Animated.View>
-          )}
-
-          {/* Notifications */}
-          <Animated.View style={styles.section} entering={enterRise(120)}>
-            <Text style={styles.sectionLabel}>Notifications</Text>
-            <GlassSurface radius={20} style={styles.listCard}>
-              <View style={styles.listRow}>
-                <View style={styles.listRowText}>
-                  <Text style={styles.rowTitle}>Daily reminder</Text>
-                  <Text style={styles.rowSubtitle}>A nudge to find the day&apos;s color</Text>
-                </View>
-                <Switch value={enabled} onValueChange={setEnabled} disabled={!isLoaded} {...switchColors} />
-              </View>
-              {permissionDenied && (
-                <Text style={[styles.rowNote, styles.listInset]}>
-                  Notifications are off in the iPhone Settings app. Turn them on to use this.
-                </Text>
-              )}
-
-              {enabled && (
-                <>
-                  <View style={styles.listDivider} />
-                  <PressableOpacity onPress={toggleTimePicker} style={styles.listRow}>
-                    <Text style={styles.rowTitle}>Reminder time</Text>
-                    <View style={styles.timeRowRight}>
-                      <Text style={styles.timeValue}>{formatTime(hour, minute)}</Text>
-                      <Animated.View style={chevronStyle}>
-                        <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
-                      </Animated.View>
-                    </View>
-                  </PressableOpacity>
-                  <Animated.View style={[styles.pickerWrapper, pickerContainerStyle]}>
-                    {Platform.OS === 'android' ? (
-                      showAndroidPicker && (
-                        <DateTimePicker value={timeAsDate} mode="time" display="default" onChange={handleTimeChange} />
-                      )
+                      </>
                     ) : (
-                      <DateTimePicker
-                        value={timeAsDate}
-                        mode="time"
-                        display="spinner"
-                        themeVariant={scheme}
-                        onChange={handleTimeChange}
-                        style={styles.picker}
-                      />
+                      <View style={styles.inlineGroup}>
+                        <Text style={styles.signedOutTitle}>Play with friends</Text>
+                        <Text style={styles.cardBody}>
+                          An account lets you add friends and compare rounds. The game itself never needs one.
+                        </Text>
+                        <PrimaryButton
+                          label="Create account"
+                          onPress={() => router.push('/sign-up')}
+                          variant="glass"
+                          tint={todayTarget.hex}
+                        />
+                        <PressableOpacity style={styles.textButton} onPress={() => router.push('/sign-in')}>
+                          <Text style={styles.textButtonLabel}>I already have an account</Text>
+                        </PressableOpacity>
+                      </View>
                     )}
-                  </Animated.View>
-                </>
+                  </GlassSurface>
+                </Animated.View>
               )}
 
-              {/* Only once signed in: a signed-out account has no friend
-                  activity preference to toggle. */}
-              {isAuthLoaded && user && (
-                <>
-                  <View style={styles.listDivider} />
+              {/* Notifications */}
+              <Animated.View style={styles.section} entering={enterRise(120)}>
+                <Text style={styles.sectionLabel}>Notifications</Text>
+                <GlassSurface radius={20} style={styles.listCard}>
                   <View style={styles.listRow}>
                     <View style={styles.listRowText}>
-                      <Text style={styles.rowTitle}>Friend activity</Text>
-                      <Text style={styles.rowSubtitle}>When a friend finishes their round</Text>
+                      <Text style={styles.rowTitle}>Daily reminder</Text>
+                      <Text style={styles.rowSubtitle}>A nudge to find the day&apos;s color</Text>
                     </View>
-                    <Switch
-                      value={notificationsEnabled}
-                      onValueChange={handleToggleNotifications}
-                      disabled={!notificationsLoaded || isSavingNotifications}
-                      {...switchColors}
-                    />
+                    <Switch value={enabled} onValueChange={setEnabled} disabled={!isLoaded} {...switchColors} />
                   </View>
-                  {notificationsPermissionDenied && (
+                  {permissionDenied && (
                     <Text style={[styles.rowNote, styles.listInset]}>
                       Notifications are off in the iPhone Settings app. Turn them on to use this.
                     </Text>
                   )}
-                  {notificationsError && <Text style={[styles.error, styles.listInset]}>{notificationsError}</Text>}
-                </>
-              )}
-            </GlassSurface>
-          </Animated.View>
 
-          {/* Appearance */}
-          <Animated.View style={styles.section} entering={enterRise(180)}>
-            <Text style={styles.sectionLabel}>Appearance</Text>
-            <GlassSurface radius={20} style={styles.listCard}>
-              <View style={styles.listRow}>
-                <Text style={styles.rowTitle}>Theme</Text>
-                <AppearanceToggle />
-              </View>
-            </GlassSurface>
-          </Animated.View>
+                  {enabled && (
+                    <>
+                      <View style={styles.listDivider} />
+                      <PressableOpacity onPress={toggleTimePicker} style={styles.listRow}>
+                        <Text style={styles.rowTitle}>Reminder time</Text>
+                        <View style={styles.timeRowRight}>
+                          <Text style={styles.timeValue}>{formatTime(hour, minute)}</Text>
+                          <Animated.View style={chevronStyle}>
+                            <Ionicons name="chevron-down" size={16} color={colors.textMuted} />
+                          </Animated.View>
+                        </View>
+                      </PressableOpacity>
+                      <Animated.View style={[styles.pickerWrapper, pickerContainerStyle]}>
+                        {Platform.OS === 'android' ? (
+                          showAndroidPicker && (
+                            <DateTimePicker
+                              value={timeAsDate}
+                              mode="time"
+                              display="default"
+                              onChange={handleTimeChange}
+                            />
+                          )
+                        ) : (
+                          <DateTimePicker
+                            value={timeAsDate}
+                            mode="time"
+                            display="spinner"
+                            themeVariant={scheme}
+                            onChange={handleTimeChange}
+                            style={styles.picker}
+                          />
+                        )}
+                      </Animated.View>
+                    </>
+                  )}
 
-          {/* How it works */}
-          <Animated.View entering={enterRise(240)} style={styles.bleed}>
-            <CollapsibleCard title="How it works">
-              {HOW_IT_WORKS.map((section) => (
-                <View key={section.title} style={styles.howRow}>
-                  <Text style={styles.howTitle}>{section.title}</Text>
-                  <Text style={styles.cardBody}>{section.body}</Text>
-                  {section.title === GET_SCORED_TITLE && (
-                    <View style={styles.legendRow}>
-                      <View style={styles.legendItem}>
-                        <View style={[styles.legendDot, { backgroundColor: colors.positive }]} />
-                        <Text style={styles.legendLabel}>50 and up passes</Text>
+                  {/* Only once signed in: a signed-out account has no friend
+                  activity preference to toggle. */}
+                  {isAuthLoaded && user && (
+                    <>
+                      <View style={styles.listDivider} />
+                      <View style={styles.listRow}>
+                        <View style={styles.listRowText}>
+                          <Text style={styles.rowTitle}>Friend activity</Text>
+                          <Text style={styles.rowSubtitle}>When a friend finishes their round</Text>
+                        </View>
+                        <Switch
+                          value={notificationsEnabled}
+                          onValueChange={handleToggleNotifications}
+                          disabled={!notificationsLoaded || isSavingNotifications}
+                          {...switchColors}
+                        />
                       </View>
-                      <View style={styles.legendItem}>
-                        <View style={[styles.legendDot, { backgroundColor: colors.signal }]} />
-                        <Text style={styles.legendLabel}>Below 50 fails</Text>
-                      </View>
+                      {notificationsPermissionDenied && (
+                        <Text style={[styles.rowNote, styles.listInset]}>
+                          Notifications are off in the iPhone Settings app. Turn them on to use this.
+                        </Text>
+                      )}
+                      {notificationsError && <Text style={[styles.error, styles.listInset]}>{notificationsError}</Text>}
+                    </>
+                  )}
+                </GlassSurface>
+              </Animated.View>
+
+              {/* Appearance */}
+              <Animated.View style={styles.section} entering={enterRise(180)}>
+                <Text style={styles.sectionLabel}>Appearance</Text>
+                <GlassSurface radius={20} style={styles.listCard}>
+                  <View style={styles.listRow}>
+                    <Text style={styles.rowTitle}>Theme</Text>
+                    <AppearanceToggle />
+                  </View>
+                </GlassSurface>
+              </Animated.View>
+
+              {/* How it works */}
+              <Animated.View entering={enterRise(240)} style={styles.bleed}>
+                <CollapsibleCard title="How it works">
+                  {HOW_IT_WORKS.map((section) => (
+                    <View key={section.title} style={styles.howRow}>
+                      <Text style={styles.howTitle}>{section.title}</Text>
+                      <Text style={styles.cardBody}>{section.body}</Text>
+                      {section.title === GET_SCORED_TITLE && (
+                        <View style={styles.legendRow}>
+                          <View style={styles.legendItem}>
+                            <View style={[styles.legendDot, { backgroundColor: colors.positive }]} />
+                            <Text style={styles.legendLabel}>50 and up passes</Text>
+                          </View>
+                          <View style={styles.legendItem}>
+                            <View style={[styles.legendDot, { backgroundColor: colors.signal }]} />
+                            <Text style={styles.legendLabel}>Below 50 fails</Text>
+                          </View>
+                        </View>
+                      )}
                     </View>
-                  )}
-                </View>
-              ))}
-              <PressableOpacity style={styles.introLink} onPress={() => setShowIntro(true)}>
-                <Text style={styles.introLinkLabel}>View intro again</Text>
-              </PressableOpacity>
-            </CollapsibleCard>
-          </Animated.View>
+                  ))}
+                  <PressableOpacity style={styles.introLink} onPress={() => setShowIntro(true)}>
+                    <Text style={styles.introLinkLabel}>View intro again</Text>
+                  </PressableOpacity>
+                </CollapsibleCard>
+              </Animated.View>
 
-          {/* Account actions, kept apart at the bottom. */}
-          {isAuthLoaded && user && (
-            <Animated.View style={styles.section} entering={enterRise(300)}>
-              <Text style={styles.sectionLabel}>Account</Text>
-              <GlassSurface radius={20} style={styles.listCard}>
-                <PressableOpacity style={styles.listRow} onPress={() => signOut()}>
-                  <Text style={styles.rowTitle}>Sign out</Text>
-                  <Ionicons name="log-out-outline" size={18} color={colors.textMuted} />
+              {/* Account actions, kept apart at the bottom. */}
+              {isAuthLoaded && user && (
+                <Animated.View style={styles.section} entering={enterRise(300)}>
+                  <Text style={styles.sectionLabel}>Account</Text>
+                  <GlassSurface radius={20} style={styles.listCard}>
+                    <PressableOpacity style={styles.listRow} onPress={() => signOut()}>
+                      <Text style={styles.rowTitle}>Sign out</Text>
+                      <Ionicons name="log-out-outline" size={18} color={colors.textMuted} />
+                    </PressableOpacity>
+                    <View style={styles.listDivider} />
+                    <PressableOpacity style={styles.listRow} onPress={handleDeleteAccount} disabled={isDeletingAccount}>
+                      <Text style={[styles.rowTitle, { color: colors.signal }]}>
+                        {isDeletingAccount ? 'Deleting account…' : 'Delete account'}
+                      </Text>
+                      {isDeletingAccount ? (
+                        <ActivityIndicator size="small" color={colors.signal} />
+                      ) : (
+                        <Ionicons name="trash-outline" size={18} color={colors.signal} />
+                      )}
+                    </PressableOpacity>
+                  </GlassSurface>
+                  {deleteError && <Text style={styles.error}>{deleteError}</Text>}
+                </Animated.View>
+              )}
+
+              {/* Inside the wait too, so it never shows under the title
+                  first and then gets pushed down by the cards. */}
+              <Animated.View style={styles.footer} entering={enterRise(340)}>
+                <PressableOpacity onPress={handleOpenPrivacyPolicy} hitSlop={8}>
+                  <Text style={styles.footerLink}>Privacy policy</Text>
                 </PressableOpacity>
-                <View style={styles.listDivider} />
-                <PressableOpacity style={styles.listRow} onPress={handleDeleteAccount} disabled={isDeletingAccount}>
-                  <Text style={[styles.rowTitle, { color: colors.signal }]}>
-                    {isDeletingAccount ? 'Deleting account…' : 'Delete account'}
-                  </Text>
-                  {isDeletingAccount ? (
-                    <ActivityIndicator size="small" color={colors.signal} />
-                  ) : (
-                    <Ionicons name="trash-outline" size={18} color={colors.signal} />
-                  )}
-                </PressableOpacity>
-              </GlassSurface>
-              {deleteError && <Text style={styles.error}>{deleteError}</Text>}
-            </Animated.View>
+                <Text style={styles.versionText}>{versionLabel()}</Text>
+                {/* Renders nothing outside development builds. */}
+                <DevResetToday />
+              </Animated.View>
+            </>
           )}
-
-          <View style={styles.footer}>
-            <PressableOpacity onPress={handleOpenPrivacyPolicy} hitSlop={8}>
-              <Text style={styles.footerLink}>Privacy policy</Text>
-            </PressableOpacity>
-            <Text style={styles.versionText}>{versionLabel()}</Text>
-            {/* Renders nothing outside development builds. */}
-            <DevResetToday />
-          </View>
         </ScrollView>
       </TabFade>
 

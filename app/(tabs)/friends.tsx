@@ -3,7 +3,8 @@ import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Animated, { LinearTransition } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '../../components/AmbientBackground';
@@ -19,6 +20,7 @@ import { PlaceholderBar } from '../../components/PlaceholderBar';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TabFade } from '../../components/TabFade';
+import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
@@ -40,6 +42,12 @@ const MARGIN = 22;
 const ROW_NUMBER_MAX_FONT_SCALE = 1.2;
 // How many placeholder rows show while the leaderboard loads.
 const PLACEHOLDER_ROW_COUNT = 3;
+// The number of players last time the board loaded, so the placeholder
+// rows match it and the board barely changes size when the real rows land.
+const BOARD_SIZE_KEY = 'gamut.rollCallSize';
+// The board eases to its new height instead of snapping, whenever its
+// content changes size (placeholders replaced, photos arriving).
+const BOARD_LAYOUT = LinearTransition.duration(320).easing(motionEasing).reduceMotion(motionReduceMotion);
 const AVATAR_SIZE = 40;
 const RANK_COLUMN = 22;
 const ROW_MEDAL_SIZE = 16;
@@ -77,6 +85,17 @@ export default function FriendsScreen() {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
   const [view, setView] = useState<BoardView>('current');
+  const [placeholderCount, setPlaceholderCount] = useState(PLACEHOLDER_ROW_COUNT);
+
+  useEffect(() => {
+    if (!userId) return;
+    AsyncStorage.getItem(`${BOARD_SIZE_KEY}.${userId}`)
+      .then((saved) => {
+        const count = Number(saved);
+        if (Number.isInteger(count) && count > 0) setPlaceholderCount(Math.min(count, 12));
+      })
+      .catch(() => {});
+  }, [userId]);
 
   const loadLeaderboard = useCallback(async () => {
     if (!userId) return;
@@ -102,6 +121,9 @@ export default function FriendsScreen() {
       const wasLoading = loadStatusRef.current === 'loading';
       setLeaderboard(rankLeaderboard(entries));
       setLoadStatus('loaded');
+      if (friendList.length > 0) {
+        AsyncStorage.setItem(`${BOARD_SIZE_KEY}.${userId}`, String(entries.length)).catch(() => {});
+      }
       if (wasLoading) fadeInRows({ fromZero: true });
     } catch {
       setLoadStatus('failed');
@@ -250,8 +272,9 @@ export default function FriendsScreen() {
             </View>
 
             {/* This cycle or last cycle's final standings. Hidden in cycle
-                1, which has no last cycle. */}
-            {cycleNumber > 1 && hasFriends && loadStatus === 'loaded' && (
+                1, which has no last cycle. Shown while loading too, so it
+                never appears late and pushes the board down. */}
+            {cycleNumber > 1 && !(loadStatus === 'loaded' && !hasFriends) && loadStatus !== 'failed' && (
               <GlassSurface radius={18} style={styles.toggle}>
                 {(['current', 'last'] as const).map((option) => {
                   const selected = view === option;
@@ -284,44 +307,44 @@ export default function FriendsScreen() {
               </GlassSurface>
             )}
 
-            {loadStatus === 'loading' && (
-              <GlassSurface radius={24} style={styles.board}>
-                {Array.from({ length: PLACEHOLDER_ROW_COUNT }, (_, index) => (
-                  <PlaceholderRow key={index} last={index === PLACEHOLDER_ROW_COUNT - 1} />
-                ))}
+            {(loadStatus === 'loading' || (loadStatus === 'loaded' && hasFriends)) && (
+              <GlassSurface radius={24} style={styles.board} layout={BOARD_LAYOUT}>
+                {loadStatus === 'loading' ? (
+                  Array.from({ length: placeholderCount }, (_, index) => (
+                    <PlaceholderRow key={index} last={index === placeholderCount - 1} />
+                  ))
+                ) : (
+                  <Animated.View style={rowsFadeStyle}>
+                    {rows.map((entry, index) => {
+                      const isYou = entry.userId === userId;
+                      const matchedFriend = friends.find((friend) => friend.userId === entry.userId);
+                      return (
+                        <RollCallRow
+                          key={entry.userId}
+                          entry={entry}
+                          rank={index + 1}
+                          isYou={isYou}
+                          view={view}
+                          lastCycle={cycleNumber - 1}
+                          dayHex={todayTarget.hex}
+                          avatarUrl={avatarUrls[entry.userId]}
+                          isLast={index === rows.length - 1}
+                          onOpenPhoto={(photoIndex) => setViewer({ entry, index: photoIndex })}
+                          onOpenProfile={() =>
+                            router.push({
+                              pathname: '/friend/[id]',
+                              params: matchedFriend
+                                ? { id: entry.userId, requestId: matchedFriend.id }
+                                : { id: entry.userId },
+                            })
+                          }
+                          onLongPress={!isYou && matchedFriend ? () => handleFriendMenu(matchedFriend) : undefined}
+                        />
+                      );
+                    })}
+                  </Animated.View>
+                )}
               </GlassSurface>
-            )}
-
-            {loadStatus === 'loaded' && hasFriends && (
-              <Animated.View style={rowsFadeStyle}>
-                <GlassSurface radius={24} style={styles.board}>
-                  {rows.map((entry, index) => {
-                    const isYou = entry.userId === userId;
-                    const matchedFriend = friends.find((friend) => friend.userId === entry.userId);
-                    return (
-                      <RollCallRow
-                        key={entry.userId}
-                        entry={entry}
-                        rank={index + 1}
-                        isYou={isYou}
-                        view={view}
-                        lastCycle={cycleNumber - 1}
-                        dayHex={todayTarget.hex}
-                        avatarUrl={avatarUrls[entry.userId]}
-                        isLast={index === rows.length - 1}
-                        onOpenPhoto={(photoIndex) => setViewer({ entry, index: photoIndex })}
-                        onOpenProfile={() =>
-                          router.push({
-                            pathname: '/friend/[id]',
-                            params: matchedFriend ? { id: entry.userId, requestId: matchedFriend.id } : { id: entry.userId },
-                          })
-                        }
-                        onLongPress={!isYou && matchedFriend ? () => handleFriendMenu(matchedFriend) : undefined}
-                      />
-                    );
-                  })}
-                </GlassSurface>
-              </Animated.View>
             )}
 
             {/* Only once the load has finished, never while it runs or after

@@ -48,6 +48,9 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   );
 });
 
+// Tall enough for 16pt text with comfortable room above and below.
+const INPUT_HEIGHT = 48;
+
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     container: {
@@ -70,7 +73,11 @@ const makeStyles = (colors: ThemeColors) =>
       borderColor: colors.border,
       borderRadius: radius.sm,
       paddingHorizontal: spacing.lg,
-      paddingVertical: spacing.md,
+      // A fixed height, not one set by the text: an emoji is taller than
+      // letters, so a name with one made the field (and everything below
+      // it) grow by a few points when it filled in.
+      height: INPUT_HEIGHT,
+      paddingVertical: 0,
     },
     // Clears room for the chip so typed text never runs under it. A
     // literal pixel value sized to this app's one "RANDOM" chip rather

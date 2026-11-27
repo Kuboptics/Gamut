@@ -39,7 +39,6 @@ const GRID_COLUMNS = 5;
 const TEXT_MAX_FONT_SCALE = 1.2;
 const EXPLAINER_ICON_SIZE = 15;
 
-
 // A YYYY-MM-DD key `days` after `startKey`, computed in UTC so a daylight
 // saving change can never skip or repeat a day.
 function addDaysToKey(startKey: string, days: number): string {
@@ -100,115 +99,117 @@ export default function ProgressScreen() {
             <CycleStrip />
           </Animated.View>
 
-          <Animated.View entering={enterRise(60)}>
-            {historyLoaded ? (
-              <MedalProgress
-                points={points}
-                playedCount={playedCount}
-                availableDays={daysLeft + (history[today] ? 0 : 1)}
-                hex={todayTarget.hex}
-              />
-            ) : (
-              <Text style={styles.subtitleDim}>Loading…</Text>
-            )}
-          </Animated.View>
+          {/* Everything below waits for history and streak, which load
+              from the phone almost at once, so the sections rise in once,
+              already at their real size, instead of jumping into place. */}
+          {historyLoaded && streakLoaded && (
+            <>
+              <Animated.View entering={enterRise(60)}>
+                <MedalProgress
+                  points={points}
+                  playedCount={playedCount}
+                  availableDays={daysLeft + (history[today] ? 0 : 1)}
+                  hex={todayTarget.hex}
+                />
+              </Animated.View>
 
-          {/* The contact sheet: one frame per day of the cycle. Played days
+              {/* The contact sheet: one frame per day of the cycle. Played days
               show that day's actual target color and open the day; today,
               not played yet, is outlined in today's color; missed days show
               their color faded; days still to come are a faint fill. */}
-          <Animated.View style={styles.sheet} entering={FadeIn.duration(420).delay(180).reduceMotion(motionReduceMotion)}>
-            {gridRows.map((rowKeys, rowIndex) => (
-              <View key={rowIndex} style={styles.sheetRow}>
-                {rowKeys.map((dateKey, columnIndex) => {
-                  const dayNumber = rowIndex * GRID_COLUMNS + columnIndex + 1;
-                  const record = history[dateKey];
-                  const isToday = dateKey === today;
-                  const isFuture = dateKey > today;
-                  if (record) {
-                    return (
-                      <PressableOpacity
-                        key={dateKey}
-                        style={[styles.cell, { backgroundColor: record.hex }, isToday && styles.cellTodayPlayed]}
-                        accessibilityLabel={`Day ${dayNumber}, ${record.outcome === 'passed' ? 'passed' : 'failed'}, ${dayAverage(record)} out of 100`}
-                        onPress={() => router.push({ pathname: '/day-detail', params: { dateKey } })}
-                      />
-                    );
-                  }
-                  return (
-                    <View
-                      key={dateKey}
-                      style={[
-                        styles.cell,
-                        isFuture ? styles.cellFuture : isToday ? null : styles.cellMissed,
-                        !isFuture && !isToday && { backgroundColor: getDailyTargetForKey(dateKey).hex },
-                        isToday && { borderColor: todayTarget.hex, borderWidth: 1.5, borderStyle: 'solid' },
-                      ]}
-                      accessibilityLabel={`Day ${dayNumber}, ${isToday ? 'today, not played yet' : isFuture ? 'still to come' : 'missed'}`}
-                    />
-                  );
-                })}
-              </View>
-            ))}
-          </Animated.View>
+              <Animated.View
+                style={styles.sheet}
+                entering={FadeIn.duration(420).delay(180).reduceMotion(motionReduceMotion)}
+              >
+                {gridRows.map((rowKeys, rowIndex) => (
+                  <View key={rowIndex} style={styles.sheetRow}>
+                    {rowKeys.map((dateKey, columnIndex) => {
+                      const dayNumber = rowIndex * GRID_COLUMNS + columnIndex + 1;
+                      const record = history[dateKey];
+                      const isToday = dateKey === today;
+                      const isFuture = dateKey > today;
+                      if (record) {
+                        return (
+                          <PressableOpacity
+                            key={dateKey}
+                            style={[styles.cell, { backgroundColor: record.hex }, isToday && styles.cellTodayPlayed]}
+                            accessibilityLabel={`Day ${dayNumber}, ${record.outcome === 'passed' ? 'passed' : 'failed'}, ${dayAverage(record)} out of 100`}
+                            onPress={() => router.push({ pathname: '/day-detail', params: { dateKey } })}
+                          />
+                        );
+                      }
+                      return (
+                        <View
+                          key={dateKey}
+                          style={[
+                            styles.cell,
+                            isFuture ? styles.cellFuture : isToday ? null : styles.cellMissed,
+                            !isFuture && !isToday && { backgroundColor: getDailyTargetForKey(dateKey).hex },
+                            isToday && { borderColor: todayTarget.hex, borderWidth: 1.5, borderStyle: 'solid' },
+                          ]}
+                          accessibilityLabel={`Day ${dayNumber}, ${isToday ? 'today, not played yet' : isFuture ? 'still to come' : 'missed'}`}
+                        />
+                      );
+                    })}
+                  </View>
+                ))}
+              </Animated.View>
 
-          <Animated.View style={styles.statsRow} entering={enterRise(240)}>
-            {streakLoaded && (
-              <View style={styles.stat}>
-                <FlameIcon size={16} dimmed={currentStreak === 0} />
-                <Text style={styles.statText}>
-                  {currentStreak} day streak
-                </Text>
-              </View>
-            )}
-            <Text style={styles.statMuted}>{playedCount} played</Text>
-          </Animated.View>
+              <Animated.View style={styles.statsRow} entering={enterRise(240)}>
+                <View style={styles.stat}>
+                  <FlameIcon size={16} dimmed={currentStreak === 0} />
+                  <Text style={styles.statText}>{currentStreak} day streak</Text>
+                </View>
+                <Text style={styles.statMuted}>{playedCount} played</Text>
+              </Animated.View>
 
-          {/* A quiet reference card at the bottom, closed until tapped. The
+              {/* A quiet reference card at the bottom, closed until tapped. The
               copy lives in lib/pointsExplainer.ts so Settings can reuse
               it. The card brings its own page margin, so this cancels the
               scroll content's. */}
-          <View style={styles.explainerWrap}>
-            <CollapsibleCard title={POINTS_EXPLAINER_TITLE}>
-              {POINTS_EXPLAINER_SECTIONS.map((section) => (
-                <View key={section.title} style={styles.explainerSection}>
-                  {/* Crown and Streak get their leaderboard icon in front of
+              <View style={styles.explainerWrap}>
+                <CollapsibleCard title={POINTS_EXPLAINER_TITLE}>
+                  {POINTS_EXPLAINER_SECTIONS.map((section) => (
+                    <View key={section.title} style={styles.explainerSection}>
+                      {/* Crown and Streak get their leaderboard icon in front of
                       the heading; every other heading is text only. */}
-                  <View style={styles.explainerHeadingRow}>
-                    {section.title === CROWN_SECTION_TITLE && (
-                      <MaterialCommunityIcons name="crown" size={EXPLAINER_ICON_SIZE} color={colors.medalGold} />
-                    )}
-                    {section.title === STREAK_SECTION_TITLE && <FlameIcon size={EXPLAINER_ICON_SIZE} />}
-                    <BodyText style={styles.explainerHeading}>{section.title}</BodyText>
-                  </View>
-                  <BodyText style={styles.explainerBody}>{section.body}</BodyText>
+                      <View style={styles.explainerHeadingRow}>
+                        {section.title === CROWN_SECTION_TITLE && (
+                          <MaterialCommunityIcons name="crown" size={EXPLAINER_ICON_SIZE} color={colors.medalGold} />
+                        )}
+                        {section.title === STREAK_SECTION_TITLE && <FlameIcon size={EXPLAINER_ICON_SIZE} />}
+                        <BodyText style={styles.explainerHeading}>{section.title}</BodyText>
+                      </View>
+                      <BodyText style={styles.explainerBody}>{section.body}</BodyText>
 
-                  {/* The four medals side by side, in their real design, each
+                      {/* The four medals side by side, in their real design, each
                       with its name and the points it needs. */}
-                  {section.title === BADGES_SECTION_TITLE && (
-                    <View style={styles.medalRow}>
-                      {BADGE_LADDER.map((rung) => (
-                        <View
-                          key={rung.badge}
-                          style={styles.medalCell}
-                          accessible
-                          accessibilityLabel={`${rung.name}, ${rung.threshold} points`}
-                        >
-                          <Medal badge={rung.badge} size={40} earned />
-                          <BodyText style={styles.medalName} maxFontSizeMultiplier={TEXT_MAX_FONT_SCALE}>
-                            {rung.name}
-                          </BodyText>
-                          <Text style={styles.medalPoints} maxFontSizeMultiplier={TEXT_MAX_FONT_SCALE}>
-                            {rung.threshold}
-                          </Text>
+                      {section.title === BADGES_SECTION_TITLE && (
+                        <View style={styles.medalRow}>
+                          {BADGE_LADDER.map((rung) => (
+                            <View
+                              key={rung.badge}
+                              style={styles.medalCell}
+                              accessible
+                              accessibilityLabel={`${rung.name}, ${rung.threshold} points`}
+                            >
+                              <Medal badge={rung.badge} size={40} earned />
+                              <BodyText style={styles.medalName} maxFontSizeMultiplier={TEXT_MAX_FONT_SCALE}>
+                                {rung.name}
+                              </BodyText>
+                              <Text style={styles.medalPoints} maxFontSizeMultiplier={TEXT_MAX_FONT_SCALE}>
+                                {rung.threshold}
+                              </Text>
+                            </View>
+                          ))}
                         </View>
-                      ))}
+                      )}
                     </View>
-                  )}
-                </View>
-              ))}
-            </CollapsibleCard>
-          </View>
+                  ))}
+                </CollapsibleCard>
+              </View>
+            </>
+          )}
         </ScrollView>
       </TabFade>
     </View>
