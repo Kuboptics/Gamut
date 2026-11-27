@@ -12,6 +12,7 @@ import { CycleStrip } from '../../components/CycleStrip';
 import { FlameIcon } from '../../components/FlameIcon';
 import { Medal } from '../../components/Medal';
 import { MedalProgress } from '../../components/MedalProgress';
+import { PastMedals } from '../../components/PastMedals';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { TabFade } from '../../components/TabFade';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
@@ -161,6 +162,11 @@ export default function ProgressScreen() {
                   <Text style={styles.statText}>{currentStreak} day streak</Text>
                 </View>
                 <Text style={styles.statMuted}>{playedCount} played</Text>
+              </Animated.View>
+
+              {/* The medals you earned in finished cycles. */}
+              <Animated.View entering={enterRise(300)}>
+                <PastMedals rows={rows} currentCycle={cycleNumber} />
               </Animated.View>
 
               {/* A quiet reference card at the bottom, closed until tapped. The
