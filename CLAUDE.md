@@ -5,7 +5,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 ## What Gamut is
 - Daily color-hunting photo game for iOS, built solo by Hadrien under the Kuboptics brand
 - Each day one target color. Player photographs 3 real-world things, gets a scored result, compares with friends
-- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13; 1.2.0 being prepared)
+- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13; 1.2.0 rebuilt with the new launch screen, to be resubmitted)
 
 ## How to work with Hadrien
 - Beginner coder on Windows (PowerShell). Plain language, define jargon in one line, short answers, step by step, one change at a time
@@ -26,7 +26,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Supabase project zcmeamkeabxhlwkjhbmg, GitHub Kuboptics/Gamut
 - Project folder: C:\Users\Hadrien\Documents\colorhunt\.claude\worktrees\vectorized-jumping-hellman, branch worktree-vectorized-jumping-hellman
 - runtimeVersion uses the fingerprint policy, with fingerprint.config.js ignoring version and build numbers (so a version bump alone keeps the runtime). EAS channels: development, preview, production
-- Runtimes: 1.1.0 store build is 9d1662c296bdd8c5d4c7bf9734bfcd9d81826560 (frozen on the Afterlight OTA of 2026-11-26, gets no later OTAs). 1.2.0 onward is ec93cc443a22cd909702aa8c4cced95a081ac432 until a real native change
+- Runtimes: 1.1.0 store build is 9d1662c296bdd8c5d4c7bf9734bfcd9d81826560 (frozen on the Afterlight OTA of 2026-11-26, gets no later OTAs). 1.2.0 onward is 1de4ed521dcef89994e5cde5ae75a537703b349c (new launch screen) until a real native change. The earlier 1.2.0 build 15 (ec93cc4) was only on TestFlight and was pulled from review
 - Never store keys or passwords in files
 
 ## Shipping workflow
@@ -78,8 +78,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Shipped 2026-11-26: scoring now times out after 15 s per photo with "Couldn't develop frame" and Try again (was the cause of the July rollback)
 - Replayed day (clock change or reinstall) overwrites the earlier result via upsert. Server-side block enforcement unconfirmed
 - Score forgery accepted for v1, real fix is server-side scoring in an Edge Function before any wide launch
-- Light splash mentioned in a commit but app.json has one #121212 splash
-- Afterlight redesign (all screens), friend profile, profile photos: shipped by OTA 2026-11-26 (tag ota-2026-11-26-afterlight), delete-account deployed
+- Launch screen: the colour ring cut from the icon (assets/images/splash-ring.png, made by scripts/make-splash-ring.js, rerun it when the icon changes) on #F3F0E8 light / #10100E dark, then components/LaunchMoment.tsx turns it into a glow of the day's colour. Changing app.json splash settings is native (new build). The app icon itself is unchanged and due for a rework later
+- Afterlight redesign (all screens), friend profile, profile photos: shipped by OTA 2026-11-26 (tag ota-2026-11-26-afterlight), delete-account deployed. Dated friend photos (userId/YYYY-MM-DD/slot.jpg) and the thumbnails_delete_own policy are in place; delete-account needs redeploying for dated folders
 - Resetting a played day needs every signed-in device cleared first (each device re-uploads a day the server is missing). A proper server-respected reset is a future task
 - Unchecked: leaderboard layout on device, short-screen overflow on day-detail and PhotoViewerModal, swipe-to-dismiss vs paging in the photo viewer, 1080px upload end to end
 - Players on 1.0.0 still see the old streak ranking

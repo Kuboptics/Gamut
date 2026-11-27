@@ -16,6 +16,7 @@ import { StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { IntroModal } from '../components/IntroModal';
+import { LaunchMoment } from '../components/LaunchMoment';
 import { PushNotificationSetup } from '../components/PushNotificationSetup';
 import { ThemeSwitchFade } from '../components/ThemeSwitchFade';
 import { motionDuration, motionEasing, motionReduceMotion } from '../constants/motion';
@@ -29,6 +30,7 @@ import { SyncProvider } from '../context/SyncContext';
 import { ThemeProvider, useTheme } from '../context/ThemeContext';
 import { useLaunchUpdate } from '../hooks/useLaunchUpdate';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import { getDailyTarget } from '../lib/dailyColor';
 import { hasSeenIntro } from '../lib/introStorage';
 
 // Keep the splash screen up until every custom font has loaded (Inter for
@@ -38,10 +40,9 @@ import { hasSeenIntro } from '../lib/introStorage';
 // actually uses are loaded, since each one adds to launch time.
 SplashScreen.preventAutoHideAsync();
 
-// Must match expo-splash-screen's backgroundColor in app.json. It sits
-// behind the launch fade below, so while the app fades in it reads as
-// the splash dissolving into the app rather than a blank frame.
-const SPLASH_BACKGROUND = '#121212';
+// The launch screen's backgrounds in app.json (expo-splash-screen), which
+// match the app's own dark and light backgrounds.
+const SPLASH_BACKGROUND = { dark: '#10100E', light: '#F3F0E8' };
 
 // Well past the 350ms launch fade: if the app still isn't fully visible
 // by then, something went wrong and it's forced visible.
@@ -79,6 +80,9 @@ function RootLayoutContent() {
   // Starts false so it never flashes on for a returning player while
   // this check is still in flight.
   const [showIntro, setShowIntro] = useState(false);
+  // The launch moment (components/LaunchMoment.tsx) covers the app from
+  // the moment the launch screen hides until its short animation ends.
+  const [showLaunchMoment, setShowLaunchMoment] = useState(true);
   useEffect(() => {
     hasSeenIntro().then((seen) => {
       if (!seen) setShowIntro(true);
@@ -136,7 +140,7 @@ function RootLayoutContent() {
   const navigationTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
 
   return (
-    <View style={styles.launchBackdrop}>
+    <View style={[styles.launchBackdrop, { backgroundColor: SPLASH_BACKGROUND[scheme] }]}>
       <Animated.View style={[styles.launchFade, launchFadeStyle]}>
         <OverlayProvider>
           <AuthProvider>
@@ -169,14 +173,22 @@ function RootLayoutContent() {
       {/* Above everything else, so its cover hides the whole app (tab bar
           included) while the light/dark switch dissolves. */}
       <ThemeSwitchFade />
+      {showLaunchMoment && (
+        <LaunchMoment
+          background={SPLASH_BACKGROUND[scheme]}
+          hex={getDailyTarget().hex}
+          reducedMotion={reducedMotion}
+          onDone={() => setShowLaunchMoment(false)}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
+  // Its color is set inline from the current appearance.
   launchBackdrop: {
     flex: 1,
-    backgroundColor: SPLASH_BACKGROUND,
   },
   launchFade: {
     flex: 1,
