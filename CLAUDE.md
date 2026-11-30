@@ -5,7 +5,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 ## What Gamut is
 - Daily color-hunting photo game for iOS, built solo by Hadrien under the Kuboptics brand
 - Each day one target color. Player photographs 3 real-world things, gets a scored result, compares with friends
-- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13, running the OTA of 2026-11-27; 1.2.0 build 16 submitted for review 2026-11-27, releases automatically after approval; the 1.2.0 runtime 1de4ed5 already has an OTA with the Past medals shelf, tag ota-2026-11-27-1.2.0-medals)
+- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13; 1.2.0 build 16 submitted for review 2026-11-27, releases automatically after approval. Latest OTA 2026-11-30 on both runtimes: tab bar fade and GPU gradients, tags ota-2026-11-30-smooth-tabs and ota-2026-11-30-legacy-1.1.0)
 
 ## How to work with Hadrien
 - Beginner coder on Windows (PowerShell). Plain language, define jargon in one line, short answers, step by step, one change at a time
