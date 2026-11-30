@@ -39,6 +39,7 @@ import { IntroModal } from '../../components/IntroModal';
 import { ProfilePhotoModal } from '../../components/ProfilePhotoModal';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { TabFade } from '../../components/TabFade';
+import { TabBarFade } from '../../components/TabBarFade';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TextField } from '../../components/TextField';
 import { PRIVACY_POLICY_URL } from '../../constants/links';
@@ -766,6 +767,7 @@ export default function SettingsScreen() {
           )}
         </ScrollView>
       </TabFade>
+      <TabBarFade hex={todayTarget.hex} />
 
       <IntroModal visible={showIntro} onClose={() => setShowIntro(false)} />
       <ProfilePhotoModal

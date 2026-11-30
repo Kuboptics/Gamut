@@ -20,6 +20,7 @@ import { PlaceholderBar } from '../../components/PlaceholderBar';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TabFade } from '../../components/TabFade';
+import { TabBarFade } from '../../components/TabBarFade';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -366,6 +367,7 @@ export default function FriendsScreen() {
           </ScrollView>
         )}
       </TabFade>
+      <TabBarFade hex={todayTarget.hex} />
 
       <PhotoViewerModal
         entry={viewer?.entry ?? null}
