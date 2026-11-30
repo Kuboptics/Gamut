@@ -5,7 +5,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 ## What Gamut is
 - Daily color-hunting photo game for iOS, built solo by Hadrien under the Kuboptics brand
 - Each day one target color. Player photographs 3 real-world things, gets a scored result, compares with friends
-- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13, running the OTA of 2026-11-27; 1.2.0 build 16 submitted for review 2026-11-27, manual release)
+- Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.1.0, build 13, running the OTA of 2026-11-27; 1.2.0 build 16 submitted for review 2026-11-27, releases automatically after approval; the 1.2.0 runtime 1de4ed5 already has an OTA with the Past medals shelf, tag ota-2026-11-27-1.2.0-medals)
 
 ## How to work with Hadrien
 - Beginner coder on Windows (PowerShell). Plain language, define jargon in one line, short answers, step by step, one change at a time
@@ -51,6 +51,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Use eas-build-post-install, not pre-install
 - eas.json is part of the fingerprint, byte for byte: editing it, or git rewriting its line endings to CRLF, changes the runtime and cuts off OTA reach. Keep it LF and leave it alone unless a new store build is planned
 - Do not change CYCLE_ANCHOR (2026-10-08)
+- Gradients: use React Native's built-in experimental_backgroundImage (linear-gradient, radial-gradient, drawn by the GPU), not react-native-svg. SVG gradients paint on the main thread and froze each tab's first open for about 120 ms (measured 2026-11-30, about 20 ms after the switch). Keep react-native-svg for real shapes (medals, icons)
+- Measure speed with the dev server in production mode (npx expo start --dev-client --no-dev --minify) and components/FpsMeter.tsx
 
 ## Game rules as built (code check 2026-10-08)
 - 3 photos per round, pass mark 50%. System iOS camera or gallery. Slots retakeable before submit, round can span the day. One round per day, lock is local only

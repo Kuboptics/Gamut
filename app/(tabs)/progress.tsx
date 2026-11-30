@@ -15,6 +15,7 @@ import { MedalProgress } from '../../components/MedalProgress';
 import { PastMedals } from '../../components/PastMedals';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { TabFade } from '../../components/TabFade';
+import { TabBarFade } from '../../components/TabBarFade';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
@@ -218,6 +219,7 @@ export default function ProgressScreen() {
           )}
         </ScrollView>
       </TabFade>
+      <TabBarFade hex={todayTarget.hex} />
     </View>
   );
 }

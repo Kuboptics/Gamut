@@ -1,9 +1,9 @@
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
-import { StyleSheet, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { type ComponentProps, type ReactNode } from 'react';
+import { StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
-import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 
 import { useTheme } from '../context/ThemeContext';
+import { withOpacity } from './AmbientBackground';
 
 type GlassSurfaceProps = {
   children?: ReactNode;
@@ -29,54 +29,34 @@ const SHEEN = {
 const TINT = { from: 0.42, to: 0.06 };
 
 // Apple-style translucent material without real blur (blur would need a
-// new native module and an App Store build): a soft diagonal sheen drawn
-// with react-native-svg, an optional color tint, and a thin bright edge.
-// Children render on top. The glass never covers the daily color plate.
+// new native module and an App Store build): a soft diagonal sheen, an
+// optional color tint, and a thin bright edge. The sheen and tint are
+// React Native's built-in gradients, drawn by the graphics chip and resized
+// with the card automatically. (They were drawn with react-native-svg
+// before, which painted on the main thread, measured each card first, and
+// froze a tab's first open for about 0.1 s.) Children render on top. The
+// glass never covers the daily color plate.
 export function GlassSurface({ children, style, radius = 16, tint, layout }: GlassSurfaceProps) {
   const { scheme } = useTheme();
-  // React's ids contain punctuation (like « and »), stripped so url(#id)
-  // always resolves.
-  const id = useId().replace(/[^a-zA-Z0-9]/g, '');
   const sheen = SHEEN[scheme];
   // The sheen is white light in both modes; only its strength changes.
-  const base = '#FFFFFF';
-  // The surface's real size in points. The sheen is drawn at this exact
-  // size and redrawn whenever it changes: with percentage sizes, iOS kept
-  // the gradient at the first size it saw, so a card that opened (like
-  // How points work) showed a lighter band ending halfway down.
-  const [size, setSize] = useState({ width: 0, height: 0 });
-
-  function handleLayout(event: LayoutChangeEvent) {
-    const { width, height } = event.nativeEvent.layout;
-    if (width !== size.width || height !== size.height) setSize({ width, height });
-  }
+  // It runs corner to corner, brightest at the top left.
+  const sheenLayer = `linear-gradient(to bottom right, rgba(255, 255, 255, ${sheen.from}), rgba(255, 255, 255, ${sheen.to}))`;
+  // The tint is strongest on the left, like light catching one edge. The
+  // first gradient listed is drawn on top.
+  const backgroundImage = tint
+    ? `linear-gradient(to right, ${withOpacity(tint, TINT.from)}, ${withOpacity(tint, TINT.to)}), ${sheenLayer}`
+    : sheenLayer;
 
   return (
     <Animated.View
-      style={[styles.surface, { borderRadius: radius, borderColor: sheen.edge }, style]}
-      onLayout={handleLayout}
+      style={[
+        styles.surface,
+        { borderRadius: radius, borderColor: sheen.edge, experimental_backgroundImage: backgroundImage },
+        style,
+      ]}
       layout={layout}
     >
-      {size.width > 0 && size.height > 0 && (
-        <View style={StyleSheet.absoluteFill} pointerEvents="none">
-          <Svg key={`${size.width}x${size.height}`} width={size.width} height={size.height}>
-            <Defs>
-              <LinearGradient id={`sheen${id}`} x1="0" y1="0" x2="1" y2="1">
-                <Stop offset="0" stopColor={base} stopOpacity={sheen.from} />
-                <Stop offset="1" stopColor={base} stopOpacity={sheen.to} />
-              </LinearGradient>
-              {tint && (
-                <LinearGradient id={`tint${id}`} x1="0" y1="0" x2="1" y2="0">
-                  <Stop offset="0" stopColor={tint} stopOpacity={TINT.from} />
-                  <Stop offset="1" stopColor={tint} stopOpacity={TINT.to} />
-                </LinearGradient>
-              )}
-            </Defs>
-            <Rect x="0" y="0" width={size.width} height={size.height} fill={`url(#sheen${id})`} />
-            {tint && <Rect x="0" y="0" width={size.width} height={size.height} fill={`url(#tint${id})`} />}
-          </Svg>
-        </View>
-      )}
       {children}
     </Animated.View>
   );
