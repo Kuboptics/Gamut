@@ -7,6 +7,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Each day one target color. Player photographs 3 real-world things, gets a scored result, compares with friends
 - Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.2.0 build 16, approved and live by 2026-11-30, confirmed on the phone with update 01a22c64; players not yet updated stay on 1.1.0 build 13. Latest OTA 2026-11-30 on both runtimes: tab bar fade and GPU gradients, tags ota-2026-11-30-smooth-tabs and ota-2026-11-30-legacy-1.1.0)
 
+- 1.3.0 build 18 (Gamut's own camera) uploaded to App Store Connect 2026-12-06, not yet submitted for review. Runtime f49b2e070ee2fab76e8fa900a59a83ead55b6874 (new native libraries: VisionCamera, Nitro, gesture handler, media library). Tag v1.3.0-in-app-camera. No OTA from this folder to production until 1.3.0 is live: an OTA would only reach 1.3.0, and older runtimes need their legacy branches
+
 ## How to work with Hadrien
 - Beginner coder on Windows (PowerShell). Plain language, define jargon in one line, short answers, step by step, one change at a time
 - Label every command as "for Claude Code" or "for PowerShell"
@@ -55,7 +57,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Measure speed with the dev server in production mode (npx expo start --dev-client --no-dev --minify) and components/FpsMeter.tsx
 
 ## Game rules as built (code check 2026-10-08)
-- 3 photos per round, pass mark 50%. System iOS camera or gallery. Slots retakeable before submit, round can span the day. One round per day, lock is local only
+- 3 photos per round, pass mark 50%. Gamut's own camera from 1.3.0 (system iOS camera before), or gallery. Slots retakeable before submit, round can span the day. One round per day, lock is local only
 - Score per photo = max(0, round(100 x (1 - deltaE76 / 62))). No Hard mode. Photo resized to 200 px, hidden WebView samples a 32x32 grid over the whole frame, uses the 16th closest tile (lib/bestPatch.ts). Result is the rounded mean of the 3
 - Daily color is generated on the phone: seeded mulberry32 until 2026-07-27, then assets/dailyColorTable.json (runs out about 2036-07). Hue 0-360, sat 45-85, light 42-64, CIEDE2000 variety guard, hue guard v2 from 2026-07-30. 89 name anchors (lib/colorName.ts)
 - Streak: any played day counts, pass or fail
@@ -87,7 +89,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Players on 1.0.0 still see the old streak ranking
 - Supabase free-tier limits are a concern before a bigger launch
 - Apple ITMS-90725: from April 2027 uploads must be built with the iOS 27 SDK (Xcode 27), so upgrade the Expo SDK before then (a native change, new store build)
-- eas submit --non-interactive needs submit.production.ios.ascAppId (6791673520) in eas.json, but eas.json is part of the fingerprint: add it only for the submit command and restore the file byte for byte afterwards (done for build 16)
+- eas submit --non-interactive needs submit.production.ios.ascAppId (6791673520). Since 1.3.0 it is committed in eas.json, so no temporary edit is needed
+- Production iOS builds use the EAS image macos-tahoe-26.5-xcode-26.6 (set in eas.json). The SDK 54 default, Xcode 26.0, crashes the Swift compiler on VisionCamera in release ("Global is external, but doesn't have external or weak linkage", build 17 failed 2026-12-06)
 - Monetization later means switching DSA status to trader
 - CLAUDE.md and NEXT.md in the repo are stale (they wrongly say Expo Go only, server-driven daily color, central 60% sampling, Hard mode, single daily attempt). Replace them with this file
 
@@ -99,7 +102,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 5. Lock screen widget showing the day's color
 6. Streak recovery token (sold)
 7. Android release
-- Dropped: custom in-app camera. The stock iOS camera stays
+- Done in 1.3.0: Gamut's own camera (VisionCamera 5), replacing the stock iOS camera for Take a photo
 
 ## First thing to do in Claude Code
 Run a read-only snapshot of the repo (git status, version, runtimeVersion, recent log, the open issues above) and report before changing anything.
