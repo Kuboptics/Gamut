@@ -15,6 +15,15 @@ export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 
 const LOOKUP_URL = `https://itunes.apple.com/lookup?id=${APP_STORE_ID}`;
 
+// Below this screen height (iPhone SE: 667 points) Today is already full,
+// and the banner would push the Start round button under the tab bar, so
+// it isn't shown there. Every other current iPhone is 812 or taller.
+const MIN_SCREEN_HEIGHT = 700;
+
+export function bannerFits(screenHeight: number): boolean {
+  return screenHeight >= MIN_SCREEN_HEIGHT;
+}
+
 // How long to wait for Apple before giving up (no banner this launch).
 const TIMEOUT_MS = 8000;
 
