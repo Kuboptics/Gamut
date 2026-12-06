@@ -13,6 +13,7 @@ import { GlassSurface } from '../../components/GlassSurface';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TabFade } from '../../components/TabFade';
+import { UpdateBanner } from '../../components/UpdateBanner';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
@@ -78,6 +79,7 @@ export default function TodayScreen() {
     <View style={styles.screen} {...swipeHandlers}>
       <AmbientBackground hex={ambientHex} />
       <AppHeader />
+      <UpdateBanner />
       <TabFade>{todayRecord ? <CompletedToday record={todayRecord} /> : <CaptureToday />}</TabFade>
     </View>
   );
