@@ -9,6 +9,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 
 - 1.3.0 build 18 (Gamut's own camera) submitted for App Review 2026-12-06 (Waiting for Review, automatic release to all users once approved). Review notes updated with a camera section. Runtime f49b2e070ee2fab76e8fa900a59a83ead55b6874 (new native libraries: VisionCamera, Nitro, gesture handler, media library). Tag v1.3.0-in-app-camera. No OTA from this folder to production until 1.3.0 is live: an OTA would only reach 1.3.0, and older runtimes need their legacy branches
 
+- OTA 2026-12-06 on both old runtimes: "Update available!" banner on Today (components/UpdateBanner.tsx, lib/appStoreVersion.ts). It asks Apple's public lookup (itunes.apple.com/lookup?id=6791673520) at each launch and shows when the store version is newer than Constants.expoConfig.version, so it lights up by itself when Apple releases 1.3.0. X hides it until the next full launch; skipped on screens under 700 pt (iPhone SE). Published from branch ota-1.2.0 (cut from 4473b26, runtime 1de4ed, tag ota-2026-12-06-update-banner) and ota-legacy-1.1.0 (runtime 9d1662, tag ota-2026-12-06-update-banner-legacy-1.1.0). Main has it too, for 1.3.0 players at the next version
+
 ## How to work with Hadrien
 - Beginner coder on Windows (PowerShell). Plain language, define jargon in one line, short answers, step by step, one change at a time
 - Label every command as "for Claude Code" or "for PowerShell"
@@ -90,6 +92,8 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Supabase free-tier limits are a concern before a bigger launch
 - Apple ITMS-90725: from April 2027 uploads must be built with the iOS 27 SDK (Xcode 27), so upgrade the Expo SDK before then (a native change, new store build)
 - eas submit --non-interactive needs submit.production.ios.ascAppId (6791673520). Since 1.3.0 it is committed in eas.json, so no temporary edit is needed
+- OTAs to old runtimes: use a separate worktree per branch (ota-1.2.0, ota-legacy-1.1.0) with npm ci and a copy of .env. A fresh Windows checkout writes eas.json and .gitignore with CRLF, which changes the fingerprint: convert both to LF in the working copy (do not commit) and check the fingerprint before eas update
+- package.json scripts are part of the fingerprint: adding a test to the "test" script changes the runtime. Run new test files by name instead, unless a store build is planned
 - Production iOS builds use the EAS image macos-tahoe-26.5-xcode-26.6 (set in eas.json). The SDK 54 default, Xcode 26.0, crashes the Swift compiler on VisionCamera in release ("Global is external, but doesn't have external or weak linkage", build 17 failed 2026-12-06)
 - Monetization later means switching DSA status to trader
 - CLAUDE.md and NEXT.md in the repo are stale (they wrongly say Expo Go only, server-driven daily color, central 60% sampling, Hard mode, single daily attempt). Replace them with this file
