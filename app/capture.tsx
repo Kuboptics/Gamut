@@ -58,9 +58,9 @@ function Choice({ icon, title, subtitle, tint, onPress }: ChoiceProps) {
   );
 }
 
-// Adds a photo to one frame of today's round, from the phone's own camera
-// (its real lenses and quality, no in-app camera to maintain) or from the
-// photo library. Shows which frame this is and the color being hunted, so
+// Adds a photo to one frame of today's round, from Gamut's own camera
+// (app/camera.tsx: the phone's real lenses, brightness, today's color in
+// the frame) or from the photo library. Shows which frame this is and the color being hunted, so
 // the choice happens with the target in mind.
 export default function CaptureScreen() {
   const router = useRouter();
@@ -86,16 +86,19 @@ export default function CaptureScreen() {
 
   async function handleTakePhoto() {
     setPermissionNote(null);
+    // The same iPhone camera permission as before, asked here so the
+    // prompt appears over this screen, not over a black camera.
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
       setPermissionNote('Camera access is off. Turn it on in the iPhone Settings app to take a photo.');
       return;
     }
 
-    const result = await ImagePicker.launchCameraAsync({ quality: 1 });
-    if (result.canceled) return;
-
-    goToPreview(result.assets[0].uri);
+    // Gamut's own camera (app/camera.tsx). It has its own Retake / Keep,
+    // so it fills the frame itself and goes straight back to Today.
+    // Replace (not push), like the Preview screen, so the round's screens
+    // never pile up: closing the camera comes back here.
+    router.replace({ pathname: '/camera', params: { slot } });
   }
 
   async function handlePickFromLibrary() {

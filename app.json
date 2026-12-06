@@ -2,7 +2,7 @@
   "expo": {
     "name": "Gamut",
     "slug": "kubopticss-project",
-    "version": "1.2.0",
+    "version": "1.3.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "colorhunt",
@@ -45,6 +45,14 @@
         {
           "cameraPermission": "Gamut needs your camera to photograph today's color.",
           "photosPermission": "Gamut needs your photo library to pick a photo of today's color."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Gamut needs your photo library to pick a photo of today's color.",
+          "savePhotosPermission": "Gamut saves the photos you keep to your library.",
+          "isAccessMediaLocationEnabled": false
         }
       ],
       "expo-notifications",

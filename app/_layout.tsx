@@ -14,6 +14,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as Updates from 'expo-updates';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { IntroModal } from '../components/IntroModal';
@@ -60,10 +61,15 @@ const LAUNCH_FADE_FALLBACK_MS = 1000;
 // RootLayoutContent is the first and, for now, only consumer, since no
 // other file migrates off the static `colors` export in this step.
 export default function RootLayout() {
+  // GestureHandlerRootView lets the camera's dial, pinch and taps run on
+  // the native side (react-native-gesture-handler), so they track the
+  // finger even when JavaScript is busy. It must wrap the whole app.
   return (
-    <ThemeProvider>
-      <RootLayoutContent />
-    </ThemeProvider>
+    <GestureHandlerRootView style={styles.gestureRoot}>
+      <ThemeProvider>
+        <RootLayoutContent />
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
 
@@ -193,6 +199,9 @@ function RootLayoutContent() {
 }
 
 const styles = StyleSheet.create({
+  gestureRoot: {
+    flex: 1,
+  },
   // Its color is set inline from the current appearance.
   launchBackdrop: {
     flex: 1,

@@ -51,6 +51,7 @@ import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
+import { getSaveToLibrary, setSaveToLibrary } from '../../lib/cameraPrefs';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { ensureProfile, updateDisplayName } from '../../lib/friends';
 import { SETTINGS_POINTS_AND_BADGES_BODY } from '../../lib/pointsExplainer';
@@ -462,6 +463,18 @@ export default function SettingsScreen() {
     }
   }
 
+  // "Save photos to library": whether photos kept with Gamut's camera
+  // are also copied to the iPhone's photo library. On by default; null
+  // until the saved choice has been read, so the switch never flickers.
+  const [saveToLibrary, setSaveToLibraryState] = useState<boolean | null>(null);
+  useEffect(() => {
+    getSaveToLibrary().then(setSaveToLibraryState);
+  }, []);
+  function handleToggleSaveToLibrary(on: boolean) {
+    setSaveToLibraryState(on);
+    setSaveToLibrary(on);
+  }
+
   const swipeHandlers = useTabSwipe(3);
   const switchColors = {
     trackColor: { false: colors.textPrimary + '26', true: todayTarget.hex },
@@ -697,6 +710,25 @@ export default function SettingsScreen() {
                   <View style={styles.listRow}>
                     <Text style={styles.rowTitle}>Theme</Text>
                     <AppearanceToggle />
+                  </View>
+                </GlassSurface>
+              </Animated.View>
+
+              {/* Camera */}
+              <Animated.View style={styles.section} entering={enterRise(210)}>
+                <Text style={styles.sectionLabel}>Camera</Text>
+                <GlassSurface radius={20} style={styles.listCard}>
+                  <View style={styles.listRow}>
+                    <View style={styles.listRowText}>
+                      <Text style={styles.rowTitle}>Save photos to library</Text>
+                      <Text style={styles.rowSubtitle}>Photos you keep with Gamut&apos;s camera</Text>
+                    </View>
+                    <Switch
+                      value={saveToLibrary ?? true}
+                      onValueChange={handleToggleSaveToLibrary}
+                      disabled={saveToLibrary === null}
+                      {...switchColors}
+                    />
                   </View>
                 </GlassSurface>
               </Animated.View>
