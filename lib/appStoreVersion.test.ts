@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { isNewerVersion } from './appStoreVersion';
+import { bannerFits, isNewerVersion } from './appStoreVersion';
+
+test('bannerFits: not on iPhone SE height screens, where Today is already full', () => {
+  assert.equal(bannerFits(667), false); // iPhone SE (2nd and 3rd gen), 8
+  assert.equal(bannerFits(568), false); // iPhone SE (1st gen)
+});
+
+test('bannerFits: yes on every other current iPhone', () => {
+  assert.equal(bannerFits(812), true); // 13 mini
+  assert.equal(bannerFits(844), true); // 14
+  assert.equal(bannerFits(932), true); // Pro Max
+});
 
 test('isNewerVersion: a higher store version is newer', () => {
   assert.equal(isNewerVersion('1.3.0', '1.2.0'), true);
