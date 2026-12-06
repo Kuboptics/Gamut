@@ -7,7 +7,7 @@ Built from the Project's saved notes, last updated 2026-10-14 (backlog 2026-10-1
 - Each day one target color. Player photographs 3 real-world things, gets a scored result, compares with friends
 - Live on the App Store: https://apps.apple.com/app/id6791673520 (v1.2.0 build 16, approved and live by 2026-11-30, confirmed on the phone with update 01a22c64; players not yet updated stay on 1.1.0 build 13. Latest OTA 2026-11-30 on both runtimes: tab bar fade and GPU gradients, tags ota-2026-11-30-smooth-tabs and ota-2026-11-30-legacy-1.1.0)
 
-- 1.3.0 build 18 (Gamut's own camera) uploaded to App Store Connect 2026-12-06, not yet submitted for review. Runtime f49b2e070ee2fab76e8fa900a59a83ead55b6874 (new native libraries: VisionCamera, Nitro, gesture handler, media library). Tag v1.3.0-in-app-camera. No OTA from this folder to production until 1.3.0 is live: an OTA would only reach 1.3.0, and older runtimes need their legacy branches
+- 1.3.0 build 18 (Gamut's own camera) submitted for App Review 2026-12-06 (Waiting for Review, automatic release to all users once approved). Review notes updated with a camera section. Runtime f49b2e070ee2fab76e8fa900a59a83ead55b6874 (new native libraries: VisionCamera, Nitro, gesture handler, media library). Tag v1.3.0-in-app-camera. No OTA from this folder to production until 1.3.0 is live: an OTA would only reach 1.3.0, and older runtimes need their legacy branches
 
 ## How to work with Hadrien
 - Beginner coder on Windows (PowerShell). Plain language, define jargon in one line, short answers, step by step, one change at a time
