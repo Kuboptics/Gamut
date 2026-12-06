@@ -7,8 +7,10 @@
 
 const APP_STORE_ID = '6791673520';
 
-// Gamut's page in the App Store. On an iPhone this opens the App Store
-// app, on the Update button.
+// Gamut's page in the App Store. The itms-apps address opens the App
+// Store app directly; the web address is the fallback, which goes the
+// slower way round through the browser first.
+export const APP_STORE_APP_URL = `itms-apps://apps.apple.com/app/id${APP_STORE_ID}`;
 export const APP_STORE_URL = `https://apps.apple.com/app/id${APP_STORE_ID}`;
 
 const LOOKUP_URL = `https://itunes.apple.com/lookup?id=${APP_STORE_ID}`;
