@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import * as Linking from 'expo-linking';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, AppState, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -19,7 +19,7 @@ import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { useStoreUpdate } from '../hooks/useStoreUpdate';
-import { APP_STORE_APP_URL, APP_STORE_URL } from '../lib/appStoreVersion';
+import { APP_STORE_APP_URL, APP_STORE_URL, bannerFits } from '../lib/appStoreVersion';
 import { withOpacity } from './AmbientBackground';
 import { GlassSurface } from './GlassSurface';
 import { PressableOpacity } from './PressableOpacity';
@@ -67,6 +67,7 @@ export function UpdateBanner() {
   const styles = useThemedStyles(makeStyles);
   const [opening, setOpening] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { height } = useWindowDimensions();
 
   // Once Gamut goes to the background (the App Store is now in front),
   // the spinner is done: coming back shows "Update" again.
@@ -80,7 +81,7 @@ export function UpdateBanner() {
     };
   }, []);
 
-  if (!version) return null;
+  if (!version || !bannerFits(height)) return null;
 
   async function openStore() {
     if (opening) return; // already on its way, ignore extra taps
@@ -152,14 +153,15 @@ export function UpdateBanner() {
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     // Same side margin as Today's content, and a small gap before it.
+    // Kept slim (about 46 points with its gap) so Today's content still
+    // fits under it.
     wrap: {
       paddingHorizontal: 22,
-      marginBottom: spacing.sm,
+      marginBottom: spacing.xs,
     },
     strip: {
       flexDirection: 'row',
       alignItems: 'center',
-      minHeight: 44,
     },
     main: {
       flex: 1,
@@ -168,7 +170,7 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'space-between',
       paddingLeft: spacing.lg,
       paddingRight: spacing.sm,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.sm,
     },
     label: {
       flexDirection: 'row',
@@ -195,9 +197,9 @@ const makeStyles = (colors: ThemeColors) =>
       color: colors.textMuted,
     },
     action: {
-      width: 76,
-      height: 30,
-      borderRadius: 15,
+      width: 72,
+      height: 26,
+      borderRadius: 13,
       borderCurve: 'continuous',
       borderWidth: StyleSheet.hairlineWidth * 2,
       borderColor: withOpacity(colors.textPrimary, 0.35),
@@ -213,6 +215,6 @@ const makeStyles = (colors: ThemeColors) =>
     close: {
       paddingLeft: spacing.sm,
       paddingRight: spacing.md,
-      paddingVertical: spacing.md,
+      paddingVertical: spacing.sm,
     },
   });
