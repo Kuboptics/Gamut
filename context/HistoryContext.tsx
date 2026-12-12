@@ -1,7 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { Paths } from 'expo-file-system';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { scopedStorageKey } from '../lib/accountStorage';
+import { rebasePhotoUri } from '../lib/photoPaths';
 import { useAuth } from './AuthContext';
 
 // Where the day-by-day history is saved on device, so it survives the
@@ -93,8 +95,19 @@ export function HistoryProvider({ children }: { children: ReactNode }) {
           // correctly wins — while a day that exists only locally still
           // uploads regardless, since pickRecordsNewerOrEqual treats
           // "missing from the cloud" as reason enough on its own.
+          //
+          // Each photo is also re-pointed at the app's current folder,
+          // which iOS may have moved during an app update; without this
+          // the day's photos show up blank (see lib/photoPaths.ts). The
+          // repaired addresses are saved back by the effect below. Only
+          // the addresses change, never updatedAt, so this does not make
+          // a day look newer to cloud sync.
+          const documentUri = Paths.document.uri;
           for (const record of Object.values(stored)) {
             record.updatedAt ??= 0;
+            if (Array.isArray(record.photoUris)) {
+              record.photoUris = record.photoUris.map((uri) => rebasePhotoUri(uri, documentUri));
+            }
           }
           setHistory(stored);
         }

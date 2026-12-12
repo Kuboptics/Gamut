@@ -3,6 +3,7 @@ import { Directory, File, Paths } from 'expo-file-system';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { scopedStorageKey } from '../lib/accountStorage';
+import { PHOTOS_DIRECTORY_NAME, rebasePhotoUri } from '../lib/photoPaths';
 import { useAuth } from './AuthContext';
 
 // A round is 3 photos against today's color; the round passes if the
@@ -20,8 +21,8 @@ const BASE_STORAGE_KEY = 'colorhunt.round';
 
 // Camera/library photo URIs are temporary — banked photos get copied
 // here (the permanent document directory, not the cache) so thumbnails
-// still work after the app is fully closed and reopened.
-const PHOTOS_DIRECTORY_NAME = 'round-photos';
+// still work after the app is fully closed and reopened. The folder's
+// name, PHOTOS_DIRECTORY_NAME, lives in lib/photoPaths.ts.
 
 // How often to check whether the calendar day has rolled over while the
 // app stays open (so a round doesn't linger into a new day's color).
@@ -135,7 +136,11 @@ export function RoundProvider({ children }: { children: ReactNode }) {
           // guards against an older, pre-slots StoredRound shape still
           // sitting in storage from before this model existed.
           if (stored.dateKey === todayKey() && Array.isArray(stored.slots)) {
-            setSlots(stored.slots);
+            // Re-point each photo at the app's current folder, which iOS
+            // may have moved during an app update (see lib/photoPaths.ts).
+            // The repaired addresses are saved back by the effect below.
+            const documentUri = Paths.document.uri;
+            setSlots(stored.slots.map((uri) => (uri ? rebasePhotoUri(uri, documentUri) : null)));
           }
         }
       } catch {
