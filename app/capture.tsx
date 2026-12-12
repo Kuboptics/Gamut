@@ -8,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AmbientBackground } from '../components/AmbientBackground';
 import { BackButton } from '../components/BackButton';
-import { GlassSurface } from '../components/GlassSurface';
+import { GlassSurface, LIQUID_GLASS_AVAILABLE } from '../components/GlassSurface';
 import { PressableOpacity } from '../components/PressableOpacity';
 import { motionEasing, motionReduceMotion } from '../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
@@ -43,8 +43,9 @@ function Choice({ icon, title, subtitle, tint, onPress }: ChoiceProps) {
   const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
-    <PressableOpacity onPress={onPress} accessibilityRole="button" accessibilityLabel={title}>
-      <GlassSurface radius={24} tint={tint} style={styles.choice}>
+    <PressableOpacity onPress={onPress} accessibilityRole="button" accessibilityLabel={title} dim={false}>
+      {/* Apple's Liquid Glass where available. */}
+      <GlassSurface radius={24} tint={tint} style={styles.choice} liquid interactive>
         <View style={styles.choiceIcon}>
           <Ionicons name={icon} size={24} color={colors.textPrimary} />
         </View>
@@ -149,7 +150,9 @@ export default function CaptureScreen() {
         </Animated.View>
 
         <View style={styles.choices}>
-          <Animated.View entering={enterRise(80)}>
+          {/* With Apple's Liquid Glass the cards don't fade in: a fade
+              above the glass would switch it off. */}
+          <Animated.View entering={LIQUID_GLASS_AVAILABLE ? undefined : enterRise(80)}>
             <Choice
               icon="camera-outline"
               title="Take a photo"
@@ -158,7 +161,7 @@ export default function CaptureScreen() {
               onPress={handleTakePhoto}
             />
           </Animated.View>
-          <Animated.View entering={enterRise(140)}>
+          <Animated.View entering={LIQUID_GLASS_AVAILABLE ? undefined : enterRise(140)}>
             <Choice
               icon="images-outline"
               title="Choose from library"

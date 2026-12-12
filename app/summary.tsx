@@ -18,7 +18,7 @@ import { AppHeader } from '../components/AppHeader';
 import { DevelopingFrames } from '../components/DevelopingFrames';
 import { FlameIcon } from '../components/FlameIcon';
 import { FpsMeter } from '../components/FpsMeter';
-import { GlassSurface } from '../components/GlassSurface';
+import { GlassSurface, LIQUID_GLASS_AVAILABLE } from '../components/GlassSurface';
 import { PixelSampler } from '../components/PixelSampler';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
@@ -91,6 +91,26 @@ function windowProgress(progress: number, start: number, end: number): number {
 function easeOutCubic(t: number): number {
   'worklet';
   return 1 - Math.pow(1 - t, 3);
+}
+
+// The Continue button's two halves of the same rise, used where Apple's
+// Liquid Glass is available: the movement for the whole button, and the
+// fade only for what is drawn inside the glass. The glass itself must
+// never fade (that would switch it off), so it forms in with Apple's own
+// animation instead.
+function useRevealMove(progress: SharedValue<number>, [start, end]: readonly [number, number]) {
+  return useAnimatedStyle(() => {
+    const eased = easeOutCubic(windowProgress(progress.value, start, end));
+    return {
+      transform: [
+        { translateY: (1 - eased) * REVEAL_RISE },
+        { scale: REVEAL_START_SCALE + (1 - REVEAL_START_SCALE) * eased },
+      ],
+    };
+  });
+}
+function useRevealFade(progress: SharedValue<number>, [start, end]: readonly [number, number]) {
+  return useAnimatedStyle(() => ({ opacity: easeOutCubic(windowProgress(progress.value, start, end)) }));
 }
 
 // One piece of the result rising in during its window of the timeline.
@@ -356,7 +376,15 @@ export default function SummaryScreen() {
   const plateStyle = useRevealPiece(reveal, REVEAL_WINDOWS.plate);
   const framesStyle = useRevealPiece(reveal, REVEAL_WINDOWS.frames);
   const statsStyle = useRevealPiece(reveal, REVEAL_WINDOWS.stats);
+  // The Continue button rises in with the reveal. With Apple's Liquid
+  // Glass, only its insides fade (buttonFadeStyle) and its glass forms in
+  // with Apple's own animation as its window starts, because a fade above
+  // the glass would switch it off. Otherwise it simply fades in.
   const buttonStyle = useRevealPiece(reveal, REVEAL_WINDOWS.button);
+  const buttonMoveStyle = useRevealMove(reveal, REVEAL_WINDOWS.button);
+  const buttonFadeStyle = useRevealFade(reveal, REVEAL_WINDOWS.button);
+  // When the button's window starts, in milliseconds after the reveal.
+  const buttonGlassDelay = reducedMotion ? 0 : Math.round(REVEAL_WINDOWS.button[0] * REVEAL_MS);
 
   // Records the full day's record (for the Calendar screen, day-detail
   // view, and the streak — see StreakContext, which derives the streak
@@ -516,8 +544,18 @@ export default function SummaryScreen() {
 
           <View style={styles.spacer} />
 
-          <Animated.View style={buttonStyle}>
-            <PrimaryButton label="Continue" onPress={handleDone} variant="glass" tint={target.hex} showArrow />
+          <Animated.View style={LIQUID_GLASS_AVAILABLE ? buttonMoveStyle : buttonStyle}>
+            <PrimaryButton
+              label="Continue"
+              onPress={handleDone}
+              variant="glass"
+              tint={target.hex}
+              glassReady={revealStarted}
+              glassDelay={buttonGlassDelay}
+              glassFormIn
+              contentStyle={LIQUID_GLASS_AVAILABLE ? buttonFadeStyle : undefined}
+              showArrow
+            />
           </Animated.View>
         </View>
       )}

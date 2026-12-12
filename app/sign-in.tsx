@@ -79,7 +79,7 @@ export default function SignInScreen() {
         label={isSubmitting ? 'Signing in…' : 'Sign in'}
         onPress={handleSubmit}
         variant="glass"
-        style={isSubmitting ? styles.buttonBusy : undefined}
+        busy={isSubmitting}
       />
 
       <PressableOpacity style={styles.switchLink} onPress={() => router.replace('/sign-up')} hitSlop={8}>
@@ -102,9 +102,6 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 14,
       lineHeight: 20,
       color: colors.signal,
-    },
-    buttonBusy: {
-      opacity: 0.6,
     },
     switchLink: {
       alignSelf: 'center',

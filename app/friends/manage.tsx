@@ -328,7 +328,7 @@ export default function ManageFriendsScreen() {
             onPress={handleSendRequest}
             variant="glass"
             tint={todayHex}
-            style={isSending ? styles.buttonDisabled : undefined}
+            busy={isSending}
           />
         </GlassSurface>
 
@@ -627,8 +627,5 @@ const makeStyles = (colors: ThemeColors) =>
       ...fonts.primary,
       fontSize: 15,
       color: colors.positive,
-    },
-    buttonDisabled: {
-      opacity: 0.5,
     },
   });

@@ -110,15 +110,20 @@ function RootLayoutContent() {
   // way, so there's no blank frame underneath it.
   const isReady = fontsLoaded && isThemeLoaded && isUpdateCheckDone;
 
-  // The cold-launch fade: the whole app starts invisible and fades in
-  // once, at the same moment the splash hides. This component stays
+  // The cold-launch fade: the app starts hidden under a cover in the
+  // launch screen's color, and the cover fades away once, at the same
+  // moment the splash hides. The app itself is never see-through: Apple's
+  // Liquid Glass (the tab bar, and the glass buttons) stops drawing for
+  // good if anything above it is see-through when it first appears, so
+  // fading the app's own opacity would switch the glass off. This component stays
   // mounted while the app is in the background, so coming back to the
   // app never replays it — only a fresh launch does. With Reduce Motion
   // on it jumps straight to fully visible. The hook value can still be
   // loading on the very first frame, so motionReduceMotion (which reads
   // the OS setting directly) is the backup that also skips the fade.
   const launchOpacity = useSharedValue(0);
-  const launchFadeStyle = useAnimatedStyle(() => ({ opacity: launchOpacity.value }));
+  // launchOpacity is how far the app has faded in; the cover shows the rest.
+  const launchCoverStyle = useAnimatedStyle(() => ({ opacity: 1 - launchOpacity.value }));
 
   useEffect(() => {
     if (!isReady) return;
@@ -154,7 +159,7 @@ function RootLayoutContent() {
 
   return (
     <View style={[styles.launchBackdrop, { backgroundColor: SPLASH_BACKGROUND[scheme] }]}>
-      <Animated.View style={[styles.launchFade, launchFadeStyle]}>
+      <View style={styles.launchFade}>
         <OverlayProvider>
           <AuthProvider>
             <RoundProvider>
@@ -168,8 +173,14 @@ function RootLayoutContent() {
                           screenOptions={{
                             headerShown: false,
                             contentStyle: { backgroundColor: colors.background },
-                            animation: reducedMotion ? 'none' : 'fade',
-                            animationDuration: motionDuration.base,
+                            // The iOS slide-in, not a fade: Apple's Liquid
+                            // Glass switches itself off for good when the
+                            // screen holding it fades, so glass buttons
+                            // (Keep, Continue, Take a photo...) would only
+                            // switch on after the fade. Sliding keeps the
+                            // screen fully opaque, so the glass is there
+                            // from the first frame, as in Apple's apps.
+                            animation: reducedMotion ? 'none' : 'default',
                           }}
                         />
                       </NavigationThemeProvider>
@@ -182,7 +193,12 @@ function RootLayoutContent() {
             </RoundProvider>
           </AuthProvider>
         </OverlayProvider>
-      </Animated.View>
+      </View>
+      {/* The launch cover (see launchCoverStyle). Touches pass through it. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[StyleSheet.absoluteFill, { backgroundColor: SPLASH_BACKGROUND[scheme] }, launchCoverStyle]}
+      />
       {/* Above everything else, so its cover hides the whole app (tab bar
           included) while the light/dark switch dissolves. */}
       <ThemeSwitchFade />

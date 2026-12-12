@@ -34,7 +34,7 @@ import { AppearanceToggle } from '../../components/AppearanceToggle';
 import { Avatar } from '../../components/Avatar';
 import { CollapsibleCard } from '../../components/CollapsibleCard';
 import { DevResetToday } from '../../components/DevResetToday';
-import { GlassSurface } from '../../components/GlassSurface';
+import { GlassSurface, LIQUID_GLASS_AVAILABLE } from '../../components/GlassSurface';
 import { IntroModal } from '../../components/IntroModal';
 import { ProfilePhotoModal } from '../../components/ProfilePhotoModal';
 import { PressableOpacity } from '../../components/PressableOpacity';
@@ -76,8 +76,13 @@ function versionLabel(): string {
   return `Version ${version} · update ${Updates.updateId.slice(0, 8)}`;
 }
 
-// The same gentle rise the other tabs use as they appear.
+// The same gentle rise the other tabs use as they appear. Not with Apple's
+// Liquid Glass: the profile card holds glass buttons (Create account, Save
+// name), and a fade above Apple's glass switches it off, so the glass
+// would pop on late. With glass, Settings is simply there, like the
+// other tabs' glass.
 function enterRise(delay: number) {
+  if (LIQUID_GLASS_AVAILABLE) return undefined;
   return FadeInDown.duration(360).delay(delay).easing(motionEasing).reduceMotion(motionReduceMotion);
 }
 
@@ -549,7 +554,11 @@ export default function SettingsScreen() {
                         {profileLoadError && (
                           <View style={styles.inlineGroup}>
                             <Text style={styles.error}>Couldn&apos;t load your profile.</Text>
-                            <PrimaryButton label="Try again" onPress={refreshProfile} variant="glass" />
+                            <PrimaryButton
+                              label="Try again"
+                              onPress={refreshProfile}
+                              variant="glass"
+                            />
                           </View>
                         )}
 
@@ -584,8 +593,13 @@ export default function SettingsScreen() {
                           {isNameDirty && (
                             <Animated.View
                               style={styles.saveRow}
+                              // With Apple's glass the button doesn't fade in:
+                              // its glass forms in with Apple's animation
+                              // (glassFormIn) instead.
                               entering={
-                                reducedMotion ? undefined : FadeIn.duration(motionDuration.base).easing(motionEasing)
+                                reducedMotion || LIQUID_GLASS_AVAILABLE
+                                  ? undefined
+                                  : FadeIn.duration(motionDuration.base).easing(motionEasing)
                               }
                               exiting={
                                 reducedMotion ? undefined : FadeOut.duration(motionDuration.base).easing(motionEasing)
@@ -596,6 +610,7 @@ export default function SettingsScreen() {
                                 onPress={handleSaveName}
                                 variant="glass"
                                 tint={todayTarget.hex}
+                                glassFormIn
                               />
                             </Animated.View>
                           )}

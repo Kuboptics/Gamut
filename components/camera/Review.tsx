@@ -1,9 +1,10 @@
 import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { type AnimatedStyle } from 'react-native-reanimated';
 
 import { fonts } from '../../constants/theme';
-import { SpringPress } from './Buttons';
-import { C, GLASS } from './cameraStyle';
+import { CameraGlass, FALLBACK_GLASS, SpringPress } from './Buttons';
+import { C } from './cameraStyle';
+
 
 // The two halves of the review that follows the shutter. Both fade and
 // rise in together (the screen passes the same animated style to each).
@@ -49,24 +50,31 @@ export function ReviewButtons({
   style,
   onRetake,
   onKeep,
+  contentStyle,
 }: {
   visible: boolean;
   style: StyleProp<ViewStyle>;
   onRetake: () => void;
   onKeep: () => void;
+  // With Apple's Liquid Glass: an animated style (an opacity) for Retake's
+  // label and for Keep. Then `style` only moves the row, and Retake's
+  // glass forms in and dissolves out natively, because fading the row
+  // would switch the glass off.
+  contentStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
 }) {
   return (
     <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[styles.row, style]}>
       <View style={styles.slot}>
-        <SpringPress onPress={onRetake} style={[GLASS, styles.button]} accessibilityLabel="Retake" pressedScale={0.95}>
-          <Text style={styles.retakeText}>Retake</Text>
+        <SpringPress onPress={onRetake} style={[FALLBACK_GLASS, styles.button]} accessibilityLabel="Retake" pressedScale={0.95}>
+          <CameraGlass radius={28} active={visible} />
+          <Animated.Text style={[styles.retakeText, contentStyle]}>Retake</Animated.Text>
         </SpringPress>
       </View>
-      <View style={styles.slot}>
+      <Animated.View style={[styles.slot, contentStyle]}>
         <SpringPress onPress={onKeep} style={[styles.button, styles.keep]} accessibilityLabel="Keep" pressedScale={0.95}>
           <Text style={styles.keepText}>Keep</Text>
         </SpringPress>
-      </View>
+      </Animated.View>
     </Animated.View>
   );
 }

@@ -36,7 +36,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Camera, useCameraDevice, usePhotoOutput, type CameraRef, type DeviceFilter } from 'react-native-vision-camera';
 
 import { AccessOff } from '../components/camera/AccessOff';
-import { FlashOption, GlassIconButton, SpringPress } from '../components/camera/Buttons';
+import { CameraGlass, FALLBACK_GLASS, FlashOption, GlassIconButton, SpringPress } from '../components/camera/Buttons';
+import { LIQUID_GLASS_AVAILABLE } from '../components/GlassSurface';
 import {
   ACTIVE,
   BACK_MAX_ZOOM,
@@ -45,7 +46,6 @@ import {
   FLASH_OPTIONS,
   FOCUS_BOX,
   FRONT_MAX_ZOOM,
-  GLASS,
   SETTLE,
   SHUTTER_SIZE,
   VF_RADIUS,
@@ -69,6 +69,12 @@ import { saveKeptPhoto } from '../lib/saveKeptPhoto';
 // How long the review's pieces take to come and go.
 const REVIEW_IN = { duration: 240, easing: motionEasing, reduceMotion: motionReduceMotion };
 const REVIEW_OUT = { duration: 180, easing: motionEasing, reduceMotion: motionReduceMotion };
+// The controls' rise-in as the camera opens. Not with Apple's Liquid Glass:
+// most controls are glass, and a fade above the glass would switch it off.
+// The screen already slides in, so the controls simply arrive with it.
+function glassEnter(delay: number) {
+  return LIQUID_GLASS_AVAILABLE ? undefined : enterRise(delay);
+}
 
 // The back camera is asked for with all its lenses, so one "virtual"
 // camera can glide from ultra wide to telephoto like the iPhone camera.
@@ -347,11 +353,22 @@ export default function CameraScreen() {
   // Everything that only makes sense on the live picture fades out while
   // reviewing, so the shot is seen clean.
   const liveStyle = useAnimatedStyle(() => ({ opacity: 1 - reviewP.value }));
+  // With Apple's Liquid Glass, a group of controls holding glass must never
+  // fade as a whole (that switches the glass off for good). So the group
+  // stays put (liveGroupStyle is nothing), only what is drawn inside each
+  // glass control fades (liveContentStyle), and the glass itself dissolves
+  // out and forms back in with Apple's animation (glassActive).
+  const liveGroupStyle = LIQUID_GLASS_AVAILABLE ? undefined : liveStyle;
+  const liveContentStyle = LIQUID_GLASS_AVAILABLE ? liveStyle : undefined;
   // Retake, Keep and the color card rise a few points as they fade in.
   const reviewStyle = useAnimatedStyle(() => ({
     opacity: reviewP.value * (1 - keepP.value),
     transform: [{ translateY: (1 - reviewP.value) * 10 }],
   }));
+  // The same, split in two for Apple's Liquid Glass (Retake is glass): the
+  // row only moves, and only Retake's label and Keep fade.
+  const reviewMoveStyle = useAnimatedStyle(() => ({ transform: [{ translateY: (1 - reviewP.value) * 10 }] }));
+  const reviewFadeStyle = useAnimatedStyle(() => ({ opacity: reviewP.value * (1 - keepP.value) }));
 
   async function shoot() {
     if (capturing || review || !device || access !== 'granted') return;
@@ -496,7 +513,7 @@ export default function CameraScreen() {
 
       {/* Top bar: close on the left, frame panes centred, flash and the
           color dot switch on the right. */}
-      <Animated.View entering={enterRise(0)} style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
+      <Animated.View entering={glassEnter(0)} style={[styles.topBar, { paddingTop: insets.top + 6 }]}>
         <GlassIconButton
           onPress={() => router.replace({ pathname: '/capture', params: { slot } })}
           icon="close"
@@ -506,7 +523,7 @@ export default function CameraScreen() {
         />
         <Animated.View
           pointerEvents={review || hideControls ? 'none' : 'auto'}
-          style={[styles.topRight, liveStyle, hideControls && styles.hidden]}
+          style={[styles.topRight, liveGroupStyle, hideControls && styles.hidden]}
         >
           {device?.hasFlash && (
             <GlassIconButton
@@ -515,6 +532,8 @@ export default function CameraScreen() {
               icon={flash === 'off' ? 'flash-off-outline' : flash === 'on' ? 'flash' : 'flash-outline'}
               label={`Flash ${flash}, change`}
               rotation={rotation}
+              glassActive={!review && !hideControls}
+              contentStyle={liveContentStyle}
             />
           )}
           <GlassIconButton
@@ -523,6 +542,8 @@ export default function CameraScreen() {
             icon="color-palette-outline"
             label="Show today's color"
             rotation={rotation}
+            glassActive={!review && !hideControls}
+            contentStyle={liveContentStyle}
           />
         </Animated.View>
         <View pointerEvents="none" style={[styles.topCenter, { top: insets.top + 6 }]}>
@@ -594,12 +615,36 @@ export default function CameraScreen() {
             <View pointerEvents="none" style={styles.vfEdge} />
           </Animated.View>
         </GestureDetector>
+        {/* The zoom capsule floats over the bottom of the picture, as in
+            the iPhone camera, so its glass bends the live image behind it.
+            The viewfinder keeps the photo's exact 3:4 shape (what you frame
+            is what is scored), and the capsule sits outside its touch area,
+            so choosing a lens never also moves the focus. */}
+        <Animated.View entering={glassEnter(120)} style={styles.zoomInFrame} pointerEvents="box-none">
+          <Animated.View
+            pointerEvents={review || hideControls ? 'none' : 'auto'}
+            style={[liveGroupStyle, hideControls && styles.hidden]}
+          >
+            <ZoomSelector
+              lenses={lenses}
+              activeLens={activeLens}
+              activeLabel={tappedLens === null ? formatZoom(zoomNow) : formatZoom(activeLens)}
+              onSelect={goToLens}
+              rotation={rotation}
+              glassActive={!review && !hideControls}
+              contentStyle={liveContentStyle}
+            />
+          </Animated.View>
+        </Animated.View>
         {flashMenu && (
           <Animated.View
-            entering={FadeIn.duration(160).reduceMotion(motionReduceMotion)}
+            entering={LIQUID_GLASS_AVAILABLE ? undefined : FadeIn.duration(160).reduceMotion(motionReduceMotion)}
             exiting={FadeOut.duration(140).reduceMotion(motionReduceMotion)}
-            style={[GLASS, styles.flashMenu]}
+            style={[FALLBACK_GLASS, styles.flashMenu, LIQUID_GLASS_AVAILABLE && styles.flashMenuLiquid]}
           >
+            {/* With Apple's glass the menu doesn't fade in: its glass
+                forms in with Apple's own animation instead. */}
+            <CameraGlass radius={18} />
             {FLASH_OPTIONS.map((o) => (
               <FlashOption
                 key={o.mode}
@@ -615,7 +660,7 @@ export default function CameraScreen() {
         )}
       </View>
 
-      {/* Bottom: zoom capsule, brightness dial, shutter row */}
+      {/* Bottom: brightness dial, shutter row */}
       <View
         pointerEvents={hideControls ? 'none' : 'auto'}
         style={[styles.bottom, { paddingBottom: insets.bottom + 8 }, hideControls && styles.hidden]}
@@ -628,19 +673,8 @@ export default function CameraScreen() {
           style={[{ bottom: insets.bottom + 8 + SHUTTER_SIZE }, reviewStyle]}
         />
 
-        <Animated.View entering={enterRise(120)} style={styles.zoomRow}>
-          <Animated.View pointerEvents={review ? 'none' : 'auto'} style={liveStyle}>
-            <ZoomSelector
-              lenses={lenses}
-              activeLens={activeLens}
-              activeLabel={tappedLens === null ? formatZoom(zoomNow) : formatZoom(activeLens)}
-              onSelect={goToLens}
-              rotation={rotation}
-            />
-          </Animated.View>
-        </Animated.View>
 
-        <Animated.View entering={enterRise(170)}>
+        <Animated.View entering={glassEnter(170)}>
           <Animated.View
             pointerEvents={review || !canExpose ? 'none' : 'auto'}
             style={[liveStyle, !canExpose && styles.hidden]}
@@ -650,21 +684,40 @@ export default function CameraScreen() {
         </Animated.View>
 
         {/* The shutter row, and Retake / Keep in the very same spot. */}
-        <Animated.View entering={enterRise(220)}>
-          <Animated.View pointerEvents={review ? 'none' : 'auto'} style={[styles.shutterRow, liveStyle]}>
-            <GlassIconButton on={grid} onPress={toggleGrid} icon="grid-outline" label="Grid" iconSize={19} rotation={rotation} />
-            <SpringPress onPress={shoot} style={styles.shutterOuter} accessibilityLabel="Take photo">
-              <View style={styles.shutterInner} />
-            </SpringPress>
+        <Animated.View entering={glassEnter(220)}>
+          <Animated.View pointerEvents={review ? 'none' : 'auto'} style={[styles.shutterRow, liveGroupStyle]}>
+            <GlassIconButton
+              on={grid}
+              onPress={toggleGrid}
+              icon="grid-outline"
+              label="Grid"
+              iconSize={19}
+              rotation={rotation}
+              glassActive={!review && !hideControls}
+              contentStyle={liveContentStyle}
+            />
+            <Animated.View style={liveContentStyle}>
+              <SpringPress onPress={shoot} style={styles.shutterOuter} accessibilityLabel="Take photo">
+                <View style={styles.shutterInner} />
+              </SpringPress>
+            </Animated.View>
             <GlassIconButton
               onPress={flipCamera}
               icon="camera-reverse-outline"
               label="Switch camera"
               iconSize={21}
               rotation={rotation}
+              glassActive={!review && !hideControls}
+              contentStyle={liveContentStyle}
             />
           </Animated.View>
-          <ReviewButtons visible={review && !keeping} style={reviewStyle} onRetake={retake} onKeep={keep} />
+          <ReviewButtons
+            visible={review && !keeping}
+            style={LIQUID_GLASS_AVAILABLE ? reviewMoveStyle : reviewStyle}
+            contentStyle={LIQUID_GLASS_AVAILABLE ? reviewFadeStyle : undefined}
+            onRetake={retake}
+            onKeep={keep}
+          />
         </Animated.View>
       </View>
 
@@ -729,10 +782,12 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     backgroundColor: 'rgba(16,16,14,0.6)',
   },
+  // With Apple's glass behind it, the menu needs no dark fill of its own.
+  flashMenuLiquid: { backgroundColor: 'transparent' },
 
   // --- Bottom ---
   bottom: { flex: 1, justifyContent: 'space-between', paddingTop: 14 },
-  zoomRow: { alignItems: 'center' },
+  zoomInFrame: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' },
   shutterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 32 },
   // A precise ring and a warm off-white disc.
   shutterOuter: {

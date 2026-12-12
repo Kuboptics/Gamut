@@ -9,7 +9,7 @@ import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'reac
 
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppHeader } from '../../components/AppHeader';
-import { GlassSurface } from '../../components/GlassSurface';
+import { GlassSurface, LIQUID_GLASS_AVAILABLE } from '../../components/GlassSurface';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TabFade } from '../../components/TabFade';
@@ -243,7 +243,10 @@ function CaptureToday() {
       {isLoaded ? (
         <>
           <PhotoSlots slots={slots} hex={target.hex} />
-          <Animated.View entering={enterFade(EXPOSURE.rise, BUTTON_DELAY)}>
+          {/* With Apple's Liquid Glass the button is there from the start,
+              with no fade-in: a fade above Apple's glass would switch it
+              off (see components/GlassSurface.tsx). */}
+          <Animated.View entering={LIQUID_GLASS_AVAILABLE ? undefined : enterFade(EXPOSURE.rise, BUTTON_DELAY)}>
             <PrimaryButton
               label={primaryLabel}
               onPress={handlePrimaryAction}
@@ -454,7 +457,9 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
     gap: spacing.md,
     flex: 1,
     minHeight: 120,
-    maxHeight: 230,
+    // High enough that the slots take the leftover height on big iPhones,
+    // so Start round sits as far from the slots as from the tab bar.
+    maxHeight: 300,
   },
   // The after-round frames size themselves from their photos instead.
   resultRow: {

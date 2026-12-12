@@ -161,7 +161,7 @@ export default function SignUpScreen() {
         label={isSubmitting ? 'Creating account…' : 'Create account'}
         onPress={handleSubmit}
         variant="glass"
-        style={isSubmitting ? styles.buttonBusy : undefined}
+        busy={isSubmitting}
       />
 
       <Text style={styles.agreement}>
@@ -204,9 +204,6 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 14,
       lineHeight: 20,
       color: colors.signal,
-    },
-    buttonBusy: {
-      opacity: 0.6,
     },
     agreement: {
       ...fonts.primary,

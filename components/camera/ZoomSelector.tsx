@@ -1,10 +1,20 @@
+import { GlassView } from 'expo-glass-effect';
 import { useEffect } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
+import { Pressable, StyleSheet, View, type StyleProp, type TextStyle } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+  type AnimatedStyle,
+  type SharedValue,
+} from 'react-native-reanimated';
 
 import { motionReduceMotion } from '../../constants/motion';
 import { fonts } from '../../constants/theme';
 import { formatZoom } from '../../lib/cameraMath';
+import { LIQUID_GLASS_AVAILABLE, useGlassAppear } from '../GlassSurface';
 import { useUpright } from './Buttons';
 import { ACTIVE, C, GLASS, SETTLE, ZOOM_BTN, ZOOM_GAP } from './cameraStyle';
 
@@ -18,12 +28,21 @@ export function ZoomSelector({
   activeLabel,
   onSelect,
   rotation,
+  glassActive = true,
+  contentStyle,
 }: {
   lenses: number[];
   activeLens: number;
   activeLabel: string;
   onSelect: (lens: number) => void;
   rotation: SharedValue<number>;
+  // False while the pill is hidden (reviewing a shot): Apple's glass then
+  // dissolves out with its own animation, and forms back in after.
+  glassActive?: boolean;
+  // An animated style (an opacity) for the labels and the bead, so they
+  // fade with the review while the glass itself dissolves natively. The
+  // pill itself must never fade: that would switch Apple's glass off.
+  contentStyle?: StyleProp<AnimatedStyle<TextStyle>>;
 }) {
   const index = Math.max(0, lenses.indexOf(activeLens));
   const x = useSharedValue(index * (ZOOM_BTN + ZOOM_GAP));
@@ -35,9 +54,11 @@ export function ZoomSelector({
   // The bead holds no text, so scaling it never blurs anything.
   const bead = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }, { scale: pop.value }] }));
   const upright = useUpright(rotation);
-  return (
-    <View style={[GLASS, styles.capsule]}>
-      <Animated.View style={[styles.bead, bead]} />
+  // On from the first frame; dissolves out and forms in natively.
+  const glass = useGlassAppear(glassActive, 0, 'regular', true);
+  const buttons = (
+    <>
+      <Animated.View style={[styles.bead, bead, contentStyle]} />
       {lenses.map((l) => {
         const active = l === activeLens;
         return (
@@ -50,14 +71,26 @@ export function ZoomSelector({
             accessibilityLabel={`Zoom ${l}x`}
             accessibilityState={{ selected: active }}
           >
-            <Animated.Text style={[styles.text, active && styles.textActive, upright]}>
+            <Animated.Text style={[styles.text, active && styles.textActive, upright, contentStyle]}>
               {active ? `${activeLabel}×` : formatZoom(l)}
             </Animated.Text>
           </Pressable>
         );
       })}
-    </View>
+    </>
   );
+
+  // Apple's Liquid Glass where the phone supports it (iOS 26 and later),
+  // so the photo behind the pill is blurred and bent at its edges. Always
+  // dark, like the rest of the camera. Otherwise the drawn glass.
+  if (LIQUID_GLASS_AVAILABLE) {
+    return (
+      <GlassView glassEffectStyle={glass.style} colorScheme="dark" style={[styles.capsule, styles.liquid]}>
+        {buttons}
+      </GlassView>
+    );
+  }
+  return <View style={[GLASS, styles.capsule]}>{buttons}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -67,6 +100,7 @@ const styles = StyleSheet.create({
     padding: 4,
     borderRadius: (ZOOM_BTN + 8) / 2,
   },
+  liquid: { borderCurve: 'continuous' },
   bead: {
     position: 'absolute',
     left: 4,

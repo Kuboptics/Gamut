@@ -259,10 +259,11 @@ export default function FriendsScreen() {
                   The roll call
                 </Text>
                 <PressableOpacity
+                  dim={false}
                   onPress={() => router.push('/friends/manage')}
                   accessibilityLabel={pendingRequestCount > 0 ? 'Add friend, you have friend requests' : 'Add friend'}
                 >
-                  <GlassSurface radius={18} style={styles.addButton}>
+                  <GlassSurface radius={18} style={styles.addButton} liquid interactive>
                     <Ionicons name="person-add-outline" size={16} color={colors.textPrimary} />
                     <Text style={styles.addLabel}>Add friend</Text>
                     {pendingRequestCount > 0 && <View style={styles.pendingDot} />}
@@ -276,7 +277,7 @@ export default function FriendsScreen() {
                 1, which has no last cycle. Shown while loading too, so it
                 never appears late and pushes the board down. */}
             {cycleNumber > 1 && !(loadStatus === 'loaded' && !hasFriends) && loadStatus !== 'failed' && (
-              <GlassSurface radius={18} style={styles.toggle}>
+              <GlassSurface radius={14} style={styles.toggle} liquid kind="regular" interactive>
                 {(['current', 'last'] as const).map((option) => {
                   const selected = view === option;
                   return (
@@ -575,12 +576,18 @@ const makeStyles = (colors: ThemeColors) =>
     toggleOption: {
       flex: 1,
       height: 32,
-      borderRadius: 14,
+      // The switch's corner (14) minus its padding (4), so the corners nest.
+      borderRadius: 10,
       alignItems: 'center',
       justifyContent: 'center',
     },
+    // A soft lit bead under the chosen cycle, like the active lens in the
+    // camera's zoom pill.
     toggleOptionSelected: {
-      backgroundColor: colors.textPrimary + '1F',
+      backgroundColor: colors.textPrimary + '24',
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.textPrimary + '38',
+      borderCurve: 'continuous',
     },
     toggleLabel: {
       ...fonts.primaryMedium,

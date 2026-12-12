@@ -1,10 +1,35 @@
 import { Ionicons } from '@expo/vector-icons';
+import { GlassView } from 'expo-glass-effect';
 import { useEffect, type ReactNode } from 'react';
 import { Pressable, StyleSheet, Text, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, type AnimatedStyle, type SharedValue } from 'react-native-reanimated';
 
 import { fonts } from '../../constants/theme';
+import { LIQUID_GLASS_AVAILABLE, useGlassAppear } from '../GlassSurface';
 import { C, GLASS, LIQUID, PRESS_IN, SETTLE } from './cameraStyle';
+
+// Apple's Liquid Glass behind one of the camera's controls (iOS 26 and
+// later), always dark like the rest of the camera. Put it first inside the
+// control, filling it. On from the first frame. `active` false makes it
+// dissolve out with Apple's own animation (for example during a review),
+// and true makes it form back in: the control itself must never fade,
+// because that would switch the glass off for good. Draws nothing on older
+// iPhones, where the control keeps Gamut's drawn glass (GLASS) instead.
+export function CameraGlass({ radius, active = true }: { radius: number; active?: boolean }) {
+  const glass = useGlassAppear(active, 0, 'regular', true);
+  if (!LIQUID_GLASS_AVAILABLE) return null;
+  return (
+    <GlassView
+      pointerEvents="none"
+      glassEffectStyle={glass.style}
+      colorScheme="dark"
+      style={[StyleSheet.absoluteFill, { borderRadius: radius, borderCurve: 'continuous' }]}
+    />
+  );
+}
+
+// The drawn glass look, only where Apple's glass is not available.
+export const FALLBACK_GLASS = LIQUID_GLASS_AVAILABLE ? null : GLASS;
 
 // Turns something so it stays upright when the phone is held sideways.
 // `rotation` is in degrees, from the camera (see app/camera.tsx).
@@ -57,6 +82,8 @@ export function GlassIconButton({
   label,
   iconSize = 18,
   rotation,
+  glassActive = true,
+  contentStyle,
 }: {
   on?: boolean;
   onPress: () => void;
@@ -64,6 +91,11 @@ export function GlassIconButton({
   label: string;
   iconSize?: number;
   rotation?: SharedValue<number>;
+  // False while the button is hidden (see CameraGlass).
+  glassActive?: boolean;
+  // An animated style (an opacity) for the icon and the fill, so they can
+  // fade while the glass dissolves natively (see CameraGlass).
+  contentStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
 }) {
   const t = useSharedValue(on ? 1 : 0);
   useEffect(() => {
@@ -80,14 +112,17 @@ export function GlassIconButton({
   const darkIcon = useAnimatedStyle(() => ({ opacity: Math.max(0, Math.min(1, t.value)) }));
   const upright = useUpright(rotation);
   return (
-    <SpringPress onPress={onPress} style={[GLASS, styles.glassBtn]} accessibilityLabel={label} selected={on}>
-      <Animated.View style={[styles.glassBtnFill, fill]} />
-      <Animated.View style={[styles.iconLayer, upright]}>
-        <Animated.View style={[styles.iconLayer, lightIcon]}>
-          <Ionicons name={icon} size={iconSize} color={C.textPrimary} />
-        </Animated.View>
-        <Animated.View style={[styles.iconLayer, darkIcon]}>
-          <Ionicons name={icon} size={iconSize} color={C.background} />
+    <SpringPress onPress={onPress} style={[FALLBACK_GLASS, styles.glassBtn]} accessibilityLabel={label} selected={on}>
+      <CameraGlass radius={19} active={glassActive} />
+      <Animated.View style={[styles.iconLayer, contentStyle]}>
+        <Animated.View style={[styles.glassBtnFill, fill]} />
+        <Animated.View style={[styles.iconLayer, upright]}>
+          <Animated.View style={[styles.iconLayer, lightIcon]}>
+            <Ionicons name={icon} size={iconSize} color={C.textPrimary} />
+          </Animated.View>
+          <Animated.View style={[styles.iconLayer, darkIcon]}>
+            <Ionicons name={icon} size={iconSize} color={C.background} />
+          </Animated.View>
         </Animated.View>
       </Animated.View>
     </SpringPress>

@@ -8,8 +8,10 @@ import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { AmbientBackground } from './AmbientBackground';
 import { BackButton } from './BackButton';
+import { LIQUID_GLASS_AVAILABLE } from './GlassSurface';
 
 const MARGIN = 22;
+
 
 function enterRise(delay: number) {
   return FadeInDown.duration(360).delay(delay).easing(motionEasing).reduceMotion(motionReduceMotion);
@@ -42,13 +44,16 @@ export function AuthScaffold({ title, subtitle, children }: AuthScaffoldProps) {
           contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + insets.bottom }]}
           keyboardShouldPersistTaps="handled"
         >
-          <Animated.View style={styles.titleBlock} entering={enterRise(0)}>
+          {/* With Apple's Liquid Glass nothing here rises in: the screen
+              already slides in, and a fade above the glass Sign in button
+              would switch its glass off (it would then pop on late). */}
+          <Animated.View style={styles.titleBlock} entering={LIQUID_GLASS_AVAILABLE ? undefined : enterRise(0)}>
             <Text style={styles.title} accessibilityRole="header">
               {title}
             </Text>
             {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
           </Animated.View>
-          <Animated.View style={styles.body} entering={enterRise(80)}>
+          <Animated.View style={styles.body} entering={LIQUID_GLASS_AVAILABLE ? undefined : enterRise(80)}>
             {children}
           </Animated.View>
         </ScrollView>

@@ -25,6 +25,10 @@ const PRESS_OUT_OPACITY_CONFIG = {
 
 type PressableOpacityProps = Omit<PressableProps, 'style'> & {
   style?: StyleProp<ViewStyle>;
+  // False keeps the button fully opaque when pressed (it still shrinks).
+  // Needed around Apple's Liquid Glass, which stops drawing if anything
+  // above it turns see-through, and which lights up on touch by itself.
+  dim?: boolean;
 };
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
@@ -33,7 +37,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 // back (fast, no overshoot) on release. This is the one place every
 // button/toggle/control in the app gets its pressed feedback from, so
 // it's consistent everywhere instead of reimplemented per screen.
-export function PressableOpacity({ style, onPressIn, onPressOut, ...props }: PressableOpacityProps) {
+export function PressableOpacity({ style, onPressIn, onPressOut, dim = true, ...props }: PressableOpacityProps) {
   const scale = useSharedValue(1);
   const opacity = useSharedValue(1);
 
@@ -45,10 +49,10 @@ export function PressableOpacity({ style, onPressIn, onPressOut, ...props }: Pre
   const handlePressIn = useCallback(
     (event: GestureResponderEvent) => {
       scale.value = withTiming(PRESS_SCALE, PRESS_IN_CONFIG);
-      opacity.value = withTiming(PRESS_OPACITY, PRESS_IN_CONFIG);
+      if (dim) opacity.value = withTiming(PRESS_OPACITY, PRESS_IN_CONFIG);
       onPressIn?.(event);
     },
-    [onPressIn, opacity, scale]
+    [dim, onPressIn, opacity, scale]
   );
 
   const handlePressOut = useCallback(
