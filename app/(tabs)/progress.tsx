@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -21,6 +21,7 @@ import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../const
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
 import { useStreak } from '../../context/StreakContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
+import { useCollapseScroll } from '../../hooks/useCollapseScroll';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { cycleInfo, cycleLength, cyclePoints, cycleRangeFor } from '../../lib/cycle';
 import { getDailyTarget, getDailyTargetForKey } from '../../lib/dailyColor';
@@ -66,6 +67,9 @@ function enterRise(delay: number) {
 export default function ProgressScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  // Lets the explainer card glide the page up as it closes, instead of
+  // the page jumping (see hooks/useCollapseScroll.ts).
+  const { scrollProps, collapseScroll } = useCollapseScroll();
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const { currentStreak, isLoaded: streakLoaded } = useStreak();
@@ -90,7 +94,8 @@ export default function ProgressScreen() {
       <AmbientBackground hex={todayTarget.hex} />
       <AppHeader showMeta={false} />
       <TabFade>
-        <ScrollView
+        <Animated.ScrollView
+          {...scrollProps}
           contentInsetAdjustmentBehavior="never"
           contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + insets.bottom + TAB_BAR_CLEARANCE }]}
         >
@@ -175,7 +180,7 @@ export default function ProgressScreen() {
               it. The card brings its own page margin, so this cancels the
               scroll content's. */}
               <View style={styles.explainerWrap}>
-                <CollapsibleCard title={POINTS_EXPLAINER_TITLE}>
+                <CollapsibleCard title={POINTS_EXPLAINER_TITLE} collapseScroll={collapseScroll}>
                   {POINTS_EXPLAINER_SECTIONS.map((section) => (
                     <View key={section.title} style={styles.explainerSection}>
                       {/* Crown and Streak get their leaderboard icon in front of
@@ -217,7 +222,7 @@ export default function ProgressScreen() {
               </View>
             </>
           )}
-        </ScrollView>
+        </Animated.ScrollView>
       </TabFade>
       <TabBarFade hex={todayTarget.hex} />
     </View>

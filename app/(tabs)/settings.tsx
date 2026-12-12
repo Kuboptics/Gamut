@@ -11,7 +11,6 @@ import {
   Alert,
   Linking,
   Platform,
-  ScrollView,
   StyleSheet,
   Switch,
   Text,
@@ -49,6 +48,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useReminder } from '../../context/ReminderContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { useCollapseScroll } from '../../hooks/useCollapseScroll';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
 import { getSaveToLibrary, setSaveToLibrary } from '../../lib/cameraPrefs';
@@ -140,6 +140,9 @@ const HOW_IT_WORKS = [
 // accounts, no server, matching the rest of the app's Phase 2 features.
 export default function SettingsScreen() {
   const insets = useSafeAreaInsets();
+  // Lets the explainer card glide the page up as it closes, instead of
+  // the page jumping (see hooks/useCollapseScroll.ts).
+  const { scrollProps, collapseScroll } = useCollapseScroll();
   const { colors, scheme } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { enabled, hour, minute, isLoaded, permissionDenied, setEnabled, setTime } = useReminder();
@@ -492,7 +495,8 @@ export default function SettingsScreen() {
       <AmbientBackground hex={todayTarget.hex} />
       <AppHeader showMeta={false} />
       <TabFade>
-        <ScrollView
+        <Animated.ScrollView
+          {...scrollProps}
           // Never let iOS add its own top inset here on a tab's first show:
           // AppHeader above already handles the safe area.
           contentInsetAdjustmentBehavior="never"
@@ -750,7 +754,7 @@ export default function SettingsScreen() {
 
               {/* How it works */}
               <Animated.View entering={enterRise(240)} style={styles.bleed}>
-                <CollapsibleCard title="How it works">
+                <CollapsibleCard title="How it works" collapseScroll={collapseScroll}>
                   {HOW_IT_WORKS.map((section) => (
                     <View key={section.title} style={styles.howRow}>
                       <Text style={styles.howTitle}>{section.title}</Text>
@@ -812,7 +816,7 @@ export default function SettingsScreen() {
               </Animated.View>
             </>
           )}
-        </ScrollView>
+        </Animated.ScrollView>
       </TabFade>
       <TabBarFade hex={todayTarget.hex} />
 
