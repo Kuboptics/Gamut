@@ -121,11 +121,11 @@ const LIQUID_TINT = { from: 0.36, to: 0.04 };
 // How much light the glass catches. The top-left corner is brightest and
 // the bottom-right nearly clear, which is what makes a flat panel read as
 // a sheet of glass over the ambient glow instead of a solid card.
-const SHEEN = {
+export const SHEEN = {
   dark: { from: 0.11, to: 0.025, edge: 'rgba(255, 255, 255, 0.14)' },
   light: { from: 0.75, to: 0.4, edge: 'rgba(25, 25, 22, 0.09)' },
 };
-const TINT = { from: 0.42, to: 0.06 };
+export const TINT = { from: 0.42, to: 0.06 };
 
 // Apple-style translucent material. With `liquid` on a phone that supports
 // it, this is Apple's real Liquid Glass. Otherwise it is drawn without real

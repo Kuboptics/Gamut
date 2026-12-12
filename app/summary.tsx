@@ -20,6 +20,7 @@ import { FlameIcon } from '../components/FlameIcon';
 import { FpsMeter } from '../components/FpsMeter';
 import { GlassSurface, LIQUID_GLASS_AVAILABLE } from '../components/GlassSurface';
 import { PixelSampler } from '../components/PixelSampler';
+import { ShareActions } from '../components/ShareActions';
 import { PrimaryButton } from '../components/PrimaryButton';
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
@@ -540,6 +541,8 @@ export default function SummaryScreen() {
               <Text style={styles.statLabel}>{currentStreak} day streak</Text>
             </View>
           </GlassSurface>
+          {/* Share today's result: Instagram Story, or the share sheet. */}
+          <ShareActions dateKey={todayKey()} style={styles.shareRow} />
           </Animated.View>
 
           <View style={styles.spacer} />
@@ -732,6 +735,9 @@ const makeStyles = (colors: ThemeColors) => StyleSheet.create({
   },
   frameOutOf: {
     color: colors.textMuted,
+  },
+  shareRow: {
+    marginTop: spacing.md,
   },
   statsBar: {
     height: 56,

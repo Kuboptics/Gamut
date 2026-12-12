@@ -8,6 +8,7 @@ import { AmbientBackground } from '../components/AmbientBackground';
 import { BackButton } from '../components/BackButton';
 import { GlassSurface } from '../components/GlassSurface';
 import { PressableOpacity } from '../components/PressableOpacity';
+import { ShareActions } from '../components/ShareActions';
 import { motionEasing, motionReduceMotion } from '../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useHistory } from '../context/HistoryContext';
@@ -168,6 +169,11 @@ export default function DayDetailScreen() {
               </Text>
             </View>
           </GlassSurface>
+        </Animated.View>
+
+        {/* Share this day as an image: Instagram Story, or the share sheet. */}
+        <Animated.View entering={enterRise(240)}>
+          <ShareActions dateKey={dateKey} />
         </Animated.View>
       </ScrollView>
     </View>

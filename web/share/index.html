@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Gamut: today's color</title>
+<meta name="description" content="Find today's color in the real world, photograph it, and see how close you got.">
+<meta name="apple-itunes-app" content="app-id=6791673520">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=Space+Mono&display=swap" rel="stylesheet">
+<style>
+  /* Gamut's dark look: warm charcoal, the day's color glowing in from
+     the corners, drawn glass, Inter and Space Mono. --c is the day's
+     color, set from the link (?c=6E8B5A). */
+  :root { --c: 110, 139, 90; --bg: #10100E; --text: #F2F0E8; --muted: #B9B5AA; }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { min-height: 100%; background: var(--bg); }
+  body {
+    min-height: 100vh; color: var(--text); font-family: Inter, -apple-system, sans-serif;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 40px 24px calc(32px + env(safe-area-inset-bottom));
+    background:
+      radial-gradient(42% 42% at 100% 42%, rgba(var(--c), .14), rgba(var(--c), 0)),
+      radial-gradient(58% 58% at 0% 100%, rgba(var(--c), .20), rgba(var(--c), 0)),
+      radial-gradient(62% 62% at 8% 22%, rgba(var(--c), .26), rgba(var(--c), 0)),
+      var(--bg);
+  }
+  main { width: 100%; max-width: 380px; }
+  .wordmark { font-weight: 400; font-size: 19px; letter-spacing: 8px; }
+  .glass {
+    margin-top: 28px; padding: 14px; border-radius: 26px;
+    border: 0.5px solid rgba(255, 255, 255, .14);
+    background:
+      linear-gradient(to right, rgba(var(--c), .42), rgba(var(--c), .06)),
+      linear-gradient(to bottom right, rgba(255, 255, 255, .11), rgba(255, 255, 255, .025));
+  }
+  .swatch { height: 180px; border-radius: 16px; background: rgb(var(--c)); }
+  .caption { display: flex; justify-content: space-between; align-items: baseline; margin-top: 12px; padding: 0 4px; }
+  .mono { font-family: 'Space Mono', monospace; font-size: 12px; letter-spacing: 1px; color: var(--muted); }
+  .score { margin-top: 28px; display: flex; align-items: baseline; gap: 4px; }
+  .score b { font-weight: 300; font-size: 72px; letter-spacing: -2px; line-height: 1; }
+  .score span { font-weight: 300; font-size: 20px; color: var(--muted); }
+  p.lead { margin-top: 10px; font-size: 16px; line-height: 1.5; color: var(--muted); }
+  .buttons { margin-top: 32px; display: flex; flex-direction: column; gap: 12px; }
+  .button {
+    display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 999px;
+    font-weight: 500; font-size: 17px; text-decoration: none; color: var(--text);
+    border: 0.5px solid rgba(255, 255, 255, .2);
+    background: linear-gradient(to bottom right, rgba(255, 255, 255, .11), rgba(255, 255, 255, .025));
+  }
+  .button.main {
+    background:
+      linear-gradient(to right, rgba(var(--c), .42), rgba(var(--c), .06)),
+      linear-gradient(to bottom right, rgba(255, 255, 255, .11), rgba(255, 255, 255, .025));
+  }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="wordmark">GAMUT</div>
+  <div class="glass">
+    <div class="swatch"></div>
+    <div class="caption"><span>Today's color</span><span class="mono" id="hex">#6E8B5A</span></div>
+  </div>
+  <div class="score" id="score" hidden><b id="scoreValue">0</b><span>/100</span></div>
+  <p class="lead">A new color every day. Find it in the real world, photograph it, and see how close you get.</p>
+  <div class="buttons">
+    <a class="button main" href="colorhunt://">Open Gamut</a>
+    <a class="button" href="https://apps.apple.com/app/id6791673520">Get it on the App Store</a>
+  </div>
+</main>
+<script>
+  // The link carries the day's color and the sharer's score:
+  // ?c=6E8B5A&s=82. Anything that doesn't look right is ignored, and the
+  // page keeps its default color.
+  var params = new URLSearchParams(location.search);
+  var hex = (params.get('c') || '').replace(/[^0-9a-fA-F]/g, '');
+  if (hex.length === 6) {
+    var n = parseInt(hex, 16);
+    document.documentElement.style.setProperty('--c', (n >> 16) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255));
+    document.getElementById('hex').textContent = '#' + hex.toUpperCase();
+  }
+  var score = parseInt(params.get('s') || '', 10);
+  if (score >= 0 && score <= 100) {
+    document.getElementById('scoreValue').textContent = String(score);
+    document.getElementById('score').hidden = false;
+  }
+</script>
+</body>
+</html>
