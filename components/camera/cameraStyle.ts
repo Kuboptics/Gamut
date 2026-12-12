@@ -70,6 +70,8 @@ export const FOCUS_BOX = 104;
 export const CORNER = 18;
 export const LINE = 1;
 export const DOT = 14;
+// The white of the viewfinder's marks (the centre square's corners).
+export const MARK = 'rgba(242,240,232,0.9)';
 // How far out the corners start before they slide in and lock, like the
 // autofocus brackets elsewhere in Gamut (components/FocusBrackets.tsx).
 export const LOCK_SPREAD = 10;

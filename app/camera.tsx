@@ -54,6 +54,7 @@ import {
 } from '../components/camera/cameraStyle';
 import { ExposureDial } from '../components/camera/ExposureDial';
 import { FlyingShot, FrameProgress, type Rect } from '../components/camera/FrameProgress';
+import { EXPOSE_IN, EXPOSE_OUT, EXPOSE_RETURN, EXPOSE_WIPE, ExposeShutter } from '../components/camera/ExposeShutter';
 import { ReviewButtons, ReviewColorCard } from '../components/camera/Review';
 import { FocusRing, FocusSquare, GridLines } from '../components/camera/ViewfinderMarks';
 import { ZoomSelector } from '../components/camera/ZoomSelector';
@@ -66,6 +67,9 @@ import { nameColor } from '../lib/colorName';
 import { getDailyTarget } from '../lib/dailyColor';
 import { saveKeptPhoto } from '../lib/saveKeptPhoto';
 
+// The shortest time the shutter stays shut, from the press to the start
+// of the wipe onto the shot.
+const MIN_HOLD_MS = 300;
 // How long the review's pieces take to come and go.
 const REVIEW_IN = { duration: 240, easing: motionEasing, reduceMotion: motionReduceMotion };
 const REVIEW_OUT = { duration: 180, easing: motionEasing, reduceMotion: motionReduceMotion };
@@ -142,7 +146,10 @@ export default function CameraScreen() {
   const cameraRef = useRef<CameraRef>(null);
   // Full-size JPEG photos (12 MP, 3:4, the viewfinder's shape), the same
   // kind of file the iPhone camera used to hand over.
-  const photoOutput = usePhotoOutput({ containerFormat: 'jpeg', quality: 1, qualityPrioritization: 'quality' });
+  // 'balanced' processing, the iPhone Camera's usual setting. 'quality'
+  // (several frames merged for fine detail) made each shot take about a
+  // second to arrive; the colors, and so the score, are the same.
+  const photoOutput = usePhotoOutput({ containerFormat: 'jpeg', quality: 1, qualityPrioritization: 'balanced' });
 
   // ---------------- Turning with the phone ----------------
   // The screen stays upright, but the icons and zoom labels turn to stay
@@ -334,12 +341,35 @@ export default function CameraScreen() {
   // the place of the shutter row. Retake brings the live camera straight
   // back. Keep sends the photo flying into its frame pane, which pops as
   // it fills, and then goes back to Today.
-  const blink = useSharedValue(0);
-  const blinkStyle = useAnimatedStyle(() => ({ opacity: blink.value }));
   const vfMeasure = useRef<View>(null);
   const paneMeasure = useRef<View>(null);
   const [capturing, setCapturing] = useState(false);
   const [shotUri, setShotUri] = useState<string | null>(null);
+  // The shot is taken (the exposure is over) about a third of a second
+  // after the press, but the iPhone then needs about half a second more to
+  // process and save it, and iOS can't hand over a still of the live
+  // picture in the meantime. So at the press the instrument shutter
+  // (components/camera/ExposeShutter.tsx) covers the live picture
+  // (cover: 0 live, 1 covered), the review starts, and the moment the
+  // shot is ready a scan line wipes the cover away onto it (wipe: 0 to 1).
+  const cover = useSharedValue(0);
+  const wipe = useSharedValue(0);
+  // 1 while the frame's corners glide back to the centre square on Retake.
+  const returning = useSharedValue(0);
+  // When the shutter was pressed, so a very quick photo still holds the
+  // shutter for MIN_HOLD_MS: every shot then feels the same, and the
+  // readout never just flickers.
+  const pressAt = useRef(0);
+  // The light tick when the shot appears, waiting out that minimum hold.
+  const readyTick = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // The centre square hands over to the shutter's own corners at the very
+  // start of the press (they start in exactly the same place), so it is
+  // hidden at once rather than faded.
+  const squareStyle = useAnimatedStyle(() => ({ opacity: cover.value > 0 ? 0 : 1 }));
+  // The shot stays still and is simply uncovered by the wipe. Hidden until
+  // it is ready (shotP: 0 waiting, 1 shown).
+  const shotP = useSharedValue(0);
+  const shotStyle = useAnimatedStyle(() => ({ opacity: shotP.value }));
   const [review, setReview] = useState(false);
   const [keeping, setKeeping] = useState(false);
   const [fly, setFly] = useState<{ from: Rect; to: Rect } | null>(null);
@@ -375,21 +405,29 @@ export default function CameraScreen() {
     setCapturing(true);
     setFlashMenu(false);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-    blink.value = withSequence(
-      withTiming(0.55, { duration: 50, reduceMotion: motionReduceMotion }),
-      withTiming(0, { duration: 180, reduceMotion: motionReduceMotion }),
-    );
+    // The review starts now, not when the photo is ready: the live picture
+    // goes behind the shutter and Retake / Keep come in (they only respond
+    // once the photo has arrived), so it's clear at once that the shot is
+    // taken.
+    shotP.value = 0;
+    wipe.value = 0;
+    returning.value = 0;
+    pressAt.current = Date.now();
+    cover.value = withTiming(1, EXPOSE_IN);
+    setReview(true);
+    keepP.value = 0;
+    reviewP.value = withDelay(60, withTiming(1, REVIEW_IN));
     try {
       const file = await photoOutput.capturePhotoToFile({ flashMode: device.hasFlash ? flash : 'off' }, {});
       const uri = file.filePath.startsWith('file://') ? file.filePath : `file://${file.filePath}`;
       setShotUri(uri);
-      setReview(true);
-      keepP.value = 0;
-      reviewP.value = withDelay(60, withTiming(1, REVIEW_IN));
     } catch (error) {
-      // For example a phone call took the camera. Stay on the live picture.
+      // For example a phone call took the camera. Back to the live picture.
       console.warn('[camera] photo capture failed', error);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
+      setReview(false);
+      cover.value = withTiming(0, EXPOSE_OUT);
+      reviewP.value = withTiming(0, REVIEW_OUT);
     } finally {
       setCapturing(false);
     }
@@ -399,6 +437,15 @@ export default function CameraScreen() {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setReview(false);
     setShotUri(null);
+    shotP.value = 0;
+    if (readyTick.current) clearTimeout(readyTick.current);
+    // The live picture comes straight back, and the frame's corners glide
+    // back in over it to become the centre square again.
+    wipe.value = 0;
+    returning.value = 1;
+    cover.value = withTiming(0, EXPOSE_RETURN, (done) => {
+      if (done) returning.value = 0;
+    });
     reviewP.value = withTiming(0, REVIEW_OUT);
   }
 
@@ -583,20 +630,51 @@ export default function CameraScreen() {
                   onError={(error) => console.warn('[camera] error', error)}
                 />
               )}
-              {/* The frozen shot, drawn over the live picture while reviewing. */}
-              {shotUri && <Image source={{ uri: shotUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />}
+              {/* The frozen shot, waiting behind the shutter until it is wiped
+                  away. */}
+              {shotUri && (
+                <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, shotStyle]}>
+                  <Image
+                    source={{ uri: shotUri }}
+                    style={StyleSheet.absoluteFill}
+                    resizeMode="cover"
+                    onLoad={() => {
+                      // Show the shot behind the shutter, then wipe onto it,
+                      // with a light tick as it appears. Never before the
+                      // shutter has been shut for MIN_HOLD_MS.
+                      shotP.value = 1;
+                      const wait = Math.max(0, MIN_HOLD_MS - (Date.now() - pressAt.current));
+                      wipe.value = withDelay(wait, withTiming(1, EXPOSE_WIPE));
+                      readyTick.current = setTimeout(() => Haptics.selectionAsync(), wait);
+                    }}
+                  />
+                </Animated.View>
+              )}
+              {/* The instrument shutter (see cover and wipe). */}
+              <ExposeShutter
+                cover={cover}
+                wipe={wipe}
+                returning={returning}
+                timing={review && !shotUri}
+                width={vfWidth}
+                height={vfHeight}
+                hex={target.hex}
+                showDot={showDot}
+              />
             </Animated.View>
 
             {/* The live-only overlays, faded out together while reviewing. */}
             <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, liveStyle]}>
               <GridLines visible={gridVisible} />
-              <FocusSquare
-                lock={lock}
-                showDot={showDot}
-                hex={target.hex}
-                left={vfWidth / 2 - FOCUS_BOX / 2}
-                top={vfHeight / 2 - FOCUS_BOX / 2}
-              />
+              <Animated.View style={[StyleSheet.absoluteFill, squareStyle]}>
+                <FocusSquare
+                  lock={lock}
+                  showDot={showDot}
+                  hex={target.hex}
+                  left={vfWidth / 2 - FOCUS_BOX / 2}
+                  top={vfHeight / 2 - FOCUS_BOX / 2}
+                />
+              </Animated.View>
               <FocusRing x={ring.x} y={ring.y} id={ring.id} locked={ring.locked} />
               {ring.locked && (
                 <Animated.View
@@ -609,7 +687,6 @@ export default function CameraScreen() {
               )}
             </Animated.View>
 
-            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.blink, blinkStyle]} />
             {access === 'off' && <AccessOff />}
             {/* The thin bright edge of Gamut's glass, framing the picture. */}
             <View pointerEvents="none" style={styles.vfEdge} />
@@ -674,7 +751,9 @@ export default function CameraScreen() {
         />
 
 
-        <Animated.View entering={glassEnter(170)}>
+        {/* The brightness wheel, centred in the space between the
+            viewfinder and the shutter row. */}
+        <Animated.View entering={glassEnter(170)} style={styles.dialSlot}>
           <Animated.View
             pointerEvents={review || !canExpose ? 'none' : 'auto'}
             style={[liveStyle, !canExpose && styles.hidden]}
@@ -713,6 +792,7 @@ export default function CameraScreen() {
           </Animated.View>
           <ReviewButtons
             visible={review && !keeping}
+            touchable={!!shotUri}
             style={LIQUID_GLASS_AVAILABLE ? reviewMoveStyle : reviewStyle}
             contentStyle={LIQUID_GLASS_AVAILABLE ? reviewFadeStyle : undefined}
             onRetake={retake}
@@ -770,7 +850,6 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   lockText: { ...fonts.mono, fontSize: 11, color: C.background },
-  blink: { backgroundColor: '#000' },
   hidden: { opacity: 0 },
   flashMenu: {
     position: 'absolute',
@@ -786,7 +865,8 @@ const styles = StyleSheet.create({
   flashMenuLiquid: { backgroundColor: 'transparent' },
 
   // --- Bottom ---
-  bottom: { flex: 1, justifyContent: 'space-between', paddingTop: 14 },
+  bottom: { flex: 1, justifyContent: 'space-between' },
+  dialSlot: { flex: 1, justifyContent: 'center' },
   zoomInFrame: { position: 'absolute', left: 0, right: 0, bottom: 14, alignItems: 'center' },
   shutterRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 32 },
   // A precise ring and a warm off-white disc.

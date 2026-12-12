@@ -59,11 +59,12 @@ export function evToRaw(ev: number): number {
 
 // The reading under the dial: "EV 0.0", "EV +0.3", "EV −1.0" (a true
 // minus sign, which lines up with the plus in Space Mono).
-export function formatEv(ev: number): string {
+// `unit` false leaves the "EV " off, for when it is written separately.
+export function formatEv(ev: number, unit = true): string {
   'worklet';
   const r = Math.round(ev * 10) / 10;
   const sign = r > 0 ? '+' : r < 0 ? '−' : '';
-  return `EV ${sign}${Math.abs(r).toFixed(1)}`;
+  return `${unit ? 'EV ' : ''}${sign}${Math.abs(r).toFixed(1)}`;
 }
 
 // The stops this phone's camera allows, cut to plus or minus EV_LIMIT.

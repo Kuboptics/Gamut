@@ -51,8 +51,12 @@ export function ReviewButtons({
   onRetake,
   onKeep,
   contentStyle,
+  touchable = true,
 }: {
   visible: boolean;
+  // False while the photo is still being processed: the buttons already
+  // show (so the shot clearly happened) but don't respond yet.
+  touchable?: boolean;
   style: StyleProp<ViewStyle>;
   onRetake: () => void;
   onKeep: () => void;
@@ -63,7 +67,7 @@ export function ReviewButtons({
   contentStyle?: StyleProp<AnimatedStyle<ViewStyle>>;
 }) {
   return (
-    <Animated.View pointerEvents={visible ? 'box-none' : 'none'} style={[styles.row, style]}>
+    <Animated.View pointerEvents={visible && touchable ? 'box-none' : 'none'} style={[styles.row, style]}>
       <View style={styles.slot}>
         <SpringPress onPress={onRetake} style={[FALLBACK_GLASS, styles.button]} accessibilityLabel="Retake" pressedScale={0.95}>
           <CameraGlass radius={28} active={visible} />

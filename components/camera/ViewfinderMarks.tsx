@@ -3,7 +3,7 @@ import { StyleSheet, View, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 
 import { motionReduceMotion } from '../../constants/motion';
-import { CORNER, DOT, FOCUS_BOX, FOCUS_YELLOW, LINE, LIQUID, LOCK_SPREAD, SETTLE } from './cameraStyle';
+import { CORNER, DOT, FOCUS_BOX, FOCUS_YELLOW, LINE, LIQUID, LOCK_SPREAD, MARK, SETTLE } from './cameraStyle';
 
 // What is drawn over the live picture: the fixed centre square with
 // today's color dot, the thirds grid, and the tap-to-focus ring.
@@ -98,7 +98,7 @@ export function FocusRing({ x, y, id, locked }: { x: number; y: number; id: numb
 
 const styles = StyleSheet.create({
   focusBox: { position: 'absolute', width: FOCUS_BOX, height: FOCUS_BOX },
-  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: 'rgba(242,240,232,0.9)' },
+  corner: { position: 'absolute', width: CORNER, height: CORNER, borderColor: MARK },
   dot: {
     position: 'absolute',
     left: FOCUS_BOX / 2 - DOT / 2,
