@@ -1,9 +1,13 @@
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { useEffect } from 'react';
 
 import { useAuth } from '../context/AuthContext';
 import { getExpoPushTokenAsync } from '../lib/notifications';
-import { savePushToken } from '../lib/pushTokens';
+import { saveAppVersion, savePushToken } from '../lib/pushTokens';
+
+// The version of the app that's running, the same value Settings shows.
+const APP_VERSION = Constants.expoConfig?.version ?? '';
 
 // Keeps this device's Expo push token up to date in Supabase, but never
 // asks for permission itself — that stays owned by the notifications
@@ -19,6 +23,10 @@ export function useRegisterPushToken(): void {
 
   useEffect(() => {
     if (!user) return;
+
+    // Saved whether or not notifications are allowed, so the version is
+    // already known if the player turns them on later.
+    if (APP_VERSION) saveAppVersion(user.id, APP_VERSION).catch(() => {});
 
     Notifications.getPermissionsAsync().then(({ granted }) => {
       if (!granted) return;

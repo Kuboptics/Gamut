@@ -1,11 +1,17 @@
 import * as Notifications from 'expo-notifications';
+import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
-// Sends the player to Today (app/(tabs)/index.tsx, route "/") when they
-// tap a friend-nudge push — it's already the deep-link target as-is,
-// since it branches itself between the completed and in-progress states,
-// so no separate "submission screen" route is needed.
+import { APP_STORE_APP_URL, APP_STORE_URL } from '../lib/appStoreVersion';
+
+// Decides where a tapped push takes the player:
+// - a friend-nudge push ("friend-submitted") goes to Today
+//   (app/(tabs)/index.tsx, route "/"). It's already the deep-link target
+//   as-is, since it branches itself between the completed and in-progress
+//   states, so no separate "submission screen" route is needed.
+// - a new-version push ("app-update", from the notify-app-update Edge
+//   Function) opens Gamut's page in the App Store.
 //
 // Covers both ways a tap can be observed: cold-start, where the app was
 // closed and the tap is what launched it (getLastNotificationResponseAsync
@@ -18,18 +24,22 @@ export function useNotificationTapDeepLink(): void {
   const router = useRouter();
 
   useEffect(() => {
-    Notifications.getLastNotificationResponseAsync().then((response) => {
-      if (response?.notification.request.content.data?.type === 'friend-submitted') {
+    function handle(response: Notifications.NotificationResponse | null) {
+      const type = response?.notification.request.content.data?.type;
+      if (type === 'friend-submitted') {
         router.push('/');
+      } else if (type === 'app-update') {
+        // Forget this tap, so the App Store doesn't open again by itself
+        // the next time this runs (the last tap is remembered).
+        Notifications.clearLastNotificationResponse();
+        // The itms-apps address opens the App Store app directly; the web
+        // address is the fallback (same as the Update banner).
+        Linking.openURL(APP_STORE_APP_URL).catch(() => Linking.openURL(APP_STORE_URL).catch(() => {}));
       }
-    });
+    }
 
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => {
-      if (response.notification.request.content.data?.type === 'friend-submitted') {
-        router.push('/');
-      }
-    });
-
+    Notifications.getLastNotificationResponseAsync().then(handle);
+    const subscription = Notifications.addNotificationResponseReceivedListener(handle);
     return () => subscription.remove();
   }, [router]);
 }

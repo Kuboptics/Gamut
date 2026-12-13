@@ -36,6 +36,15 @@ export async function savePushToken(userId: string, token: string): Promise<void
   }
 }
 
+// Saves which Gamut version this player runs, so the "new version" push
+// (supabase/functions/notify-app-update) skips players already up to
+// date. Best effort: no profile row yet, or no network, just means this
+// player counts as "behind" and may get one push they didn't need.
+export async function saveAppVersion(userId: string, version: string): Promise<void> {
+  const { error } = await supabase.from('profiles').update({ app_version: version }).eq('id', userId);
+  if (error) throw error;
+}
+
 export async function setNotificationsEnabled(userId: string, enabled: boolean): Promise<void> {
   const { data, error } = await supabase
     .from('profiles')
