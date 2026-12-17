@@ -20,6 +20,7 @@ import { fonts, spacing, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useAvatarUrls } from '../../lib/avatars';
+import { useWinnerBorders, type WornBorder } from '../../lib/winnerBorderData';
 import { getDailyTarget } from '../../lib/dailyColor';
 import {
   blockUser,
@@ -62,6 +63,12 @@ export default function ManageFriendsScreen() {
   // Friends' profile photos (only accepted friends can see each other's).
   const avatarUrls = useAvatarUrls(
     friends.map((friend) => friend.userId),
+    friends
+  );
+  // Cycle winners' victory borders among your friends.
+  const winnerBorders = useWinnerBorders(
+    friends.map((friend) => friend.userId),
+    null,
     friends
   );
   const [blocked, setBlocked] = useState<BlockedUser[]>([]);
@@ -120,7 +127,9 @@ export default function ManageFriendsScreen() {
         setLoadError(true);
         setFriendsStatus('failed');
       });
-    withTimeout(fetchBlockedUsers(userId)).then(setBlocked).catch(() => setLoadError(true));
+    withTimeout(fetchBlockedUsers(userId))
+      .then(setBlocked)
+      .catch(() => setLoadError(true));
   }, [userId]);
 
   useFocusEffect(refresh);
@@ -296,7 +305,13 @@ export default function ManageFriendsScreen() {
                   variant="glass"
                   style={styles.halfButton}
                 />
-                <PrimaryButton label="Share" onPress={handleShareCode} variant="glass" tint={todayHex} style={styles.halfButton} />
+                <PrimaryButton
+                  label="Share"
+                  onPress={handleShareCode}
+                  variant="glass"
+                  tint={todayHex}
+                  style={styles.halfButton}
+                />
               </View>
             </>
           ) : (
@@ -403,7 +418,11 @@ export default function ManageFriendsScreen() {
             <View style={styles.rowList}>
               {friends.map((friend, index) => (
                 <Animated.View key={friend.id} style={styles.row} entering={rowEnter(index)}>
-                  <Avatar name={friend.displayName} url={avatarUrls[friend.userId]} />
+                  <Avatar
+                    name={friend.displayName}
+                    url={avatarUrls[friend.userId]}
+                    border={winnerBorders[friend.userId] ?? null}
+                  />
                   <View style={styles.rowIdentity}>
                     <Text style={styles.rowName} numberOfLines={1}>
                       {friend.displayName}
@@ -436,7 +455,10 @@ export default function ManageFriendsScreen() {
                 <Text style={[styles.rowName, styles.rowIdentity]} numberOfLines={1}>
                   {blockedUser.displayName}
                 </Text>
-                <PressableOpacity onPress={() => handleUnblock(blockedUser)} accessibilityLabel={`Unblock ${blockedUser.displayName}`}>
+                <PressableOpacity
+                  onPress={() => handleUnblock(blockedUser)}
+                  accessibilityLabel={`Unblock ${blockedUser.displayName}`}
+                >
                   <Text style={styles.unblock}>Unblock</Text>
                 </PressableOpacity>
               </View>
@@ -462,8 +484,8 @@ function rowEnter(index: number) {
 }
 
 // A player's photo, or their initials, the same as on the roll call.
-function Avatar({ name, url }: { name: string; url?: string }) {
-  return <PlayerAvatar name={name} size={AVATAR_SIZE} url={url} />;
+function Avatar({ name, url, border }: { name: string; url?: string; border?: WornBorder | null }) {
+  return <PlayerAvatar name={name} size={AVATAR_SIZE} url={url} border={border} />;
 }
 
 // A row's shape while loading, so nothing jumps when it arrives.

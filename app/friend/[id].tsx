@@ -21,6 +21,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useAvatarUrls } from '../../lib/avatars';
+import { useWinnerBorders, type WornBorder } from '../../lib/winnerBorderData';
 import { cycleInfo, cyclePoints } from '../../lib/cycle';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { blockUser, removeFriend } from '../../lib/friends';
@@ -62,6 +63,7 @@ export default function FriendProfileScreen() {
 
   const [history, setHistory] = useState<FriendHistory | null>(null);
   const avatarUrls = useAvatarUrls(id ? [id] : [], history);
+  const winnerBorders = useWinnerBorders(id ? [id] : [], user?.id ?? null, history);
   const [loadError, setLoadError] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
@@ -171,6 +173,7 @@ export default function FriendProfileScreen() {
           isOwnProfile={isOwnProfile}
           bottomInset={insets.bottom}
           avatarUrl={id ? avatarUrls[id] : undefined}
+          border={id ? (winnerBorders[id] ?? null) : null}
         />
       )}
     </View>
@@ -182,11 +185,14 @@ function ProfileBody({
   isOwnProfile,
   bottomInset,
   avatarUrl,
+  border,
 }: {
   history: FriendHistory;
   isOwnProfile: boolean;
   bottomInset: number;
   avatarUrl?: string;
+  // The victory border this player wears this cycle, if any.
+  border: WornBorder | null;
 }) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
@@ -224,7 +230,6 @@ function ProfileBody({
         ? "You're tied."
         : `${leader === 'you' ? "You're" : `${history.displayName} is`} ahead by ${lead.toLocaleString('en-US')} ${lead === 1 ? 'point' : 'points'}.`;
 
-
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="never"
@@ -245,6 +250,7 @@ function ProfileBody({
             size={AVATAR_SIZE}
             url={avatarUrl}
             ringColor={isOwnProfile ? todayHex : undefined}
+            border={border}
           />
         </PressableOpacity>
         <Text style={styles.name} numberOfLines={1}>

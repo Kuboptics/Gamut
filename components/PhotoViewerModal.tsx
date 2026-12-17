@@ -23,6 +23,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { motionDuration, motionEasing } from '../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useAuth } from '../context/AuthContext';
+import type { WornBorder } from '../lib/winnerBorderData';
 import { useOverlay } from '../context/OverlayContext';
 import { PASS_THRESHOLD, PHOTOS_PER_ROUND } from '../context/RoundContext';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
@@ -42,6 +43,8 @@ type PhotoViewerModalProps = {
   onClose: () => void;
   // Profile photo links by user id, for the header avatar.
   avatarUrls?: Record<string, string>;
+  // Cycle winners' victory borders, by player (lib/winnerBorderData.ts).
+  winnerBorders?: Record<string, WornBorder>;
 };
 
 // The page margin from the Afterlight design.
@@ -90,7 +93,6 @@ function containSize(
   return { width: available.height * imageRatio, height: available.height };
 }
 
-
 // The viewer's opening: the backdrop dissolves in, then the photo rises
 // a short way into place, a beat behind it, so opening a photo feels like
 // the rest of the app's calm entrances rather than a cut.
@@ -102,7 +104,13 @@ const PHOTO_RISE_DISTANCE = 18;
 // One photo, centered in its area. It stays invisible until its real
 // shape is known, then rises and fades in at its final size, so it never
 // shows at a wrong size and snaps.
-function PhotoFrame({ url, area }: { url: string; area: { top: number; left: number; width: number; height: number } }) {
+function PhotoFrame({
+  url,
+  area,
+}: {
+  url: string;
+  area: { top: number; left: number; width: number; height: number };
+}) {
   const styles = useThemedStyles(makeStyles);
   const reducedMotion = useReducedMotion();
   const [imageSize, setImageSize] = useState<{ width: number; height: number } | null>(null);
@@ -156,7 +164,7 @@ function PhotoFrame({ url, area }: { url: string; area: { top: number; left: num
 // Swipe sideways between their photos, swipe down or tap to close. The
 // header shows who and their score today; the footer shows the frame,
 // its score and the day's color. Friends' photos can be reported.
-export function PhotoViewerModal({ entry, initialIndex, onClose, avatarUrls }: PhotoViewerModalProps) {
+export function PhotoViewerModal({ entry, initialIndex, onClose, avatarUrls, winnerBorders }: PhotoViewerModalProps) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
@@ -302,6 +310,7 @@ export function PhotoViewerModal({ entry, initialIndex, onClose, avatarUrls }: P
               size={AVATAR_SIZE}
               url={avatarUrls?.[shown.userId]}
               ringColor={isYou ? dayHex : undefined}
+              border={winnerBorders?.[shown.userId] ?? null}
             />
             <View style={styles.identityText}>
               <Text style={styles.name} numberOfLines={1}>
@@ -350,7 +359,10 @@ export function PhotoViewerModal({ entry, initialIndex, onClose, avatarUrls }: P
               )}
               {currentScore !== undefined && (
                 <View
-                  style={[styles.passDot, { backgroundColor: currentScore >= PASS_THRESHOLD ? colors.positive : colors.signal }]}
+                  style={[
+                    styles.passDot,
+                    { backgroundColor: currentScore >= PASS_THRESHOLD ? colors.positive : colors.signal },
+                  ]}
                 />
               )}
             </View>

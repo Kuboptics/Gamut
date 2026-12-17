@@ -1,4 +1,4 @@
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useIsFocused } from '@react-navigation/native';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -28,6 +28,7 @@ import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useFadeIn } from '../../hooks/useFadeIn';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { useAvatarUrls } from '../../lib/avatars';
+import { useWinnerBorders, type WornBorder } from '../../lib/winnerBorderData';
 import { badgeForPoints, cycleInfo, type Badge } from '../../lib/cycle';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { blockUser, fetchFriends, fetchIncomingRequests, removeFriend, type Friend } from '../../lib/friends';
@@ -74,6 +75,12 @@ export default function FriendsScreen() {
   // Profile photos, checked again each time the board reloads.
   const avatarUrls = useAvatarUrls(
     leaderboard.map((entry) => entry.userId),
+    leaderboard
+  );
+  // Cycle winners' borders, checked again each time the board reloads.
+  const winnerBorders = useWinnerBorders(
+    leaderboard.map((entry) => entry.userId),
+    userId ?? null,
     leaderboard
   );
   const [friends, setFriends] = useState<Friend[]>([]);
@@ -330,6 +337,7 @@ export default function FriendsScreen() {
                           lastCycle={cycleNumber - 1}
                           dayHex={todayTarget.hex}
                           avatarUrl={avatarUrls[entry.userId]}
+                          border={winnerBorders[entry.userId] ?? null}
                           isLast={index === rows.length - 1}
                           onOpenPhoto={(photoIndex) => setViewer({ entry, index: photoIndex })}
                           onOpenProfile={() =>
@@ -375,6 +383,7 @@ export default function FriendsScreen() {
         initialIndex={viewer?.index ?? 0}
         onClose={() => setViewer(null)}
         avatarUrls={avatarUrls}
+        winnerBorders={winnerBorders}
       />
     </View>
   );
@@ -412,6 +421,8 @@ type RowProps = {
   dayHex: string;
   isLast: boolean;
   avatarUrl?: string;
+  // The victory border this player wears this cycle, if any.
+  border: WornBorder | null;
   onOpenPhoto: (index: number) => void;
   onOpenProfile: () => void;
   onLongPress?: () => void;
@@ -427,6 +438,7 @@ function RollCallRow({
   lastCycle,
   dayHex,
   avatarUrl,
+  border,
   isLast,
   onOpenPhoto,
   onOpenProfile,
@@ -438,9 +450,10 @@ function RollCallRow({
   const isCurrent = view === 'current';
   const points = isCurrent ? entry.cyclePoints : entry.lastCyclePoints;
   const medal: Badge | null = isCurrent ? entry.badgeSoFar : badgeForPoints(entry.lastCyclePoints, lastCycle);
-  // The crown marks last cycle's winner: worn this cycle in the current
-  // view, and next to the winning score in the last-cycle view.
-  const showCrown = entry.hasCrown;
+  // The crown marks last cycle's winner, on their avatar: whoever this
+  // board crowns, and anyone wearing a winner's border (it always comes
+  // with its crown). See docs/superpowers/specs/2026-12-17-cycle-winner-crown-design.md.
+  const showCrown = entry.hasCrown || border !== null;
 
   return (
     <View style={[styles.row, !isLast && !isYou && styles.rowDivider, isYou && styles.rowYou]}>
@@ -453,16 +466,19 @@ function RollCallRow({
         }`}
       >
         <View style={styles.rankColumn}>
-          {showCrown ? (
-            <MaterialCommunityIcons name="crown" size={18} color={colors.medalGold} />
-          ) : (
-            <Text style={styles.rank} maxFontSizeMultiplier={ROW_NUMBER_MAX_FONT_SCALE}>
-              {rank}
-            </Text>
-          )}
+          <Text style={styles.rank} maxFontSizeMultiplier={ROW_NUMBER_MAX_FONT_SCALE}>
+            {rank}
+          </Text>
         </View>
 
-        <Avatar name={entry.displayName} size={AVATAR_SIZE} url={avatarUrl} ringColor={isYou ? dayHex : undefined} />
+        <Avatar
+          name={entry.displayName}
+          size={AVATAR_SIZE}
+          url={avatarUrl}
+          ringColor={isYou ? dayHex : undefined}
+          border={border}
+          crowned={showCrown}
+        />
 
         <View style={styles.identity}>
           <View style={styles.nameRow}>

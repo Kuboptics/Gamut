@@ -6,17 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
 import * as Updates from 'expo-updates';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  Alert,
-  Linking,
-  Platform,
-  StyleSheet,
-  Switch,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Alert, Linking, Platform, StyleSheet, Switch, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
@@ -51,6 +41,7 @@ import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useCollapseScroll } from '../../hooks/useCollapseScroll';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
+import { useWinnerBorders } from '../../lib/winnerBorderData';
 import { getSaveToLibrary, setSaveToLibrary } from '../../lib/cameraPrefs';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { ensureProfile, updateDisplayName } from '../../lib/friends';
@@ -188,6 +179,8 @@ export default function SettingsScreen() {
 
   // Your profile photo, seen by you and your friends.
   const avatarUrls = useAvatarUrls(userId ? [userId] : []);
+  // Your own victory border, while you wear one.
+  const myBorders = useWinnerBorders(userId ? [userId] : [], userId ?? null);
   const myAvatarUrl = userId ? avatarUrls[userId] : undefined;
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
@@ -528,7 +521,12 @@ export default function SettingsScreen() {
                             accessibilityRole="button"
                             accessibilityLabel={myAvatarUrl ? 'Change profile photo' : 'Add profile photo'}
                           >
-                            <Avatar name={savedName || 'Player'} size={PROFILE_AVATAR} url={myAvatarUrl} />
+                            <Avatar
+                              name={savedName || 'Player'}
+                              size={PROFILE_AVATAR}
+                              url={myAvatarUrl}
+                              border={userId ? (myBorders[userId] ?? null) : null}
+                            />
                             <View style={[styles.cameraBadge, { borderColor: colors.background }]}>
                               {isSavingAvatar ? (
                                 <ActivityIndicator size="small" color={colors.textPrimary} />
@@ -558,11 +556,7 @@ export default function SettingsScreen() {
                         {profileLoadError && (
                           <View style={styles.inlineGroup}>
                             <Text style={styles.error}>Couldn&apos;t load your profile.</Text>
-                            <PrimaryButton
-                              label="Try again"
-                              onPress={refreshProfile}
-                              variant="glass"
-                            />
+                            <PrimaryButton label="Try again" onPress={refreshProfile} variant="glass" />
                           </View>
                         )}
 
