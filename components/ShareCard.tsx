@@ -1,17 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
-import { forwardRef } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
-import { SHARE_PAGE_URL } from '../constants/links';
 import { darkColors, fonts } from '../constants/theme';
 import { PASS_THRESHOLD } from '../context/RoundContext';
 import { AMBIENT_INTENSITY, withOpacity } from './AmbientBackground';
+import { AppStoreBadge } from './AppStoreBadge';
 import { SHEEN, TINT } from './GlassSurface';
 
-// The share card's size in points. Captured at 3x, this makes a
-// 1080 x 1920 image: exactly an Instagram Story.
-export const SHARE_CARD_WIDTH = 360;
-export const SHARE_CARD_HEIGHT = 640;
+// The share card's size in points: a 2:3 card, smaller than a Story, so
+// it can float on one as a sticker (components/ShareFrames.tsx wraps it
+// for Instagram and for the share sheet).
+export const SHARE_CARD_WIDTH = 320;
+export const SHARE_CARD_HEIGHT = 480;
 
 export type ShareCardProps = {
   hex: string;
@@ -32,10 +32,9 @@ export type ShareCardProps = {
 // understands the card at a glance.
 export const SHARE_SLOGAN = 'One color a day. Find it, photograph it, match it.';
 
-// Where to find Gamut, printed at the bottom of the card so anyone seeing
-// the Story knows where to go, even if the sharer adds no Link sticker:
-// "kuboptics.github.io/gamut-app".
-const PAGE_ADDRESS = SHARE_PAGE_URL.replace(/^https?:\/\//, '').replace(/\/$/, '');
+// The card's sign-off, next to the App Store badge: nobody types a web
+// address off a Story, so the card names the game instead.
+export const SHARE_TAGLINE = 'GAMUT · DAILY COLOR HUNT';
 
 // Always in Gamut's dark look, whatever the app's own light or dark
 // setting, so every shared card looks the same.
@@ -48,7 +47,7 @@ function shortDate(dateKey: string): string {
 
 // The day's color glowing in from the corners, the same three glows as
 // the app's background (components/AmbientBackground.tsx).
-function ambientGlow(hex: string): string {
+export function ambientGlow(hex: string): string {
   const i = AMBIENT_INTENSITY.dark;
   const glow = (opacity: number, size: string, at: string) =>
     `radial-gradient(${size} at ${at}, ${withOpacity(hex, opacity)} 0%, ${withOpacity(hex, 0)} 100%)`;
@@ -71,22 +70,20 @@ function glassImage(hex: string): string {
   ].join(', ');
 }
 
-// The image a player shares: design A, "Specimen". The day's color in a
-// glass panel, the three photos with their scores, and the round's score
-// with its verdict and points. Drawn at a fixed size so the image is the
-// same on every iPhone; app/share.tsx scales it down to preview it and
-// captures it at full size.
-export const ShareCard = forwardRef<View, ShareCardProps>(function ShareCard(
-  { hex, colorName, dateKey, scores, photoUris, average, passed, points },
-  ref
-) {
+// The card's own glass: a soft diagonal sheen over the whole card, the
+// same light as components/GlassSurface.tsx, so its edges catch the light.
+const CARD_SHEEN = `linear-gradient(to bottom right, rgba(255, 255, 255, ${SHEEN.dark.from}), rgba(255, 255, 255, ${SHEEN.dark.to}))`;
+
+// The image a player shares: the day's color in a glass panel, the three
+// photos with their scores, and the round's score with its verdict and
+// points, signed off with the App Store badge. A rounded card with a lit
+// edge, drawn at a fixed size so it is the same on every iPhone. It is
+// never shown in the app: components/ShareFrames.tsx wraps it (with its
+// shadow) and the wrapper is what gets captured.
+export function ShareCard({ hex, colorName, dateKey, scores, photoUris, average, passed, points }: ShareCardProps) {
   const hasPhotos = photoUris.length > 0;
   return (
-    <View
-      ref={ref}
-      collapsable={false}
-      style={[styles.card, { experimental_backgroundImage: ambientGlow(hex) }]}
-    >
+    <View style={[styles.card, { experimental_backgroundImage: `${CARD_SHEEN}, ${ambientGlow(hex)}` }]}>
       <View style={styles.header}>
         <Text style={styles.wordmark}>GAMUT</Text>
         <Text style={styles.mono}>{shortDate(dateKey)}</Text>
@@ -135,26 +132,33 @@ export const ShareCard = forwardRef<View, ShareCardProps>(function ShareCard(
         </View>
         <View style={styles.footerRight}>
           <View style={[styles.pill, passed ? styles.pillPass : styles.pillFail]}>
-            <Ionicons name={passed ? 'checkmark' : 'close'} size={14} color={C.textPrimary} />
+            <Ionicons name={passed ? 'checkmark' : 'close'} size={12} color={C.textPrimary} />
             <Text style={styles.pillText}>{passed ? 'Pass' : 'Fail'}</Text>
           </View>
           <Text style={styles.mono}>+{points} PTS</Text>
         </View>
       </View>
-      <Text style={[styles.mono, styles.address]}>{PAGE_ADDRESS}</Text>
+      <View style={styles.brand}>
+        <Text style={styles.tagline}>{SHARE_TAGLINE}</Text>
+        <AppStoreBadge height={26} />
+      </View>
     </View>
   );
-});
+}
 
 const styles = StyleSheet.create({
   card: {
     width: SHARE_CARD_WIDTH,
     height: SHARE_CARD_HEIGHT,
     backgroundColor: C.background,
+    borderRadius: 28,
+    borderCurve: 'continuous',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: SHEEN.dark.edge,
     overflow: 'hidden',
-    paddingHorizontal: 24,
-    paddingTop: 30,
-    paddingBottom: 20,
+    paddingHorizontal: 20,
+    paddingTop: 20,
+    paddingBottom: 14,
   },
   header: {
     flexDirection: 'row',
@@ -164,54 +168,54 @@ const styles = StyleSheet.create({
   // The spaced wordmark from the app's header (components/AppHeader.tsx).
   slogan: {
     ...fonts.primary,
-    fontSize: 13,
-    lineHeight: 18,
+    fontSize: 11.5,
+    lineHeight: 16,
     color: C.textMuted,
-    marginTop: 12,
+    marginTop: 8,
   },
   grow: {
     flex: 1,
   },
   wordmark: {
     ...fonts.primary,
-    fontSize: 17,
-    letterSpacing: 7,
+    fontSize: 15,
+    letterSpacing: 6,
     color: C.textPrimary,
   },
   // Space Mono: hex, date, frame scores and points.
   mono: {
     ...fonts.mono,
-    fontSize: 11,
+    fontSize: 10,
     letterSpacing: 1,
     color: C.textMuted,
   },
   glass: {
-    marginTop: 18,
-    padding: 12,
-    borderRadius: 26,
+    marginTop: 14,
+    padding: 9,
+    borderRadius: 20,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: SHEEN.dark.edge,
     overflow: 'hidden',
   },
   swatch: {
-    borderRadius: 16,
+    borderRadius: 13,
     borderCurve: 'continuous',
   },
   swatchWithPhotos: {
-    height: 150,
+    height: 96,
   },
   caption: {
     flexDirection: 'row',
     alignItems: 'baseline',
     justifyContent: 'space-between',
     gap: 12,
-    marginTop: 12,
-    paddingHorizontal: 4,
+    marginTop: 9,
+    paddingHorizontal: 3,
   },
   colorName: {
     ...fonts.primaryMedium,
-    fontSize: 18,
+    fontSize: 15,
     color: C.textPrimary,
     flexShrink: 1,
   },
@@ -219,9 +223,9 @@ const styles = StyleSheet.create({
   photoRow: {
     flex: 1,
     flexDirection: 'row',
-    gap: 9,
-    marginTop: 14,
-    marginBottom: 18,
+    gap: 7,
+    marginTop: 12,
+    marginBottom: 10,
   },
   photoCell: {
     flex: 1,
@@ -229,20 +233,20 @@ const styles = StyleSheet.create({
   photo: {
     flex: 1,
     width: '100%',
-    borderRadius: 14,
+    borderRadius: 11,
     borderCurve: 'continuous',
     backgroundColor: C.surface,
   },
   photoScore: {
     textAlign: 'center',
-    marginTop: 7,
+    marginTop: 5,
   },
   meterTrack: {
     height: 3,
     borderRadius: 2,
     backgroundColor: C.textPrimary + '1F',
-    marginHorizontal: 10,
-    marginTop: 6,
+    marginHorizontal: 8,
+    marginTop: 4,
     overflow: 'hidden',
   },
   meterFill: {
@@ -263,36 +267,47 @@ const styles = StyleSheet.create({
   // The big thin score, like the result screen's.
   score: {
     ...fonts.light,
-    fontSize: 84,
-    lineHeight: 88,
-    letterSpacing: -3,
+    fontSize: 64,
+    lineHeight: 68,
+    letterSpacing: -2,
     color: C.textPrimary,
     fontVariant: ['tabular-nums'],
   },
   scoreOutOf: {
     ...fonts.light,
-    fontSize: 20,
+    fontSize: 16,
     color: C.textMuted,
-    marginLeft: 4,
+    marginLeft: 3,
   },
-  address: {
-    textAlign: 'center',
-    fontSize: 10,
-    marginTop: 14,
+  // The sign-off row under a hairline: tagline left, App Store badge right.
+  brand: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: 10,
+    paddingTop: 10,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: C.textPrimary + '1A',
+  },
+  tagline: {
+    ...fonts.mono,
+    fontSize: 9.5,
+    letterSpacing: 1.5,
+    color: C.textPrimary,
   },
   footerRight: {
     alignItems: 'flex-end',
-    gap: 8,
-    paddingBottom: 14,
+    gap: 6,
+    paddingBottom: 8,
   },
   pill: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 5,
+    gap: 4,
     borderWidth: 1,
     borderRadius: 999,
-    paddingHorizontal: 12,
-    paddingVertical: 5,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
   },
   pillPass: {
     borderColor: C.positive,
@@ -304,7 +319,7 @@ const styles = StyleSheet.create({
   },
   pillText: {
     ...fonts.primaryMedium,
-    fontSize: 14,
+    fontSize: 12,
     color: C.textPrimary,
   },
 });
