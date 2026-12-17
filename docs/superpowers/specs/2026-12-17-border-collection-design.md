@@ -1,111 +1,126 @@
 # Border collection: design
 
 Date: 2026-12-17. Follows the cycle winner crown work
-(`2026-12-17-cycle-winner-crown-design.md`) on branch liquid-glass.
+(`2026-12-17-cycle-winner-crown-design.md`) on branch liquid-glass, and
+replaces its "winner picks one of several borders" part.
 
 ## Intent
 
 Today only a cycle's winner gets anything to wear. Hadrien wants every
 player to have a reason to care about borders: borders you see on your own
 profile, some locked, unlocked by playing well over time. Winning a cycle
-must stay the top prize.
+stays the top prize, with one border of its own.
 
 ## Goals
 
-- A profile photo screen in Settings where you see your photo large,
-  wearing your border, and choose your border.
-- Every border is shown there, locked or not. Locked ones say how to unlock
-  them, with your progress.
-- Two families of border:
-  - **Winner borders** (Starlight, Halo, Laurel, Spectrum): gold, with the
-    inscription, earned by winning a cycle, worn for the next cycle only.
-  - **Collection borders**: new, silver and white metal, no inscription,
-    unlocked for good by achievements.
-- Friends see the border you wear, wherever your avatar appears.
+- One winner border, called **Winner** (today's Starlight: gold ring,
+  stars, inscription). A cycle's winner wears it automatically for the next
+  cycle. Nobody chooses it and nobody else can wear it.
+- Five **achievement borders**, unlocked for good by playing:
+  Halo, Laurel, Spectrum (today's designs, without the inscription), and
+  two new medal borders, Gold and Diamond.
+- A profile photo screen in Settings: your photo large, wearing your
+  border, and every border below it. Unlocked ones you can wear; locked
+  ones are dimmed with a lock and how to unlock them, with your progress.
+- Friends see the border you wear wherever your avatar appears.
 
 ## Non-goals
 
-- A shop, or spending points. Points stay the leaderboard score only.
-  (Hadrien chose achievements over a shop on 2026-12-17.)
+- A shop, or spending points (Hadrien chose achievements, 2026-12-17).
 - Unlocks checked by the server. A player who knows how could set their own
-  border; among friends this is low stakes. Can be added later.
-- Achievements that need other players' data (for example "win 3 cycles").
+  border; among friends this is low stakes.
+- Achievements that need other players' data.
 
 ## Anti-goals
 
-- Gold anywhere outside the winner borders: gold must keep meaning "won".
 - Pop-ups, banners or nudges about achievements. No hand-holding: an unlock
-  shows as "New" on its tile the next time you open your borders, nothing
-  more.
-- Anything that leaves Expo Go compatibility or needs a store build: both
-  phases ship over the air on 1.4.0.
+  shows as "New" on its tile the next time you open your borders.
+- Anything needing a store build: this ships over the air on 1.4.0.
 
 ## Approaches
 
 1. **Shop: spend points on borders.** Rejected: buying would lower your
-   rank, or need a second currency to balance.
-2. **Achievements worked out on the phone (chosen).** Your unlocks come from
-   your own play history, which the app already keeps in the cloud. Only the
-   border you wear goes to the server. Simple, no new server logic.
-3. **Achievements checked by the server.** Cheat-proof, but needs database
-   functions and more SQL for a game among friends. Deferred.
+   rank, or need a second currency.
+2. **Achievements worked out on the phone (chosen).** Unlocks come from your
+   own play history, which the app already keeps in the cloud. Only the
+   border you wear goes to the server.
+3. **Achievements checked by the server.** Cheat-proof but needs database
+   functions. Deferred.
 
-## Phase 1: the profile photo screen (ships with the crown update)
+## The borders and how to unlock them
 
-- In Settings, tapping your photo opens Apple's page sheet (like the border
-  picker): your photo at about 160 pt wearing your current border, the
-  existing photo actions (take photo, choose from library, remove), and a
-  "Borders" grid below.
-- The grid reuses the picker's tiles. In phase 1 it holds the four winner
-  borders.
-  - The cycle's winner can tap one and Select it (saved as today).
-  - Everyone else sees them dimmed with a small lock and "Win a cycle to
-    wear".
-- No new SQL in this phase.
+| Border | How you get it | Look |
+| --- | --- | --- |
+| Winner | Win a cycle; worn the whole next cycle, then it ends | Starlight as built, inscription on large avatars |
+| Halo | A 7-day streak (best streak ever) | As built, no inscription |
+| Laurel | A 30-day streak | As built, no inscription |
+| Spectrum | 100 days played | As built, no inscription; shows the current cycle's day colors |
+| Gold | A Gold medal (or better) in any cycle | New, in the Gold medal's metal; designed with a mockup first |
+| Diamond | A Diamond medal | New, in the Diamond medal's colors; mockup first |
 
-## Phase 2: collection borders and achievements (its own update)
+All borders keep the slow circling light and the sharp drawing already
+built.
 
-Six collection borders, one per achievement. Their look is designed with a
-mockup first (silver or white metal, the same slow circling light as the
-winner borders, no inscription), then built.
+What you wear: the Winner border while it is yours (the cycle after your
+win); otherwise the achievement border you chose; otherwise none.
 
-The achievements, all worked out from your play history (one row per day
-played, with its average score):
+## The winner moment
 
-| Achievement | Rule |
-| --- | --- |
-| Week streak | Best streak ever of 7 days or more |
-| Month streak | Best streak ever of 30 days or more |
-| Gold | Earned at least one Gold medal (or better) in a cycle |
-| Diamond | Earned at least one Diamond medal |
-| Hundred days | 100 days played in all |
-| Collector | 20,000 points in all time (about 165 days of play) |
+With nothing to choose, the cycle results moment ends on one button,
+Continue, and its last line becomes "You wear the Winner border all of
+Cycle N+1." The border picker no longer opens from it.
 
-- Locked tiles show the rule and your progress, for example "30-day streak ·
-  12/30".
-- Unlock rules live in `lib/achievements.ts` as plain functions with tests.
-- Wearing: a new profile column, `collection_border`, holds your chosen
-  collection border for good. What others see: your winner border while it
-  is active (its cycle), otherwise your collection border, otherwise none.
-- SQL (shown in chat before it is run): add `collection_border`, a check
-  that it is one of the six names, and the same column-level select grant
-  friends need for `crown_border`.
+## The profile photo screen (Settings)
+
+- Tapping your photo in Settings opens Apple's page sheet: your photo at
+  about 160 pt wearing your border, the existing photo actions (take photo,
+  choose from library, remove), and a "Borders" grid.
+- Tiles reuse the picker's tile. Winner shows first: "Yours all of Cycle N"
+  for the current winner, otherwise locked with "Win a cycle". Then the five
+  achievement borders, plus None.
+- Tap an unlocked border to wear it (saved straight away). Locked tiles show
+  the rule and progress, for example "30-day streak · 12/30".
+
+## Data
+
+- Unlock rules in `lib/achievements.ts`: plain functions over your play
+  history (one row per day: date and average score), with tests. Best
+  streak, days played, and best medal per cycle come from that history.
+- The profile columns. The migration
+  `20261217120000_crown_borders.sql` has not been run yet, so it is
+  rewritten rather than added to:
+  - `border`: the achievement border you chose (one of the five names, or
+    empty).
+  - `winner_cycle`: the cycle you wear the Winner border in. Set by your
+    own app when the cycle results moment shows you won.
+  - The same column-level select grant so friends can read both.
+  The SQL is shown in chat before it is run.
 
 ## Decided by Hadrien
 
 - Achievements, not a shop.
+- Only one winner border, Starlight, renamed Winner.
+- Halo, Laurel and Spectrum become the first achievement borders.
+- Gold and Diamond medal borders are added.
 - Locked borders visible to everyone, with how to unlock them.
-- The winner chooses their border on this screen; others see winner borders
-  locked.
 
 ## My calls (to check)
 
-- The six achievements and their numbers above.
+- Which achievement unlocks which border (table above). The 20,000-point
+  Collector achievement is dropped, leaving one achievement per border.
 - "New" on the tile as the only unlock signal.
-- A winner border, while active, shows instead of the collection border.
-- Collection borders in silver and white, never gold.
+- Spectrum, as an achievement border, shows the current cycle's colors, so
+  it changes every cycle.
+- The winner moment ends on Continue, with no picker.
+
+## Order
+
+1. Borders and data: rename, drop the inscription from Halo, Laurel and
+   Spectrum, achievements with tests, the rewritten migration.
+2. The profile photo screen and the winner moment change.
+3. Gold and Diamond borders after their mockup is approved.
 
 ## Left to the builder
 
-- The tile and lock styling, matching the picker's existing tile.
-- The collection border drawings, after the mockup is approved.
+- Tile, lock and "New" styling, matching the existing picker tile.
+- The Gold and Diamond drawings, after the mockup.
