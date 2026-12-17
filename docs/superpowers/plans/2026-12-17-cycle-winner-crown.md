@@ -105,6 +105,23 @@
 - [ ] Step 2: commit `Crown: winner moment, border picker, dev preview`.
 - [ ] Step 3: **Checkpoint with Hadrien in Gamut Dev**: Settings > Winner preview: play the moment, try all five borders, switch on "Pretend I'm the winner" and look at Friends, profile and photo viewer. Tune timings, sizes and glow from his notes; commit `Crown: tuning from review`. Do not continue to Task 6 without his OK.
 
+### Task 5b: Cycle results moment (medal and crown in one)
+
+Added after the third review (spec: "Cycle results: medal and crown in one moment"). Built and reviewed in Gamut Dev before Task 6.
+
+**Files:** Create `lib/cycleResults.ts`, `lib/cycleResults.test.ts`, `components/CycleResultsMoment.tsx`, `components/DevCycleResultsPreview.tsx`; Delete `components/WinnerMoment.tsx`, `components/DevWinnerPreview.tsx` (their parts move into the new files); Modify `app/(tabs)/settings.tsx`.
+
+**Interfaces:**
+- `lib/cycleResults.ts`: `lastCycleResult(rows: { date_key: string; average: number }[], currentCycle: number): { cycle: number; points: number; medal: Badge | null }` (cycle = currentCycle - 1, `cyclePoints` and `badgeForPoints(points, cycle)`); `shouldShowCycleResults(medal: Badge | null, crowned: boolean, seenCycle: number | null, currentCycle: number): boolean` (true when (medal or crowned) and seenCycle !== currentCycle).
+- `CycleResultsMoment({ visible, cycle, points, medal, crowned, currentBorder, name, url, onSelect, onClose })`. Medal beat when `medal`: outline of the hexagon draws in the medal's metal (0 to 0.8 s), `Medal` (size 132, earned) fades in, a small burst (14 pieces in the medal color's shades and white, slower than the crown's), glints, `Haptics.impactAsync(Medium)`, kicker `{GOLD} MEDAL · CYCLE {cycle}` in the medal color, `CountUpNumber`. Not crowned: `Cycle {cycle + 1} starts now.` and a glass `Continue` (calls onClose). Crown beat when `crowned` (starts about 1 s after the medal settles, or alone when no medal): crown drops onto the medal's top edge (translateY with a short settle), then today's crown burst, ring, flare and Success haptic; kicker `WINNER · CYCLE {cycle}`, a small `{Gold} medal` line under the points when there is a medal, `Show off your new border in Cycle {cycle + 1}.`, `Choose your border` / `Later`, picker in the same window. Reduce Motion: final frame, haptics kept.
+- `DevCycleResultsPreview({ name, url })`: dev only; rows `Medal: {None|Bronze|Silver|Gold|Diamond}` (tap cycles through), switch `I won`, button `Play cycle results` (points: real last-cycle points, or the medal's threshold + 40 when that is 0), plus the existing `Pretend I'm the winner` switch and `Border` row.
+
+- [ ] Step 1: tests: `lastCycleResult` for rows summing to 299 (null), 300 (bronze), 950 (gold) in cycle 4 with currentCycle 5; rows outside cycle 4 ignored. `shouldShowCycleResults('gold', false, null, 5)` true; `(null, true, null, 5)` true; `(null, false, null, 5)` false; `('gold', true, 5, 5)` false.
+- [ ] Step 2: run `node --import tsx --test lib/cycleResults.test.ts`, fail, implement, pass.
+- [ ] Step 3: build the moment and preview; tsc, lint, `npm test` green; production bundle builds.
+- [ ] Step 4: commit `Crown: one cycle results moment for medal and crown`.
+- [ ] Step 5: **Checkpoint with Hadrien in Gamut Dev**: every medal with and without the win, Reduce Motion, FPS meter in production mode. Do not continue to Task 6 without his OK.
+
 ### Task 6: Database columns (Hadrien runs the SQL)
 
 **Files:** Create `supabase/migrations/20261217120000_crown_borders.sql`
@@ -114,21 +131,21 @@
 - [ ] Step 3: verify read-only from the app in Gamut Dev: the `[winnerBorders] fetch failed` warning is gone.
 - [ ] Step 4: commit `Crown: profile columns for winner borders`.
 
-### Task 7: The real winner flow
+### Task 7: The real cycle results flow
 
-**Files:** Create `lib/winnerStatus.ts`, `hooks/useWinnerMoment.ts`; Modify `lib/leaderboard.ts` (export `fetchAllRounds`), `app/(tabs)/index.tsx`, `app/(tabs)/settings.tsx`
+**Files:** Create `lib/winnerStatus.ts`, `hooks/useCycleResults.ts`; Modify `lib/leaderboard.ts` (export `fetchAllRounds`), `app/(tabs)/index.tsx`, `app/(tabs)/settings.tsx`
 
 **Interfaces:**
-- `fetchMyWinnerStatus(userId: string): Promise<{ crowned: boolean; wonCycle: number; points: number }>`: `fetchFriends(userId)` ids + `fetchAllRounds([me, ...friends])`, then `crownedUserIds` for today and `cyclePoints(myRows, currentCycle - 1)`.
-- `useWinnerMoment(userId: string | null): { visible: boolean; wonCycle: number; points: number; close(): void; openPicker(): void; pickerVisible: boolean; closePicker(): void; wear(border): Promise<void> }`: runs once per app session after auth is loaded; reads AsyncStorage `gamut.winnerMomentSeen.{userId}`; when `shouldShowWinnerMoment` is true: fetch own saved border (`fetchWinnerBorders([userId])`), `saveWinnerBorder(userId, defaultBorderFor(saved), currentCycle)` first, then mark seen for `currentCycle`, then show. Any network error: show nothing, try again next launch.
-- Today renders `WinnerMoment` and `BorderPicker` from the hook.
-- Settings: while your active border exists (`useWinnerBorders([me], me)`), a row `Winner's border` with the current border's name, opening `BorderPicker` that calls `saveWinnerBorder`.
+- `fetchMyWinnerStatus(userId: string): Promise<{ crowned: boolean }>`: `fetchFriends(userId)` ids + `fetchAllRounds([me, ...friends])`, then `crownedUserIds` for today.
+- `useCycleResults(userId: string | null)`: runs once per app session after auth and history have loaded. Medal from local history (`lastCycleResult`). Seen flag in AsyncStorage `gamut.cycleResultsSeen` (per user id, or `local` when signed out). Signed out: crowned false. Signed in: `withTimeout(fetchMyWinnerStatus)`; on failure show nothing this launch. When `shouldShowCycleResults`: if crowned, `saveWinnerBorder(userId, defaultBorderFor(saved), currentCycle)` first; then mark seen; then show. Returns the props `CycleResultsMoment` needs plus `onSelect` (saves the border) and `onClose`.
+- Today renders `CycleResultsMoment` from the hook.
+- Settings: while your active border exists, a row `Winner's border` with its name, opening `BorderPicker` that calls `saveWinnerBorder`.
 
-- [ ] Step 1: implement; tsc, lint, `npm test`, `node --import tsx --test lib/winnerBorders.test.ts lib/cycle.test.ts lib/leaderboard.test.ts` green.
-- [ ] Step 2: commit `Crown: winner moment and border for the real winner`.
+- [ ] Step 1: implement; tsc, lint, `npm test`, `node --import tsx --test lib/winnerBorders.test.ts lib/cycleResults.test.ts lib/cycle.test.ts lib/leaderboard.test.ts` green.
+- [ ] Step 2: commit `Crown: cycle results for real players`.
 
 ### Task 8: Phone check and OTA
 
-- [ ] Step 1: Gamut Dev: preview off; if you won cycle 4, the moment plays once on Today; Later keeps Gilded; Settings row changes it; a friend's phone (or a second account) sees the border and crown.
+- [ ] Step 1: Gamut Dev: preview off; your cycle 4 medal (and crown if you won) plays once on Today; Later keeps Gilded; Settings row changes it; a friend's phone (or a second account) sees the border and crown.
 - [ ] Step 2: Reduce Motion on: nothing moves. Friends tab opens as fast as before (production-mode dev server, FpsMeter).
 - [ ] Step 3: OTA per CLAUDE.md shipping workflow (clean tree, fingerprint `58b46a…`, tag, `npx eas-cli update --branch production --platform ios`), record it in CLAUDE.md.
