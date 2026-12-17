@@ -3,6 +3,7 @@ import { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
 
+import { darkColors, type ThemeColors } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { type Badge } from '../lib/cycle';
 import { hexToRgb, hslToRgb, rgbToHex, rgbToHsl } from '../lib/color';
@@ -13,6 +14,9 @@ type MedalProps = {
   // Earned medals are shown at full strength. Not earned yet: the same
   // medal, dimmed, as a preview of what it will look like.
   earned: boolean;
+  // Always use the dark theme's metals, for dark stages such as the cycle
+  // results moment, whatever theme the app is in.
+  onDark?: boolean;
 };
 
 const BADGE_COLOR_TOKENS: Record<Badge, 'tierBronze' | 'tierSilver' | 'tierGold' | 'tierDiamond'> = {
@@ -28,13 +32,13 @@ const PREVIEW_OPACITY = 0.38;
 // The recessed inner face, as a share of the medal.
 const INNER_SCALE = 0.72;
 
-function shiftLightness(hex: string, step: number): string {
+export function shiftLightness(hex: string, step: number): string {
   const { h, s, l } = rgbToHsl(hexToRgb(hex));
   return rgbToHex(hslToRgb(h, s, Math.max(6, Math.min(94, l + step))));
 }
 
 // The points of a hexagon (pointy top) centered in a square of `size`.
-function hexagonPoints(size: number, scale: number): string {
+export function hexagonPoints(size: number, scale: number): string {
   const center = size / 2;
   const radius = (size / 2 - 1) * scale;
   return Array.from({ length: 6 }, (_, index) => {
@@ -47,13 +51,21 @@ function hexagonPoints(size: number, scale: number): string {
 // left, with a darker rim, a recessed inner face lit the opposite way (so
 // it reads as engraved) and a camera-aperture emblem at the center. Drawn
 // with react-native-svg, so it ships as an OTA update.
-export function Medal({ badge, size, earned }: MedalProps) {
+// A medal's metal and its lit and shadowed shades.
+export function medalShades(badge: Badge, colors: ThemeColors) {
+  const metal = colors[BADGE_COLOR_TOKENS[badge]];
+  return {
+    metal,
+    light: shiftLightness(metal, 24),
+    dark: shiftLightness(metal, -24),
+    deep: shiftLightness(metal, -38),
+  };
+}
+
+export function Medal({ badge, size, earned, onDark = false }: MedalProps) {
   const { colors } = useTheme();
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const metal = colors[BADGE_COLOR_TOKENS[badge]];
-  const light = shiftLightness(metal, 24);
-  const dark = shiftLightness(metal, -24);
-  const deep = shiftLightness(metal, -38);
+  const { metal, light, dark, deep } = medalShades(badge, onDark ? darkColors : colors);
 
   return (
     <View
@@ -73,7 +85,13 @@ export function Medal({ badge, size, earned }: MedalProps) {
             <Stop offset="1" stopColor={light} />
           </LinearGradient>
         </Defs>
-        <Polygon points={hexagonPoints(size, 1)} fill={`url(#face${id})`} stroke={deep} strokeWidth={1} strokeLinejoin="round" />
+        <Polygon
+          points={hexagonPoints(size, 1)}
+          fill={`url(#face${id})`}
+          stroke={deep}
+          strokeWidth={1}
+          strokeLinejoin="round"
+        />
         <Polygon
           points={hexagonPoints(size, INNER_SCALE)}
           fill={`url(#inner${id})`}

@@ -42,12 +42,6 @@ export function defaultBorderFor(previous: SavedBorder): WinnerBorderId {
   return isWinnerBorderId(previous.border) ? previous.border : 'gilded';
 }
 
-// Whether to play the winner moment: only for a winner, and only once per
-// cycle (seenCycle is the cycle it last played in on this phone).
-export function shouldShowWinnerMoment(crowned: boolean, seenCycle: number | null, currentCycle: number): boolean {
-  return crowned && seenCycle !== currentCycle;
-}
-
 // The day colors of a cycle, first day first, for the Spectrum border.
 export function cycleColors(cycleNumber: number): string[] {
   const { startKey, endKey } = cycleRangeFor(cycleNumber);

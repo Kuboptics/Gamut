@@ -5,7 +5,7 @@ import { isServedFromDevServer } from './devServer';
 import { isWinnerBorderId, type WinnerBorderId } from './winnerBorders';
 
 // The dev-only "Winner preview" (Settings, Gamut Dev only, see
-// components/DevWinnerPreview.tsx): pretend you won last cycle and try
+// components/DevCycleResultsPreview.tsx): pretend you won last cycle and try
 // each border on your own avatar. It lives only on this phone and is
 // never sent to Supabase, so friends never see a border that wasn't won.
 
