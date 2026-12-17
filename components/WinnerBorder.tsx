@@ -10,7 +10,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { darkColors } from '../constants/theme';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -399,62 +399,46 @@ function Star({
   );
 }
 
-// The small gold crown worn on a winner's avatar: the same three-point
-// silhouette as the moment's big crown, simplified to read at 10 to 30 pt.
-// Each point ends in a round jewel and the crown sits on its own band,
-// the way Apple draws its crown symbol. It stands centered on top of the
-// avatar, its band just clear of the photo and resting on the border's
-// ring, upright and never overlapping the face. A thin cut of the page's
-// black around it keeps it crisp over stars, glows and photos.
-// Drawn in an 82 x 66 box (the crown is 74 x 62, plus room for the
-// black cut). `size` is the box's width in points.
-const BADGE_BODY = 'M10 41 L7 18 L23 30 L37 12 L51 30 L67 18 L64 41 Z';
-const BADGE_JEWELS = [
-  { cx: 7, cy: 15, r: 5 },
-  { cx: 37, cy: 8, r: 6 },
-  { cx: 67, cy: 15, r: 5 },
-];
-const BADGE_BAND = { x: 10, y: 46, width: 54, height: 9, rx: 3 };
-const BADGE_VIEW = { width: 82, height: 66 };
+// The small gold crown worn on a winner's avatar. It is the app's own
+// crown icon (MaterialCommunityIcons "crown", the one in Progress > How
+// points work), drawn here as a shape so it can have a thin cut of the
+// page's black around it, which keeps it crisp over stars, glows and
+// photos. It stands centered on top of the avatar, upright, its band just
+// clear of the photo and resting on the border's ring.
+// The icon's own 24 x 24 drawing, framed with room for the black cut.
+export const CROWN_ICON_PATH =
+  'M5 16L3 5L8.5 10L12 4L15.5 10L21 5L19 16H5M19 19C19 19.6 18.6 20 18 20H6C5.4 20 5 19.6 5 19V18H19V19Z';
+const BADGE_VIEW = { x: 1.5, y: 2.5, width: 21, height: 19 };
+// From the bottom of the band (20) to the bottom of the frame (21.5).
+const BADGE_AIR_BELOW = 1.5;
 
 export function CrownBadge({ size, avatarSize }: { size: number; avatarSize: number }) {
   const height = (size * BADGE_VIEW.height) / BADGE_VIEW.width;
   // The band's bottom stops this far above the photo, where the borders'
   // rings are (about 3 pt on an 84 pt avatar).
   const lift = Math.max(1, avatarSize * 0.035);
-  // The box has a little air under the band (from 55 down to 62).
-  const airBelow = (height * 7) / BADGE_VIEW.height;
+  const airBelow = (height * BADGE_AIR_BELOW) / BADGE_VIEW.height;
   const cut = darkColors.background;
   return (
     <View
       pointerEvents="none"
       style={[styles.crownBadge, { width: size, height, top: -height + airBelow - lift, marginLeft: -size / 2 }]}
     >
-      <Svg width={size} height={height} viewBox={`-4 -4 ${BADGE_VIEW.width} ${BADGE_VIEW.height}`}>
+      <Svg
+        width={size}
+        height={height}
+        viewBox={`${BADGE_VIEW.x} ${BADGE_VIEW.y} ${BADGE_VIEW.width} ${BADGE_VIEW.height}`}
+      >
         <Defs>
           <LinearGradient id="badgeGold" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={CROWN_GOLD.shine} />
-            <Stop offset="0.45" stopColor={CROWN_GOLD.light} />
+            <Stop offset="0.5" stopColor={CROWN_GOLD.light} />
             <Stop offset="1" stopColor={CROWN_GOLD.base} />
           </LinearGradient>
-          <LinearGradient id="badgeBand" x1="0" y1="0" x2="1" y2="0">
-            <Stop offset="0" stopColor={CROWN_GOLD.deep} />
-            <Stop offset="0.5" stopColor={CROWN_GOLD.light} />
-            <Stop offset="1" stopColor={CROWN_GOLD.deep} />
-          </LinearGradient>
         </Defs>
-        {/* The black cut first, as a wide outline under every part. */}
-        <Path d={BADGE_BODY} fill={cut} stroke={cut} strokeWidth={7} strokeLinejoin="round" />
-        {BADGE_JEWELS.map((jewel) => (
-          <Circle key={jewel.cx} {...jewel} fill={cut} stroke={cut} strokeWidth={7} />
-        ))}
-        <Rect {...BADGE_BAND} fill={cut} stroke={cut} strokeWidth={7} />
-        {/* Then the gold. */}
-        <Path d={BADGE_BODY} fill="url(#badgeGold)" stroke="url(#badgeGold)" strokeWidth={2} strokeLinejoin="round" />
-        {BADGE_JEWELS.map((jewel) => (
-          <Circle key={`gold${jewel.cx}`} {...jewel} fill={CROWN_GOLD.shine} />
-        ))}
-        <Rect {...BADGE_BAND} fill="url(#badgeBand)" />
+        {/* The black cut first, as a wide outline, then the gold. */}
+        <Path d={CROWN_ICON_PATH} fill={cut} stroke={cut} strokeWidth={2.2} strokeLinejoin="round" />
+        <Path d={CROWN_ICON_PATH} fill="url(#badgeGold)" />
       </Svg>
     </View>
   );
