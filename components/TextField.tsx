@@ -27,7 +27,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
   { label, style, accessory, ...props },
   ref
 ) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
 
   return (
@@ -37,7 +37,7 @@ export const TextField = forwardRef<TextInput, TextFieldProps>(function TextFiel
         <TextInput
           ref={ref}
           placeholderTextColor={colors.textMuted}
-          keyboardAppearance={scheme}
+          keyboardAppearance="dark"
           style={[styles.input, accessory ? styles.inputWithAccessory : null, style]}
           autoCorrect={false}
           {...props}

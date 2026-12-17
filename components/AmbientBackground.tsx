@@ -1,7 +1,5 @@
 import { StyleSheet, View } from 'react-native';
 
-import { useTheme } from '../context/ThemeContext';
-
 type AmbientBackgroundProps = {
   // The day's target color. The glow is generated from it, so every day
   // gets its own atmosphere without anyone art-directing 365 backgrounds.
@@ -12,12 +10,8 @@ type AmbientBackgroundProps = {
 // point. Tuned to the Afterlight board: clearly golden light at the left
 // edges, fading to plain charcoal well before the middle of the screen,
 // so it reads as light falling on the page, never as a colored shape.
-// Light mode needs less, since a tint shows more on a pale page.
 // Exported for TabBarFade, which redraws the lower left glow.
-export const AMBIENT_INTENSITY = {
-  dark: { topLeft: 0.26, bottomLeft: 0.2, right: 0.14 },
-  light: { topLeft: 0.16, bottomLeft: 0.12, right: 0.07 },
-};
+export const AMBIENT_INTENSITY = { topLeft: 0.26, bottomLeft: 0.2, right: 0.14 };
 
 // A "#RRGGBB" color with an opacity from 0 to 1, as "#RRGGBBAA".
 export function withOpacity(hex: string, opacity: number): string {
@@ -44,8 +38,7 @@ function glow(hex: string, opacity: number, size: string, at: string): string {
 // This only ever adds atmosphere. The true daily color is always shown
 // separately, as a flat plate, and is never drawn by this component.
 export function AmbientBackground({ hex }: AmbientBackgroundProps) {
-  const { scheme } = useTheme();
-  const intensity = AMBIENT_INTENSITY[scheme];
+  const intensity = AMBIENT_INTENSITY;
   // The first gradient listed is drawn on top.
   const backgroundImage = [
     glow(hex, intensity.right, '42% 42%', '100% 42%'),

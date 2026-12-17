@@ -17,7 +17,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Polygon } from 'react-native-svg';
 
 import { darkColors, fonts, spacing } from '../constants/theme';
-import { ForceDarkTheme } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { Badge } from '../lib/cycle';
 import type { WinnerBorderId } from '../lib/winnerBorders';
@@ -58,7 +57,7 @@ import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
 // The points never count up during the gold burst: the two together cost
 // frames on the phone. With Reduce Motion everything is simply there (no
 // confetti), haptics kept. A tap anywhere (but the buttons) jumps to the
-// final frame. Always drawn dark, whatever the app's theme.
+// final frame.
 
 export const MEDAL_NAMES: Record<Badge, string> = {
   bronze: 'Bronze',
@@ -166,27 +165,24 @@ export function CycleResultsMoment(props: CycleResultsMomentProps) {
 function MomentWindow(props: CycleResultsMomentProps) {
   const [page, setPage] = useState<'moment' | 'picker'>('moment');
   return (
-    // Dark whatever the app's theme, the picker and buttons included.
-    <ForceDarkTheme>
-      <View style={styles.window}>
-        {page === 'moment' ? (
-          <Animated.View style={StyleSheet.absoluteFill} exiting={FadeOut.duration(180)}>
-            <MomentContent {...props} onChooseBorder={() => setPage('picker')} />
-          </Animated.View>
-        ) : (
-          <Animated.View style={StyleSheet.absoluteFill} entering={FadeIn.duration(260)}>
-            <BorderPickerPage
-              current={props.currentBorder}
-              wonCycle={props.cycle}
-              name={props.name}
-              url={props.url}
-              onWear={props.onSelect}
-              onClose={props.onClose}
-            />
-          </Animated.View>
-        )}
-      </View>
-    </ForceDarkTheme>
+    <View style={styles.window}>
+      {page === 'moment' ? (
+        <Animated.View style={StyleSheet.absoluteFill} exiting={FadeOut.duration(180)}>
+          <MomentContent {...props} onChooseBorder={() => setPage('picker')} />
+        </Animated.View>
+      ) : (
+        <Animated.View style={StyleSheet.absoluteFill} entering={FadeIn.duration(260)}>
+          <BorderPickerPage
+            current={props.currentBorder}
+            wonCycle={props.cycle}
+            name={props.name}
+            url={props.url}
+            onWear={props.onSelect}
+            onClose={props.onClose}
+          />
+        </Animated.View>
+      )}
+    </View>
   );
 }
 
@@ -464,7 +460,7 @@ function MomentContent({
           <View style={styles.chipContent}>
             <Animated.View style={chipMedalStyle}>
               <View ref={chipMedalRef} collapsable={false}>
-                <Medal badge={medal} size={CHIP_MEDAL_SIZE} earned onDark />
+                <Medal badge={medal} size={CHIP_MEDAL_SIZE} earned />
               </View>
             </Animated.View>
             <Animated.Text style={[styles.chipText, chipStyle]} allowFontScaling={false}>
@@ -485,7 +481,7 @@ function MomentContent({
                   <MedalOutline color={shades.light} progress={medalOutline} />
                 </Animated.View>
                 <Animated.View style={medalStyle}>
-                  <Medal badge={medal} size={MEDAL_SIZE} earned onDark />
+                  <Medal badge={medal} size={MEDAL_SIZE} earned />
                 </Animated.View>
               </Animated.View>
               {!reducedMotion && (

@@ -3,7 +3,7 @@ import { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
 
-import { darkColors, type ThemeColors } from '../constants/theme';
+import { type ThemeColors } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
 import { type Badge } from '../lib/cycle';
 import { hexToRgb, hslToRgb, rgbToHex, rgbToHsl } from '../lib/color';
@@ -14,9 +14,6 @@ type MedalProps = {
   // Earned medals are shown at full strength. Not earned yet: the same
   // medal, dimmed, as a preview of what it will look like.
   earned: boolean;
-  // Always use the dark theme's metals, for dark stages such as the cycle
-  // results moment, whatever theme the app is in.
-  onDark?: boolean;
 };
 
 const BADGE_COLOR_TOKENS: Record<Badge, 'tierBronze' | 'tierSilver' | 'tierGold' | 'tierDiamond'> = {
@@ -62,10 +59,10 @@ export function medalShades(badge: Badge, colors: ThemeColors) {
   };
 }
 
-export function Medal({ badge, size, earned, onDark = false }: MedalProps) {
+export function Medal({ badge, size, earned }: MedalProps) {
   const { colors } = useTheme();
   const id = useId().replace(/[^a-zA-Z0-9]/g, '');
-  const { metal, light, dark, deep } = medalShades(badge, onDark ? darkColors : colors);
+  const { metal, light, dark, deep } = medalShades(badge, colors);
 
   return (
     <View

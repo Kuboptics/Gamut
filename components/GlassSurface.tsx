@@ -4,7 +4,6 @@ import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import { Platform, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion, type AnimatedStyle } from 'react-native-reanimated';
 
-import { useTheme } from '../context/ThemeContext';
 import { withOpacity } from './AmbientBackground';
 
 type GlassSurfaceProps = {
@@ -54,9 +53,7 @@ type GlassSurfaceProps = {
 // library. "Optional" means it returns null instead of crashing when an
 // older build lacks the library (for example the 1.3.0 App Store build).
 const nativeGlass =
-  Platform.OS === 'ios'
-    ? requireOptionalNativeModule<{ isLiquidGlassAvailable?: boolean }>('ExpoGlassEffect')
-    : null;
+  Platform.OS === 'ios' ? requireOptionalNativeModule<{ isLiquidGlassAvailable?: boolean }>('ExpoGlassEffect') : null;
 export const LIQUID_GLASS_AVAILABLE = !!nativeGlass?.isLiquidGlassAvailable;
 
 // The one rule of Apple's glass: it switches itself off, for good, when
@@ -112,19 +109,13 @@ export function useGlassAppear(
 // invisible over Gamut's dark background, so a soft sheen, a thin lit rim
 // and (on the main buttons) the day's color fading from the left are
 // added over it. Lighter than the drawn glass, so it stays see-through.
-const LIQUID_LOOK = {
-  dark: { from: 0.09, to: 0.015, edge: 'rgba(255, 255, 255, 0.2)' },
-  light: { from: 0.35, to: 0.1, edge: 'rgba(25, 25, 22, 0.12)' },
-};
+const LIQUID_LOOK = { from: 0.09, to: 0.015, edge: 'rgba(255, 255, 255, 0.2)' };
 const LIQUID_TINT = { from: 0.36, to: 0.04 };
 
 // How much light the glass catches. The top-left corner is brightest and
 // the bottom-right nearly clear, which is what makes a flat panel read as
 // a sheet of glass over the ambient glow instead of a solid card.
-export const SHEEN = {
-  dark: { from: 0.11, to: 0.025, edge: 'rgba(255, 255, 255, 0.14)' },
-  light: { from: 0.75, to: 0.4, edge: 'rgba(25, 25, 22, 0.09)' },
-};
+export const SHEEN = { from: 0.11, to: 0.025, edge: 'rgba(255, 255, 255, 0.14)' };
 export const TINT = { from: 0.42, to: 0.06 };
 
 // Apple-style translucent material. With `liquid` on a phone that supports
@@ -152,12 +143,11 @@ function LiquidGlass({
   formIn = false,
   lookStyle,
 }: GlassSurfaceProps) {
-  const { scheme } = useTheme();
   // Without formIn, no forming animation: the drawn look is already
   // showing, so Apple's blur just quietly joins it when it has to wait.
   const glass = useGlassAppear(ready, appearDelay, kind, formIn);
 
-  const look = LIQUID_LOOK[scheme];
+  const look = LIQUID_LOOK;
   const sheenLayer = `linear-gradient(to bottom right, rgba(255, 255, 255, ${look.from}), rgba(255, 255, 255, ${look.to}))`;
   const backgroundImage = tint
     ? `linear-gradient(to right, ${withOpacity(tint, LIQUID_TINT.from)}, ${withOpacity(tint, LIQUID_TINT.to)}), ${sheenLayer}`
@@ -167,7 +157,7 @@ function LiquidGlass({
     <GlassView
       glassEffectStyle={glass.style}
       // Follow Gamut's own light or dark setting, not the phone's.
-      colorScheme={scheme}
+      colorScheme="dark"
       isInteractive={interactive}
       style={[styles.liquid, { borderRadius: radius }, style]}
     >
@@ -186,8 +176,7 @@ function LiquidGlass({
 }
 
 function DrawnGlass({ children, style, radius = 16, tint, layout }: GlassSurfaceProps) {
-  const { scheme } = useTheme();
-  const sheen = SHEEN[scheme];
+  const sheen = SHEEN;
   // The sheen is white light in both modes; only its strength changes.
   // It runs corner to corner, brightest at the top left.
   const sheenLayer = `linear-gradient(to bottom right, rgba(255, 255, 255, ${sheen.from}), rgba(255, 255, 255, ${sheen.to}))`;

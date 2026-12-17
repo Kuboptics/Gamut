@@ -15,7 +15,7 @@ type PrimaryButtonProps = {
   style?: StyleProp<ViewStyle>;
   // Optional fill color for the solid button. The label then picks black
   // or white text by contrast against it. Without it, the solid button is
-  // off-white (dark mode) or near-black (light mode).
+  // off-white.
   fill?: string;
   // A forward arrow at the right edge, for buttons that move the player on
   // to the next step (Start round, Continue).

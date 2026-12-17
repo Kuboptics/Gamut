@@ -1,12 +1,7 @@
 import { FugazOne_400Regular } from '@expo-google-fonts/fugaz-one';
-import {
-  Inter_300Light,
-  Inter_400Regular,
-  Inter_500Medium,
-  Inter_600SemiBold,
-} from '@expo-google-fonts/inter';
+import { Inter_300Light, Inter_400Regular, Inter_500Medium, Inter_600SemiBold } from '@expo-google-fonts/inter';
 import { SpaceMono_400Regular } from '@expo-google-fonts/space-mono';
-import { DarkTheme, DefaultTheme, ThemeProvider as NavigationThemeProvider } from '@react-navigation/native';
+import { DarkTheme, ThemeProvider as NavigationThemeProvider } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -20,7 +15,6 @@ import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-na
 import { IntroModal } from '../components/IntroModal';
 import { LaunchMoment } from '../components/LaunchMoment';
 import { PushNotificationSetup } from '../components/PushNotificationSetup';
-import { ThemeSwitchFade } from '../components/ThemeSwitchFade';
 import { motionDuration, motionEasing, motionReduceMotion } from '../constants/motion';
 import { AuthProvider } from '../context/AuthContext';
 import { HistoryProvider } from '../context/HistoryContext';
@@ -29,7 +23,7 @@ import { ReminderProvider } from '../context/ReminderContext';
 import { RoundProvider } from '../context/RoundContext';
 import { StreakProvider } from '../context/StreakContext';
 import { SyncProvider } from '../context/SyncContext';
-import { ThemeProvider, useTheme } from '../context/ThemeContext';
+import { useTheme } from '../context/ThemeContext';
 import { useLaunchUpdate } from '../hooks/useLaunchUpdate';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { getDailyTarget } from '../lib/dailyColor';
@@ -42,9 +36,9 @@ import { hasSeenIntro } from '../lib/introStorage';
 // actually uses are loaded, since each one adds to launch time.
 SplashScreen.preventAutoHideAsync();
 
-// The launch screen's backgrounds in app.json (expo-splash-screen), which
-// match the app's own dark and light backgrounds.
-const SPLASH_BACKGROUND = { dark: '#10100E', light: '#F3F0E8' };
+// The launch screen's background in app.json (expo-splash-screen), which
+// matches the app's own background.
+const SPLASH_BACKGROUND = '#10100E';
 
 // The 1.1.0 App Store app still has its old launch screen (the square
 // icon), so the launch moment, which starts as a copy of the new one,
@@ -56,19 +50,13 @@ const HAS_NEW_LAUNCH_SCREEN = Updates.runtimeVersion !== LEGACY_RUNTIME;
 // by then, something went wrong and it's forced visible.
 const LAUNCH_FADE_FALLBACK_MS = 1000;
 
-// ThemeProvider (context/ThemeContext.tsx) wraps everything below so
-// every provider/screen underneath it can eventually call useTheme() —
-// RootLayoutContent is the first and, for now, only consumer, since no
-// other file migrates off the static `colors` export in this step.
 export default function RootLayout() {
   // GestureHandlerRootView lets the camera's dial, pinch and taps run on
   // the native side (react-native-gesture-handler), so they track the
   // finger even when JavaScript is busy. It must wrap the whole app.
   return (
     <GestureHandlerRootView style={styles.gestureRoot}>
-      <ThemeProvider>
-        <RootLayoutContent />
-      </ThemeProvider>
+      <RootLayoutContent />
     </GestureHandlerRootView>
   );
 }
@@ -83,7 +71,7 @@ function RootLayoutContent() {
     SpaceMono_400Regular,
   });
   const reducedMotion = useReducedMotion();
-  const { colors, scheme, isThemeLoaded } = useTheme();
+  const { colors } = useTheme();
   // On a real install, a published update is fetched and applied behind
   // the splash screen, so it shows on the first launch (see the hook).
   const isUpdateCheckDone = useLaunchUpdate();
@@ -102,13 +90,9 @@ function RootLayoutContent() {
     });
   }, []);
 
-  // Waits on the theme preference too (not just fonts) before ever
-  // hiding the splash screen — otherwise the real app could render one
-  // frame with the wrong (default/system) scheme while AsyncStorage is
-  // still being read, flashing dark before snapping to a saved light
-  // preference. The native splash image stays up the whole time either
-  // way, so there's no blank frame underneath it.
-  const isReady = fontsLoaded && isThemeLoaded && isUpdateCheckDone;
+  // The native splash image stays up until the fonts and the update
+  // check are done, so there's no blank frame underneath it.
+  const isReady = fontsLoaded && isUpdateCheckDone;
 
   // The cold-launch fade: the app starts hidden under a cover in the
   // launch screen's color, and the cover fades away once, at the same
@@ -155,10 +139,8 @@ function RootLayoutContent() {
     return null; // splash screen is still covering the app at this point
   }
 
-  const navigationTheme = scheme === 'dark' ? DarkTheme : DefaultTheme;
-
   return (
-    <View style={[styles.launchBackdrop, { backgroundColor: SPLASH_BACKGROUND[scheme] }]}>
+    <View style={[styles.launchBackdrop, { backgroundColor: SPLASH_BACKGROUND }]}>
       <View style={styles.launchFade}>
         <OverlayProvider>
           <AuthProvider>
@@ -167,8 +149,8 @@ function RootLayoutContent() {
                 <StreakProvider>
                   <ReminderProvider>
                     <SyncProvider>
-                      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-                      <NavigationThemeProvider value={navigationTheme}>
+                      <StatusBar style="light" />
+                      <NavigationThemeProvider value={DarkTheme}>
                         <Stack
                           screenOptions={{
                             headerShown: false,
@@ -197,14 +179,11 @@ function RootLayoutContent() {
       {/* The launch cover (see launchCoverStyle). Touches pass through it. */}
       <Animated.View
         pointerEvents="none"
-        style={[StyleSheet.absoluteFill, { backgroundColor: SPLASH_BACKGROUND[scheme] }, launchCoverStyle]}
+        style={[StyleSheet.absoluteFill, { backgroundColor: SPLASH_BACKGROUND }, launchCoverStyle]}
       />
-      {/* Above everything else, so its cover hides the whole app (tab bar
-          included) while the light/dark switch dissolves. */}
-      <ThemeSwitchFade />
       {showLaunchMoment && (
         <LaunchMoment
-          background={SPLASH_BACKGROUND[scheme]}
+          background={SPLASH_BACKGROUND}
           hex={getDailyTarget().hex}
           reducedMotion={reducedMotion}
           onDone={() => setShowLaunchMoment(false)}

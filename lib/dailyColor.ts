@@ -171,60 +171,14 @@ export function getDailyTargetForKey(dateKey: string): DailyTarget {
 // depends on the day's own brightness. That's what keeps every day's tint
 // legible: no matter how loud or pale the actual target color is (see
 // HUE/SATURATION/LIGHTNESS_RANGE above), the chrome itself is always this
-// dark (or, in light mode, this pale) and this muted, so text on top of
-// it stays readable every day.
+// dark and this muted, so text on top of it stays readable every day.
 const CHROME_SATURATION = 35;
 const CHROME_DARK_BACKGROUND_LIGHTNESS = 10; // close to darkColors.surface's own depth
 const CHROME_DARK_BORDER_LIGHTNESS = 20;
 
-// Light mode's own tint: a clear wash of the day's color behind the
-// panel, with a stronger edge. The fill and the border are tuned
-// separately.
-//
-// Fill: text sits on it, so it must keep every light-mode text color
-// (textPrimary, textMuted, link, positive, signal in constants/theme.ts)
-// at 4.5:1 or better for every hue. Blue hues (around 240) are the
-// darkest at any given lightness, so they're always the worst case.
-// To tune: lower the lightness or raise the saturation for a stronger
-// wash, then re-check the contrast at hue 240.
-const CHROME_LIGHT_FILL_SATURATION = 60;
-const CHROME_LIGHT_BACKGROUND_LIGHTNESS = 94;
-
-// Border: just the panel's hairline edge. No text sits on it, so it isn't
-// held to the text-contrast rule and can be much stronger than the fill.
-// To tune: lower the lightness for a darker edge, lower the saturation for
-// a greyer one.
-const CHROME_LIGHT_BORDER_SATURATION = 70;
-const CHROME_LIGHT_BORDER_LIGHTNESS = 60;
-
-export function getDailyAccent(
-  hue: number,
-  scheme: 'dark' | 'light' = 'dark'
-): { background: string; border: string } {
-  const isDark = scheme === 'dark';
-  // Dark mode uses one saturation for both, exactly as before.
-  const fillSaturation = isDark ? CHROME_SATURATION : CHROME_LIGHT_FILL_SATURATION;
-  const borderSaturation = isDark ? CHROME_SATURATION : CHROME_LIGHT_BORDER_SATURATION;
-  const backgroundLightness = isDark ? CHROME_DARK_BACKGROUND_LIGHTNESS : CHROME_LIGHT_BACKGROUND_LIGHTNESS;
-  const borderLightness = isDark ? CHROME_DARK_BORDER_LIGHTNESS : CHROME_LIGHT_BORDER_LIGHTNESS;
+export function getDailyAccent(hue: number): { background: string; border: string } {
   return {
-    background: rgbToHex(hslToRgb(hue, fillSaturation, backgroundLightness)),
-    border: rgbToHex(hslToRgb(hue, borderSaturation, borderLightness)),
+    background: rgbToHex(hslToRgb(hue, CHROME_SATURATION, CHROME_DARK_BACKGROUND_LIGHTNESS)),
+    border: rgbToHex(hslToRgb(hue, CHROME_SATURATION, CHROME_DARK_BORDER_LIGHTNESS)),
   };
-}
-
-// Light mode only: the ring around today's circle on the Friends tab's
-// cycle circles (see app/(tabs)/friends.tsx). A darker version of that
-// day's own color, rather than black, so it frames the color instead of
-// clashing with it. Same hue and saturation as the day's color, at this
-// fixed lightness. 28 keeps the ring at 3.7:1 or better against the
-// tinted panel for every possible daily color (worst case: saturated
-// yellows), above the 3:1 guideline for non-text marks. To tune: lower
-// for a darker, stronger ring; raise for a softer one (re-check yellows).
-// Dark mode keeps its original white ring and doesn't use this.
-const TODAY_RING_LIGHTNESS = 28;
-
-export function getTodayRingColor(hex: string): string {
-  const { h, s } = rgbToHsl(hexToRgb(hex));
-  return rgbToHex(hslToRgb(h, s, TODAY_RING_LIGHTNESS));
 }

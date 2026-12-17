@@ -2,13 +2,9 @@
 // screen is black/white/grey except the game's own colors (target, shot,
 // score) — those are the only place hues are allowed to appear.
 //
-// Theme foundation: darkColors is today's palette, byte-for-byte
-// unchanged. lightColors is its light counterpart, same keys, checked
-// against WCAG AA (4.5:1) for every text color — see the one adjustment
-// noted below. `colors` keeps pointing at darkColors so the 33 existing
-// files that import it directly keep rendering exactly as before; they
-// migrate to context/ThemeContext.tsx's useTheme() in a later step, not
-// this one.
+// The app has one palette, darkColors (a light theme existed until
+// 2026-12-17). `colors` below is the same palette, for files that import
+// it directly instead of using context/ThemeContext.tsx's useTheme().
 export type ThemeColors = typeof darkColors;
 
 export const darkColors = {
@@ -43,8 +39,7 @@ export const darkColors = {
   // The four badge tiers (Diamond, Gold, Silver, Bronze): the all-time
   // gem on the friend profile and the colored dots in the Progress tab's
   // "How points work" ladder. A separate, brighter set from the medal*
-  // rank colors above. These are used as text/icon colors, so light mode
-  // below has its own darker values that clear 4.5:1 on light surfaces.
+  // rank colors above.
   tierDiamond: '#5CD5E0',
   tierGold: '#E0A24E',
   tierSilver: '#B8BEC6',
@@ -55,55 +50,10 @@ export const darkColors = {
   // blue-and-underline convention rather than blending into plain text.
   link: '#6db3f2',
   // The grey of skeleton loading boxes (components/PlaceholderBar.tsx).
-  // Same value as secondarySurface in dark mode. Light mode uses the
-  // border value instead, because secondarySurface's #ECE9E3 nearly
-  // vanishes on a tinted near-white panel once the box pulses down.
   placeholder: '#24231F',
 };
 
-// Light counterpart to darkColors above, same keys and same narrow
-// exceptions (signal/positive/flame/medal*/link stay the same hues in
-// both modes — only the neutral chrome flips). Every text color
-// (textPrimary, textMuted, signal, positive, link) was checked at
-// 4.5:1 (WCAG AA) against both background and surface below.
-// textMuted, signal, positive and link are also a shade darker than
-// they'd need to be for those two, so they keep 4.5:1 on the day-tinted
-// light panels too (see getDailyAccent in lib/dailyColor.ts), where
-// blue-tinted panels are the darkest case.
-export const lightColors: ThemeColors = {
-  background: '#F3F0E8',
-  surface: '#FFFFFF',
-  border: '#DDD8CC',
-  secondarySurface: '#E9E5DA',
-  textPrimary: '#191916',
-  textMuted: '#57554F',
-  signal: '#CE1820',
-  // Adjusted from the proposed #2E8B3E, which failed 4.5:1 as text on
-  // both light surfaces (3.88:1 on background, 4.30:1 on surface).
-  // Darkened only (same hue ~130°, same saturation, lower lightness)
-  // until it cleared 4.5:1 against the worse of the two — now 4.52:1 on
-  // background, 5.01:1 on surface. Then darkened one small step more
-  // (#2A7F39 to #277736) for the day-tinted panels, see above.
-  positive: '#277736',
-  flame: '#E8481A',
-  medalGold: '#B3944F',
-  medalSilver: '#9CA3AA',
-  medalBronze: '#8C6A4E',
-  // Same hues as the dark tier colors, darkened until each clears 4.5:1
-  // against both light surfaces.
-  tierDiamond: '#197B84',
-  tierGold: '#9A641B',
-  tierSilver: '#66707E',
-  tierBronze: '#A35E32',
-  link: '#196ABB',
-  // Same value as `border` above — see darkColors.placeholder for why.
-  placeholder: '#DDD8CC',
-};
-
-// Still today's palette, unchanged in shape or behavior — every current
-// caller keeps resolving to darkColors exactly as before. Migrating a
-// file to the resolved theme instead of this static export is a
-// separate, later step.
+// The same palette, for files that import it directly.
 export const colors: ThemeColors = darkColors;
 
 // RN needs fontFamily and fontWeight as separate style properties, so

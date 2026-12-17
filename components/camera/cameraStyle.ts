@@ -24,8 +24,8 @@ export const ACTIVE = C.textPrimary;
 // recognise instantly as "focusing here".
 export const FOCUS_YELLOW = '#F2D24A';
 
-// Gamut's glass (components/GlassSurface.tsx), fixed to its dark-mode
-// values so it looks the same even when the app is in light mode.
+// Gamut's glass (components/GlassSurface.tsx), with its values written
+// out for the camera's own styles.
 export const GLASS: ViewStyle = {
   borderWidth: StyleSheet.hairlineWidth,
   borderColor: 'rgba(255, 255, 255, 0.14)',

@@ -44,10 +44,10 @@ type TabBarFadeProps = {
 // A real blur would need a native library and a new store build. Place it
 // after the scroll content; it never receives touches.
 export function TabBarFade({ hex }: TabBarFadeProps) {
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const fadeHeight = insets.bottom + TAB_BAR_CLEARANCE + FADE_LEAD;
-  const glowStrength = AMBIENT_INTENSITY[scheme].bottomLeft;
+  const glowStrength = AMBIENT_INTENSITY.bottomLeft;
 
   const glowLayer = `radial-gradient(58% ${fadeHeight}px at 0% 100%, ${GLOW_STOPS.map(
     (stop) => `${withOpacity(hex, glowStrength * stop.share)} ${stop.at}%`

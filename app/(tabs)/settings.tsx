@@ -19,7 +19,6 @@ import Animated, {
 
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppHeader } from '../../components/AppHeader';
-import { AppearanceToggle } from '../../components/AppearanceToggle';
 import { Avatar } from '../../components/Avatar';
 import { CollapsibleCard } from '../../components/CollapsibleCard';
 import { DevResetToday } from '../../components/DevResetToday';
@@ -135,7 +134,7 @@ export default function SettingsScreen() {
   // Lets the explainer card glide the page up as it closes, instead of
   // the page jumping (see hooks/useCollapseScroll.ts).
   const { scrollProps, collapseScroll } = useCollapseScroll();
-  const { colors, scheme } = useTheme();
+  const { colors } = useTheme();
   const styles = useThemedStyles(makeStyles);
   const { enabled, hour, minute, isLoaded, permissionDenied, setEnabled, setTime } = useReminder();
   const [showAndroidPicker, setShowAndroidPicker] = useState(false);
@@ -680,7 +679,7 @@ export default function SettingsScreen() {
                             value={timeAsDate}
                             mode="time"
                             display="spinner"
-                            themeVariant={scheme}
+                            themeVariant="dark"
                             onChange={handleTimeChange}
                             style={styles.picker}
                           />
@@ -714,17 +713,6 @@ export default function SettingsScreen() {
                       {notificationsError && <Text style={[styles.error, styles.listInset]}>{notificationsError}</Text>}
                     </>
                   )}
-                </GlassSurface>
-              </Animated.View>
-
-              {/* Appearance */}
-              <Animated.View style={styles.section} entering={enterRise(180)}>
-                <Text style={styles.sectionLabel}>Appearance</Text>
-                <GlassSurface radius={20} style={styles.listCard}>
-                  <View style={styles.listRow}>
-                    <Text style={styles.rowTitle}>Theme</Text>
-                    <AppearanceToggle />
-                  </View>
                 </GlassSurface>
               </Animated.View>
 

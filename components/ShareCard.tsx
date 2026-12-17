@@ -52,7 +52,7 @@ function shortDate(dateKey: string): string {
 // The day's color glowing in from the corners, the same three glows as
 // the app's background (components/AmbientBackground.tsx).
 export function ambientGlow(hex: string): string {
-  const i = AMBIENT_INTENSITY.dark;
+  const i = AMBIENT_INTENSITY;
   const glow = (opacity: number, size: string, at: string) =>
     `radial-gradient(${size} at ${at}, ${withOpacity(hex, opacity)} 0%, ${withOpacity(hex, 0)} 100%)`;
   return [
@@ -67,7 +67,7 @@ export function ambientGlow(hex: string): string {
 // as components/GlassSurface.tsx). Apple's live glass isn't used here: it
 // blurs what is on screen, and can come out blank in a captured image.
 function glassImage(hex: string): string {
-  const sheen = SHEEN.dark;
+  const sheen = SHEEN;
   return [
     `linear-gradient(to right, ${withOpacity(hex, TINT.from)}, ${withOpacity(hex, TINT.to)})`,
     `linear-gradient(to bottom right, rgba(255, 255, 255, ${sheen.from}), rgba(255, 255, 255, ${sheen.to}))`,
@@ -76,7 +76,7 @@ function glassImage(hex: string): string {
 
 // The card's own glass: a soft diagonal sheen over the whole card, the
 // same light as components/GlassSurface.tsx, so its edges catch the light.
-const CARD_SHEEN = `linear-gradient(to bottom right, rgba(255, 255, 255, ${SHEEN.dark.from}), rgba(255, 255, 255, ${SHEEN.dark.to}))`;
+const CARD_SHEEN = `linear-gradient(to bottom right, rgba(255, 255, 255, ${SHEEN.from}), rgba(255, 255, 255, ${SHEEN.to}))`;
 
 // The image a player shares: the day's color in a glass panel, the three
 // photos with their scores, and the round's score with its verdict and
@@ -198,7 +198,7 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: SHEEN.dark.edge,
+    borderColor: SHEEN.edge,
     overflow: 'hidden',
     paddingHorizontal: 20,
     paddingTop: 20,
@@ -239,7 +239,7 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     borderCurve: 'continuous',
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: SHEEN.dark.edge,
+    borderColor: SHEEN.edge,
     overflow: 'hidden',
   },
   swatch: {
