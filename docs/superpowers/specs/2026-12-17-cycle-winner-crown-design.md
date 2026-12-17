@@ -1,4 +1,4 @@
-# Cycle winner: winner moment and victory borders — design
+# Cycle winner: winner moment and victory borders: design
 
 Date: 2026-12-17. Ships as an OTA to 1.4.0 (runtime 58b46a) after a
 Supabase migration. Mockup: docs/mockups/crown-winner.html (sections 1-3;

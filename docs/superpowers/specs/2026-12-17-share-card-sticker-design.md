@@ -1,4 +1,4 @@
-# Share card as an Instagram sticker — design
+# Share card as an Instagram sticker: design
 
 Date: 2026-12-17. Ships as an OTA to 1.4.0 (runtime 58b46a). Small change.
 Approved by Hadrien 2026-12-17 after the mockup in
