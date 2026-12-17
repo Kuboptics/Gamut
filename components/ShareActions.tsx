@@ -31,9 +31,18 @@ type ShareActionsProps = {
 // inside views that fade in, and a fade above Apple's glass switches it
 // off for good.
 //
-// The share card's two pictures (components/ShareFrames.tsx) are drawn out
-// of sight, just off the left edge of the screen, so they can be turned
-// into images the moment a button is tapped. They are never seen in the app.
+// When Story or More is tapped, the share card's picture for it
+// (components/ShareFrames.tsx) is drawn out of sight, just off the left
+// edge of the screen, turned into an image, then removed. It is never seen
+// in the app, and isn't drawn at all until a share is asked for, so the
+// screen opens faster.
+
+// Which picture is being drawn for a share.
+type Picture = 'sticker' | 'sheet';
+
+// The longest to wait for the card's photos to load before capturing
+// anyway, in milliseconds.
+const PICTURE_WAIT_MS = 2000;
 
 // How long the Link button shows "Copied" after a copy, in milliseconds,
 // and how long its fades take: a quick fade in, a slow fade back to "Link".
@@ -47,6 +56,9 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
   const stickerRef = useRef<View>(null);
   const sheetRef = useRef<View>(null);
   const [busy, setBusy] = useState(false);
+  const [drawing, setDrawing] = useState<Picture | null>(null);
+  // Resolves the wait in drawPicture once the card's photos have loaded.
+  const pictureReady = useRef<(() => void) | null>(null);
   // True for a moment after the link is copied: the Link button turns
   // green with a check mark, the same green as a passed round.
   const [copied, setCopied] = useState(false);
@@ -108,6 +120,10 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
 
   if (!record) return null;
 
+  function onPictureReady() {
+    pictureReady.current?.();
+  }
+
   // What the share card shows, for both of its pictures.
   const cardProps = {
     hex: record.hex,
@@ -120,16 +136,32 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
     points: pointsForDay(average),
   };
 
-  async function run(view: View | null, action: (view: View) => Promise<void>) {
-    if (busy || !view) return;
+  // Draws the picture, waits until its photos have loaded (at most
+  // PICTURE_WAIT_MS), then two more screen frames so it is fully drawn
+  // before it is captured.
+  async function drawPicture(kind: Picture): Promise<View | null> {
+    const ready = new Promise<void>((resolve) => {
+      pictureReady.current = resolve;
+    });
+    setDrawing(kind);
+    await Promise.race([ready, new Promise((resolve) => setTimeout(resolve, PICTURE_WAIT_MS))]);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    return kind === 'sticker' ? stickerRef.current : sheetRef.current;
+  }
+
+  async function run(kind: Picture, action: (view: View) => Promise<void>) {
+    if (busy) return;
     setBusy(true);
     try {
-      await action(view);
+      const view = await drawPicture(kind);
+      if (view) await action(view);
     } catch {
       // Closing Instagram or the share sheet without sharing lands here;
       // nothing to tell the player.
     } finally {
       setBusy(false);
+      setDrawing(null);
+      pictureReady.current = null;
     }
   }
 
@@ -139,7 +171,7 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
         <PressableOpacity
           style={styles.cell}
           onPress={() =>
-            run(stickerRef.current, async (sticker) => {
+            run('sticker', async (sticker) => {
               const opened = await shareToInstagramStory(sticker, record.hex, average);
               if (opened) storySharedAt.current = Date.now();
             })
@@ -154,7 +186,7 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
         </PressableOpacity>
         <PressableOpacity
           style={styles.cell}
-          onPress={() => run(sheetRef.current, shareMore)}
+          onPress={() => run('sheet', shareMore)}
           accessibilityRole="button"
           accessibilityLabel="More ways to share"
         >
@@ -192,8 +224,8 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       >
-        <ShareSticker ref={stickerRef} {...cardProps} />
-        <ShareSheetImage ref={sheetRef} {...cardProps} />
+        {drawing === 'sticker' && <ShareSticker ref={stickerRef} {...cardProps} onReady={onPictureReady} />}
+        {drawing === 'sheet' && <ShareSheetImage ref={sheetRef} {...cardProps} onReady={onPictureReady} />}
       </View>
     </View>
   );

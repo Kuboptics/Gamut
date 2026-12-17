@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useRef } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { darkColors, fonts } from '../constants/theme';
@@ -26,6 +27,9 @@ export type ShareCardProps = {
   average: number;
   passed: boolean;
   points: number;
+  // Called once every photo on the card has loaded (at once when there
+  // are none), so the card can be captured without blank photos.
+  onReady?: () => void;
 };
 
 // One line under the wordmark, so someone who has never heard of Gamut
@@ -80,8 +84,28 @@ const CARD_SHEEN = `linear-gradient(to bottom right, rgba(255, 255, 255, ${SHEEN
 // edge, drawn at a fixed size so it is the same on every iPhone. It is
 // never shown in the app: components/ShareFrames.tsx wraps it (with its
 // shadow) and the wrapper is what gets captured.
-export function ShareCard({ hex, colorName, dateKey, scores, photoUris, average, passed, points }: ShareCardProps) {
+export function ShareCard({
+  hex,
+  colorName,
+  dateKey,
+  scores,
+  photoUris,
+  average,
+  passed,
+  points,
+  onReady,
+}: ShareCardProps) {
   const hasPhotos = photoUris.length > 0;
+  // How many photos have finished loading (or failed to: a missing photo
+  // must not hold the share up).
+  const photosLoaded = useRef(0);
+  useEffect(() => {
+    if (photoUris.length === 0) onReady?.();
+  }, [photoUris.length, onReady]);
+  function photoDone() {
+    photosLoaded.current += 1;
+    if (photosLoaded.current === photoUris.length) onReady?.();
+  }
   return (
     <View style={[styles.card, { experimental_backgroundImage: `${CARD_SHEEN}, ${ambientGlow(hex)}` }]}>
       <View style={styles.header}>
@@ -113,7 +137,7 @@ export function ShareCard({ hex, colorName, dateKey, scores, photoUris, average,
         <View style={styles.photoRow}>
           {photoUris.map((uri, index) => (
             <View key={index} style={styles.photoCell}>
-              <Image source={{ uri }} style={styles.photo} />
+              <Image source={{ uri }} style={styles.photo} onLoadEnd={photoDone} />
               <Text allowFontScaling={false} style={[styles.mono, styles.photoScore]}>
                 {scores[index] ?? 0}
               </Text>
