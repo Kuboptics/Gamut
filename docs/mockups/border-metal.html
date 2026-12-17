@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gamut · winner borders: metal + inscription</title>
+<style>
+  @font-face { font-family: 'Space Mono'; src: local('Space Mono'), url(fonts/SpaceMono_400Regular.ttf); }
+  @font-face { font-family: 'Inter'; src: local('Inter'), url(fonts/Inter_400Regular.ttf); }
+  * { box-sizing: border-box; margin: 0; }
+  body {
+    background: #10100E; color: #fff; font-family: Inter, -apple-system, sans-serif;
+    padding: 28px 24px 60px; min-height: 100vh;
+    /* The day's color as ambient light, as on every screen of the app. */
+    background-image:
+      radial-gradient(42% 42% at 100% 42%, #CE4F5F24 0%, #CE4F5F00 100%),
+      radial-gradient(58% 58% at 0% 100%, #CE4F5F33 0%, #CE4F5F00 100%),
+      radial-gradient(62% 62% at 8% 22%, #CE4F5F42 0%, #CE4F5F00 100%);
+    background-attachment: fixed;
+  }
+  h1 { font: 13px 'Space Mono', monospace; letter-spacing: 1.5px; color: #ddd; text-transform: uppercase; }
+  .why { font-size: 13px; color: #9a9a96; max-width: 820px; margin: 8px 0 18px; line-height: 1.5; }
+  .bar { display: flex; gap: 10px; align-items: center; margin-bottom: 26px; font-size: 12px; color: #9a9a96; }
+  .bar button { background: rgba(255,255,255,.08); color: #fff; border: 1px solid rgba(255,255,255,.18); border-radius: 99px; padding: 7px 14px; font: 12px Inter, sans-serif; cursor: pointer; }
+  .bar button.on { background: rgba(255,255,255,.2); }
+  .grid { display: grid; grid-template-columns: repeat(4, 230px); gap: 18px; }
+  .col { display: flex; flex-direction: column; align-items: center; }
+  .label { font: 11px 'Space Mono', monospace; letter-spacing: 2px; color: #9a9a96; margin-bottom: 8px; }
+  .profile { height: 250px; width: 230px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .name { font-size: 24px; margin-top: 34px; }
+  .code { font: 12px 'Space Mono', monospace; letter-spacing: 3px; color: #8A8A8A; margin-top: 6px; }
+  .row { width: 230px; display: flex; align-items: center; gap: 12px; padding: 18px 14px; border-radius: 16px; background: rgba(255,255,255,.04); margin-top: 6px; }
+  .row .rank { font: 13px 'Space Mono', monospace; color: #8A8A8A; width: 14px; }
+  .row .who { flex: 1; font-size: 15px; }
+  .row .pts { font: 13px 'Space Mono', monospace; color: #ddd; }
+  .note { font-size: 12px; color: #8a8a86; margin-top: 10px; text-align: center; max-width: 220px; line-height: 1.45; }
+  .av { position: relative; flex: none; }
+  .photo { position: absolute; inset: 0; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(circle at 42% 34%, #d8b49a 0 18%, #6d4f3e 19% 30%, transparent 31%),
+                radial-gradient(ellipse at 50% 100%, #7a6a4c 0 42%, transparent 43%),
+                linear-gradient(160deg, #3d3a40, #1e1c20); }
+  .av svg { position: absolute; overflow: visible; pointer-events: none; }
+</style>
+</head>
+<body>
+<h1>Winner borders · polished metal + inscription</h1>
+<p class="why">
+  Each border is now real metal: its light comes from where you tilt the phone, so the shine slides around the ring,
+  over the letters and across the stars, leaves or colors as you move it (here: move the mouse, or let it drift).
+  Large avatars (your profile, a friend's, the picker) carry an inscription of the win, like the edge of a coin.
+  Leaderboard rows keep the metal and the light, without letters. No crown on top any more.
+</p>
+<div class="bar">
+  <button id="drift" class="on">Drift (phone in hand)</button>
+  <span>or move the mouse over the page to tilt</span>
+</div>
+<div class="grid" id="grid"></div>
+
+<script>
+const GOLD = { shine: '#FFF3C4', light: '#F4D47C', base: '#DDB04A', deep: '#A8781E', dark: '#6E4E12' };
+const CYCLE = ['#33AB38','#4DCEF0','#ED32ED','#B8A237','#561EC5','#D0594F','#4ED2A9','#6AB5D6','#C073D0','#CBBA56'];
+const LEGEND = 'WINNER · CYCLE 4 · 1,117 PTS · ';
+const NS = 'http://www.w3.org/2000/svg';
+const BORDERS = ['starlight', 'halo', 'laurel', 'spectrum'];
+const NAMES = { starlight: 'STARLIGHT', halo: 'HALO', laurel: 'LAUREL', spectrum: 'SPECTRUM' };
+let uid = 0;
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+
+// One avatar wearing a border. Returns an update(lightAngle, strength, time) function.
+function makeAvatar(host, kind, size, inscribed) {
+  const k = size / 84;
+  const pad = Math.round(size * 0.36);
+  const box = size + pad * 2;
+  const c = box / 2;
+  const av = document.createElement('div');
+  av.className = 'av';
+  av.style.width = av.style.height = size + 'px';
+  av.innerHTML = '<div class="photo"></div>';
+  host.appendChild(av);
+  const svg = el('svg', { width: box, height: box, viewBox: `0 0 ${box} ${box}` });
+  svg.style.left = svg.style.top = -pad + 'px';
+  av.prepend(svg);
+  // the border goes under the photo for glows, over it for rings: draw rings in a 2nd svg on top
+  const top = el('svg', { width: box, height: box, viewBox: `0 0 ${box} ${box}` });
+  top.style.left = top.style.top = -pad + 'px';
+  av.appendChild(top);
+  const defs = el('defs', {}, top);
+  const id = 'm' + uid++;
+
+  // Polished metal: a radial light centered on the point of the ring
+  // nearest the light, fading through gold to shadow on the far side.
+  const metal = el('radialGradient', { id: id + 'metal', gradientUnits: 'userSpaceOnUse', r: box * 0.62 }, defs);
+  [[0, GOLD.shine], [0.22, GOLD.light], [0.5, GOLD.base], [0.8, GOLD.deep], [1, GOLD.dark]].forEach(([o, col]) =>
+    el('stop', { offset: o, 'stop-color': col }, metal));
+  // The specular glint: a tight white spot at the same point.
+  const glint = el('radialGradient', { id: id + 'glint', gradientUnits: 'userSpaceOnUse', r: box * 0.2 }, defs);
+  el('stop', { offset: 0, 'stop-color': '#fff', 'stop-opacity': 1 }, glint);
+  el('stop', { offset: 1, 'stop-color': '#fff', 'stop-opacity': 0 }, glint);
+  const lit = [metal, glint];
+  const parts = { stars: [], leaves: [], letters: [], dots: [] };
+
+  const ringR = size / 2 + 1.2 * k;
+  const legendR = size / 2 + (kind === 'laurel' ? 15 : kind === 'starlight' ? 11.5 : 10) * k;
+  const fontSize = Math.max(5.5, 6.2 * k);
+
+  function ring(r, w, stroke) {
+    el('circle', { cx: c, cy: c, r, fill: 'none', stroke, 'stroke-width': w }, top);
+  }
+  // The legend: letters laid one by one around a circle (so each can be
+  // colored or lit on its own), starting at the top, clockwise.
+  function legend(r, text, arcStart, arcEnd, fill, flip = false) {
+    // flip: for words on the lower half, so they read left to right
+    // instead of upside down.
+    const chars = flip ? [...text].reverse() : [...text];
+    const span = arcEnd - arcStart;
+    chars.forEach((ch, i) => {
+      const a = arcStart + (span * (i + 0.5)) / chars.length; // degrees, 0 = top
+      const rad = ((a - 90) * Math.PI) / 180;
+      const x = c + r * Math.cos(rad), y = c + r * Math.sin(rad);
+      const t = el('text', {
+        x, y, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+        'font-family': 'Space Mono, monospace', 'font-size': fontSize, 'letter-spacing': 0,
+        transform: `rotate(${flip ? a + 180 : a} ${x} ${y})`, fill: typeof fill === 'function' ? fill(a) : fill,
+      }, top);
+      t.textContent = ch;
+      parts.letters.push({ t, a });
+    });
+  }
+
+  if (kind === 'starlight') {
+    ring(ringR, 2.2 * k, `url(#${id}metal)`);
+    ring(ringR, 2.2 * k, `url(#${id}glint)`);
+    if (inscribed) {
+      // The stars become the legend's separators.
+      const words = ['WINNER', 'CYCLE 4', '1,117 PTS'];
+      const per = 360 / words.length;
+      words.forEach((w, i) => {
+        const start = i * per + 9, end = (i + 1) * per - 9;
+        const width = Math.min(end - start, w.length * (fontSize * 0.62 / (2 * Math.PI * legendR)) * 360 * 1.35);
+        const mid = (start + end) / 2;
+        legend(legendR, w, mid - width / 2, mid + width / 2, `url(#${id}metal)`, mid > 90 && mid < 270);
+        addStar(i * per, legendR, 7 * k);
+      });
+    } else {
+      [[-50, 9, 7], [-15, 6, 4.5], [25, 10, 6], [70, 6, 4], [115, 9, 6.5], [160, 6, 4.5], [200, 10, 6], [238, 6, 4]]
+        .forEach(([a, out, s]) => addStar(a + 90, size / 2 + out * k, s * k * 1.6));
+    }
+  }
+  function addStar(a, r, s) {
+    const rad = ((a - 90) * Math.PI) / 180;
+    const x = c + r * Math.cos(rad), y = c + r * Math.sin(rad);
+    const g = el('g', { transform: `translate(${x} ${y})` }, top);
+    const p = el('path', { d: 'M0 -1 Q0.16 -0.16 1 0 Q0.16 0.16 0 1 Q-0.16 0.16 -1 0 Q-0.16 -0.16 0 -1 Z', fill: GOLD.shine, transform: `scale(${s})` }, g);
+    parts.stars.push({ p, a, s });
+  }
+
+  if (kind === 'halo') {
+    // A soft gold light around the photo, leaning toward the light.
+    const glowG = el('radialGradient', { id: id + 'halo' }, el('defs', {}, svg));
+    [[0.5, 'rgba(244,212,124,0)'], [0.56, 'rgba(244,212,124,.75)'], [0.72, 'rgba(221,176,74,.28)'], [1, 'rgba(221,176,74,0)']]
+      .forEach(([o, col]) => el('stop', { offset: o, 'stop-color': col }, glowG));
+    parts.halo = el('circle', { cx: c, cy: c, r: box / 2, fill: `url(#${id}halo)` }, svg);
+    ring(ringR - 0.4 * k, 1.4 * k, '#FFF3C4');
+    // The point of light now sits where the light is, with its trail.
+    for (let i = 0; i < 6; i++) parts.dots.push(el('circle', { r: (2.8 - i * 0.38) * k, fill: '#fff', opacity: 1 - i * 0.16 }, top));
+    if (inscribed) legend(legendR, LEGEND, 0, 360, 'rgba(255,243,196,.55)');
+  }
+
+  if (kind === 'laurel') {
+    ring(size / 2 + 0.6 * k, 1 * k, `url(#${id}metal)`);
+    const r = size / 2 + 7 * k;
+    // Branches rise from the bottom and stop short of the top, leaving the
+    // top arc open for the legend on large avatars.
+    const reach = inscribed ? 118 : 160;
+    for (const side of [-1, 1]) {
+      const pt = (fb) => { const rad = ((90 + side * fb) * Math.PI) / 180; return [c + r * Math.cos(rad), c + r * Math.sin(rad)]; };
+      let d = '';
+      for (let a = 10; a <= reach; a += 4) { const [x, y] = pt(a); d += (a === 10 ? 'M' : 'L') + x.toFixed(1) + ' ' + y.toFixed(1); }
+      el('path', { d, stroke: `url(#${id}metal)`, 'stroke-width': 1.2 * k, fill: 'none' }, top);
+      const n = inscribed ? 7 : 9;
+      for (let i = 0; i < n; i++) {
+        const fb = 18 + i * ((reach - 22) / (n - 1));
+        const [x, y] = pt(fb);
+        const along = 90 + side * fb + side * 90;
+        const sc = 1 - i * 0.05;
+        for (const out of [1, -1]) {
+          const ang = along + out * 35 * side + 90;
+          const attrs = { cx: 0, cy: -5 * k, rx: 2.7 * k * sc, ry: 6.6 * k * sc, transform: `translate(${x} ${y}) rotate(${ang})` };
+          el('ellipse', { ...attrs, fill: `url(#${id}metal)` }, top);
+          const shine = el('ellipse', { ...attrs, fill: GOLD.shine, opacity: 0 }, top);
+          // the leaf's angle on screen, 0 = top, clockwise
+          parts.leaves.push({ e: shine, a: (90 + side * fb + 90 + 360) % 360 });
+        }
+      }
+    }
+    if (inscribed) legend(legendR - 3 * k, 'CYCLE 4 · WINNER', -50, 50, `url(#${id}metal)`);
+  }
+
+  if (kind === 'spectrum') {
+    const r = ringR + 1 * k;
+    const circ = 2 * Math.PI * r, seg = circ / CYCLE.length;
+    CYCLE.forEach((hex, i) => el('circle', {
+      cx: c, cy: c, r, fill: 'none', stroke: hex, 'stroke-width': 4 * k,
+      'stroke-dasharray': `${seg + 0.5} ${circ}`, 'stroke-dashoffset': -seg * i, transform: `rotate(-90 ${c} ${c})`,
+    }, top));
+    // Enamel: a glossy white glint where the light is.
+    ring(r, 4 * k, `url(#${id}glint)`);
+    if (inscribed) legend(legendR + 1 * k, LEGEND, 0, 360, (a) => CYCLE[Math.floor(((a % 360) + 360) % 360 / 36)]);
+  }
+
+  // The light: angle (degrees, 0 = top, clockwise) and strength 0 to 1.
+  return function update(angle, strength) {
+    const rad = ((angle - 90) * Math.PI) / 180;
+    const lx = c + ringR * Math.cos(rad), ly = c + ringR * Math.sin(rad);
+    lit.forEach((g) => { g.setAttribute('cx', lx); g.setAttribute('cy', ly); g.setAttribute('fx', lx); g.setAttribute('fy', ly); });
+    glint.children[0].setAttribute('stop-opacity', 0.35 + 0.65 * strength);
+    const near = (a, sharp) => Math.pow(Math.max(0, Math.cos(((a - angle) * Math.PI) / 180)), sharp);
+    parts.stars.forEach(({ p, a, s }) => {
+      const n = near(a, 6) * strength;
+      p.setAttribute('opacity', 0.45 + 0.55 * n);
+      p.setAttribute('transform', `scale(${s * (0.75 + 0.45 * n)}) rotate(${n * 45})`);
+    });
+    parts.leaves.forEach(({ e, a }) => e.setAttribute('opacity', 0.9 * near(a, 10) * strength));
+    parts.dots.forEach((d, i) => {
+      const r2 = ((angle - 90 - i * 5) * Math.PI) / 180;
+      d.setAttribute('cx', c + (ringR - 0.4 * k) * Math.cos(r2));
+      d.setAttribute('cy', c + (ringR - 0.4 * k) * Math.sin(r2));
+    });
+    if (parts.halo) {
+      parts.halo.setAttribute('cx', c + Math.cos(rad) * 3 * k * strength);
+      parts.halo.setAttribute('cy', c + Math.sin(rad) * 3 * k * strength);
+    }
+    if (kind === 'halo' || kind === 'spectrum') {
+      parts.letters.forEach(({ t, a }) => t.setAttribute('opacity', 0.55 + 0.45 * near(a, 4) * strength));
+    }
+  };
+}
+
+const updates = [];
+const grid = document.getElementById('grid');
+for (const kind of BORDERS) {
+  const col = document.createElement('div');
+  col.className = 'col';
+  col.innerHTML = `<div class="label">${NAMES[kind]}</div>`;
+  const profile = document.createElement('div');
+  profile.className = 'profile';
+  col.appendChild(profile);
+  updates.push(makeAvatar(profile, kind, 94, true));
+  profile.insertAdjacentHTML('beforeend', '<div class="name">You</div><div class="code">8SY9QR</div>');
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = '<span class="rank">1</span>';
+  col.appendChild(row);
+  updates.push(makeAvatar(row, kind, 40, false));
+  row.insertAdjacentHTML('beforeend', '<span class="who">You</span><span class="pts">1,117</span>');
+  grid.appendChild(col);
+}
+
+// The tilt: the mouse stands in for the phone's tilt sensor. With Drift
+// on, a slow wander like a phone held in a hand.
+let drift = true, mx = 0, my = -0.6;
+const btn = document.getElementById('drift');
+btn.onclick = () => { drift = !drift; btn.classList.toggle('on', drift); };
+addEventListener('mousemove', (e) => {
+  mx = (e.clientX / innerWidth) * 2 - 1;
+  my = (e.clientY / innerHeight) * 2 - 1;
+  if (drift) { drift = false; btn.classList.remove('on'); }
+});
+function frame(t) {
+  let x = mx, y = my;
+  if (drift) {
+    const s = t / 1000;
+    x = Math.sin(s * 0.7) * 0.8 + Math.sin(s * 1.9) * 0.15;
+    y = Math.cos(s * 0.5) * 0.7 - 0.1;
+  }
+  const angle = (Math.atan2(x, -y) * 180) / Math.PI;
+  const strength = Math.min(1, 0.35 + Math.hypot(x, y) * 0.75);
+  updates.forEach((u) => u(angle, strength));
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
