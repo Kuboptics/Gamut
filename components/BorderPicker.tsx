@@ -2,12 +2,13 @@ import { useState } from 'react';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { darkColors, fonts, spacing, type ThemeColors } from '../constants/theme';
+import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useThemedStyles } from '../context/ThemeContext';
 import { WINNER_BORDER_NAMES, WINNER_BORDERS, type WinnerBorderId } from '../lib/winnerBorders';
 import { Avatar } from './Avatar';
 import { PressableOpacity } from './PressableOpacity';
 import { PrimaryButton } from './PrimaryButton';
+import { CROWN_GOLD } from './WinnerBorder';
 
 // The winner's border picker: your own photo wearing each of the five
 // borders, side by side, so you choose by seeing them on you. Opened from
@@ -23,7 +24,7 @@ type BorderPickerProps = {
   wonCycle: number;
   name: string;
   url?: string;
-  // Called with the chosen border when you tap "Wear it".
+  // Called with the chosen border when you tap "Select".
   onWear: (border: WinnerBorderId) => void;
   onClose: () => void;
 };
@@ -33,13 +34,29 @@ export function BorderPicker({ visible, current, wonCycle, name, url, onWear, on
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       {/* Mounted only while open, so it starts on your current border. */}
       {visible && (
-        <PickerContent current={current} wonCycle={wonCycle} name={name} url={url} onWear={onWear} onClose={onClose} />
+        <BorderPickerPage
+          current={current}
+          wonCycle={wonCycle}
+          name={name}
+          url={url}
+          onWear={onWear}
+          onClose={onClose}
+        />
       )}
     </Modal>
   );
 }
 
-function PickerContent({ current, wonCycle, name, url, onWear, onClose }: Omit<BorderPickerProps, 'visible'>) {
+// The picker's page on its own, so the winner moment can show it in its
+// own window and go straight from the crown to the borders.
+export function BorderPickerPage({
+  current,
+  wonCycle,
+  name,
+  url,
+  onWear,
+  onClose,
+}: Omit<BorderPickerProps, 'visible'>) {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<WinnerBorderId>(current);
@@ -75,7 +92,7 @@ function PickerContent({ current, wonCycle, name, url, onWear, onClose }: Omit<B
       </View>
 
       <View style={styles.buttons}>
-        <PrimaryButton label="Wear it" onPress={() => onWear(selected)} variant="glass" tint={darkColors.medalGold} />
+        <PrimaryButton label="Select" onPress={() => onWear(selected)} variant="glass" tint={CROWN_GOLD.base} />
         <PressableOpacity onPress={onClose} hitSlop={8} accessibilityRole="button" style={styles.cancel}>
           <Text style={styles.cancelText}>Cancel</Text>
         </PressableOpacity>
@@ -138,7 +155,7 @@ const makeStyles = (colors: ThemeColors) =>
       backgroundColor: 'transparent',
     },
     selectedMarkOn: {
-      backgroundColor: colors.medalGold,
+      backgroundColor: CROWN_GOLD.base,
     },
     buttons: {
       alignItems: 'stretch',

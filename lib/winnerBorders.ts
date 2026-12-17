@@ -7,7 +7,7 @@ import { getDailyTargetForKey } from './dailyColor';
 
 // The five borders a winner can choose, in the order the picker shows them.
 // These exact words are also what profiles.crown_border stores.
-export const WINNER_BORDERS = ['gilded', 'halo', 'spectrum', 'laurel', 'prism'] as const;
+export const WINNER_BORDERS = ['gilded', 'halo', 'laurel', 'starlight', 'spectrum', 'prism'] as const;
 export type WinnerBorderId = (typeof WINNER_BORDERS)[number];
 
 // The names shown under each border in the picker and in Settings.
@@ -17,6 +17,7 @@ export const WINNER_BORDER_NAMES: Record<WinnerBorderId, string> = {
   spectrum: 'Spectrum',
   laurel: 'Laurel',
   prism: 'Prism',
+  starlight: 'Starlight',
 };
 
 export function isWinnerBorderId(value: unknown): value is WinnerBorderId {

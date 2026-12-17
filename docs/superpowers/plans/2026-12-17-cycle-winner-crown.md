@@ -10,6 +10,8 @@
 
 **Spec:** `docs/superpowers/specs/2026-12-17-cycle-winner-crown-design.md` (mockup `docs/mockups/crown-winner.html`)
 
+> Updated after the Task 5 review: six borders (adds `starlight`), metallic CROWN_GOLD, `Select` instead of `Wear it`, slower moment with confetti, picker inside the moment's window. See the spec's last section. Task 6 SQL must allow `starlight`.
+
 ## Global Constraints
 
 - OTA only: no new packages; do not edit app.json, app.config.js, eas.json, metro config or package.json. Run new test files by name.

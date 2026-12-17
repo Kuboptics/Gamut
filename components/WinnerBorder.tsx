@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { darkColors } from '../constants/theme';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -25,8 +25,31 @@ import { cycleColors, type WinnerBorderId } from '../lib/winnerBorders';
 // around it, without changing the avatar's own size: rows never shift.
 // Every measurement is designed at an 84 pt avatar and scaled to `size`.
 
-const GOLD = darkColors.medalGold; // #B3944F, the medals' gold
-const GOLD_LIGHT = '#D9BE7E'; // its lit highlight
+// The crown's gold: brighter and more metallic than the medals' muted
+// gold, so a win reads as gold rather than brown. Used only for the
+// crown and the winner's borders.
+export const CROWN_GOLD = {
+  shine: '#FFF3C4', // where light hits
+  light: '#F4D47C',
+  base: '#DDB04A',
+  deep: '#A8781E', // the shadowed side
+};
+const GOLD = CROWN_GOLD.base;
+const GOLD_LIGHT = CROWN_GOLD.light;
+
+// A polished-metal gradient (light, shadow, light again), for gold rings
+// and the crown. Put it inside an <Svg>'s <Defs> with a unique id.
+function MetalGradient({ id }: { id: string }) {
+  return (
+    <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+      <Stop offset="0" stopColor={CROWN_GOLD.shine} />
+      <Stop offset="0.3" stopColor={CROWN_GOLD.base} />
+      <Stop offset="0.55" stopColor={CROWN_GOLD.deep} />
+      <Stop offset="0.8" stopColor={CROWN_GOLD.light} />
+      <Stop offset="1" stopColor={CROWN_GOLD.base} />
+    </LinearGradient>
+  );
+}
 
 // Room around the photo for the laurel branches and the glows, as a share
 // of the avatar's size.
@@ -39,6 +62,7 @@ const CROWN_BASE_PATH = 'M8 52 H66';
 
 const AnimatedView = Animated.View;
 const AnimatedPath = Animated.createAnimatedComponent(Path);
+const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 type WinnerBorderProps = {
   border: WinnerBorderId;
@@ -58,6 +82,7 @@ export function WinnerBorder({ border, size, wonCycle }: WinnerBorderProps) {
       {border === 'spectrum' && <Spectrum size={size} box={box} wonCycle={wonCycle} />}
       {border === 'laurel' && <Laurel size={size} box={box} />}
       {border === 'prism' && <Prism size={size} box={box} />}
+      {border === 'starlight' && <Starlight size={size} box={box} />}
     </View>
   );
 }
@@ -101,15 +126,19 @@ function Gilded({ size, box }: PartProps) {
   return (
     <>
       <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <MetalGradient id="gildedMetal" />
+        </Defs>
         <Circle
           cx={c}
           cy={c}
-          r={size / 2 + 3.5 * k}
-          stroke="rgba(217, 190, 126, 0.35)"
+          r={size / 2 + 4 * k}
+          stroke={GOLD_LIGHT}
+          strokeOpacity={0.45}
           strokeWidth={1 * k}
           fill="none"
         />
-        <Circle cx={c} cy={c} r={r} stroke={GOLD} strokeWidth={3 * k} fill="none" />
+        <Circle cx={c} cy={c} r={r} stroke="url(#gildedMetal)" strokeWidth={3.5 * k} fill="none" />
       </Svg>
       <AnimatedView style={[StyleSheet.absoluteFill, glintStyle]}>
         <Svg width={box} height={box}>
@@ -117,8 +146,9 @@ function Gilded({ size, box }: PartProps) {
             cx={c}
             cy={c}
             r={r}
-            stroke="#FFF4D6"
-            strokeWidth={3 * k}
+            stroke="#FFFFFF"
+            strokeOpacity={0.9}
+            strokeWidth={3.5 * k}
             strokeLinecap="round"
             strokeDasharray={[glintLength, 2 * Math.PI * r]}
             fill="none"
@@ -150,12 +180,12 @@ function Halo({ size, box }: PartProps) {
             experimental_backgroundImage:
               // Clear over the photo (which can be see-through when it shows
               // initials), then gold just outside it, fading away.
-              'radial-gradient(circle closest-side, rgba(217, 190, 126, 0) 58%, rgba(217, 190, 126, 0.55) 63%, rgba(179, 148, 79, 0.18) 78%, rgba(179, 148, 79, 0) 100%)',
+              'radial-gradient(circle closest-side, rgba(244, 212, 124, 0) 58%, rgba(244, 212, 124, 0.7) 63%, rgba(221, 176, 74, 0.25) 78%, rgba(221, 176, 74, 0) 100%)',
           },
         ]}
       />
       <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
-        <Circle cx={c} cy={c} r={size / 2 + 0.75 * k} stroke={GOLD_LIGHT} strokeWidth={1.5 * k} fill="none" />
+        <Circle cx={c} cy={c} r={size / 2 + 0.75 * k} stroke={CROWN_GOLD.shine} strokeWidth={1.5 * k} fill="none" />
       </Svg>
     </>
   );
@@ -249,8 +279,9 @@ function Laurel({ size, box }: PartProps) {
     <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
       <Defs>
         <LinearGradient id="laurelGold" x1="0" y1="0" x2="0" y2="1">
-          <Stop offset="0" stopColor="#E9D399" />
-          <Stop offset="1" stopColor="#9C7E3E" />
+          <Stop offset="0" stopColor={CROWN_GOLD.shine} />
+          <Stop offset="0.45" stopColor={CROWN_GOLD.base} />
+          <Stop offset="1" stopColor={CROWN_GOLD.deep} />
         </LinearGradient>
       </Defs>
       <Circle
@@ -296,6 +327,82 @@ function Prism({ size, box }: PartProps) {
   );
 }
 
+// Starlight: a fine gold ring with small four-point stars around it,
+// each twinkling in turn, like light catching on gold. Still (all lit)
+// with Reduce Motion.
+const STARS = [
+  // angle in degrees (0 = right, 90 = down), distance out and size, at 84 pt
+  { angle: -50, out: 9, size: 7 },
+  { angle: -15, out: 6, size: 4.5 },
+  { angle: 25, out: 10, size: 6 },
+  { angle: 70, out: 6, size: 4 },
+  { angle: 115, out: 9, size: 6.5 },
+  { angle: 160, out: 6, size: 4.5 },
+  { angle: 200, out: 10, size: 6 },
+  { angle: 238, out: 6, size: 4 },
+];
+const STAR_PATH = 'M0 -1 Q0.16 -0.16 1 0 Q0.16 0.16 0 1 Q-0.16 0.16 -1 0 Q-0.16 -0.16 0 -1 Z';
+
+function Starlight({ size, box }: PartProps) {
+  const k = size / 84;
+  const c = box / 2;
+  const progress = useLoop(3200, -1);
+  return (
+    <>
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <MetalGradient id="starMetal" />
+        </Defs>
+        <Circle cx={c} cy={c} r={size / 2 + 1 * k} stroke="url(#starMetal)" strokeWidth={2 * k} fill="none" />
+      </Svg>
+      {STARS.map((star, index) => {
+        const radians = (star.angle * Math.PI) / 180;
+        const distance = size / 2 + star.out * k;
+        return (
+          <Star
+            key={index}
+            progress={progress}
+            offset={index / STARS.length}
+            x={c + distance * Math.cos(radians)}
+            y={c + distance * Math.sin(radians)}
+            size={star.size * k * 2}
+          />
+        );
+      })}
+    </>
+  );
+}
+
+function Star({
+  progress,
+  offset,
+  x,
+  y,
+  size,
+}: {
+  progress: SharedValue<number>;
+  offset: number;
+  x: number;
+  y: number;
+  size: number;
+}) {
+  const style = useAnimatedStyle(() => {
+    // progress is -1 when Reduce Motion is on: every star simply lit.
+    if (progress.value < 0) return { opacity: 0.85, transform: [{ scale: 1 }] };
+    // Each star brightens and grows once per loop, at its own moment.
+    const phase = (progress.value + offset) % 1;
+    const glow = Math.pow(Math.max(0, Math.sin(phase * Math.PI * 2)), 2);
+    return { opacity: 0.35 + 0.65 * glow, transform: [{ scale: 0.6 + 0.4 * glow }] };
+  });
+  return (
+    <AnimatedView style={[styles.star, { width: size, height: size, left: x - size / 2, top: y - size / 2 }, style]}>
+      <Svg width={size} height={size} viewBox="-1 -1 2 2">
+        <Path d={STAR_PATH} fill={CROWN_GOLD.shine} />
+      </Svg>
+    </AnimatedView>
+  );
+}
+
 // The small gold crown that sits on a winner's avatar, centered on its
 // top edge. `size` is the crown's width.
 export function CrownBadge({ size }: { size: number }) {
@@ -306,22 +413,38 @@ export function CrownBadge({ size }: { size: number }) {
       style={[styles.crownBadge, { width: size, height, top: -height * 0.62, marginLeft: -size / 2 }]}
     >
       <Svg width={size} height={height} viewBox="0 0 74 56">
-        <Path d={CROWN_PATH} fill={GOLD_LIGHT} stroke={darkColors.background} strokeWidth={4} strokeLinejoin="round" />
+        <Defs>
+          <LinearGradient id="badgeGold" x1="0" y1="0" x2="0" y2="1">
+            <Stop offset="0" stopColor={CROWN_GOLD.shine} />
+            <Stop offset="0.5" stopColor={CROWN_GOLD.light} />
+            <Stop offset="1" stopColor={CROWN_GOLD.base} />
+          </LinearGradient>
+        </Defs>
+        <Path
+          d={CROWN_PATH}
+          fill="url(#badgeGold)"
+          stroke={darkColors.background}
+          strokeWidth={4}
+          strokeLinejoin="round"
+        />
       </Svg>
     </View>
   );
 }
 
 // The big crown of the winner moment. `draw` goes 0 to 1 as its outline
-// draws itself; `fill` goes 0 to 1 as the gold fills it in.
+// draws itself; `fill` goes 0 to 1 as the gold fills it in; `shine` goes
+// 0 to 1 as a band of light sweeps across the gold.
 export function GoldCrown({
   width,
   draw,
   fill,
+  shine,
 }: {
   width: number;
   draw: SharedValue<number>;
   fill: SharedValue<number>;
+  shine: SharedValue<number>;
 }) {
   const height = (width * 56) / 74;
   // The outline's length in the 74 x 56 box (about 225 for the crown and
@@ -329,17 +452,36 @@ export function GoldCrown({
   const outlineLength = 290;
   const outlineProps = useAnimatedProps(() => ({ strokeDashoffset: outlineLength * (1 - draw.value) }));
   const fillStyle = useAnimatedStyle(() => ({ opacity: fill.value }));
+  // The light band starts left of the crown and ends right of it.
+  const shineProps = useAnimatedProps(() => ({ x: -40 + shine.value * 140 }));
   return (
     <View style={{ width, height }}>
       <AnimatedView style={[StyleSheet.absoluteFill, fillStyle]}>
         <Svg width={width} height={height} viewBox="0 0 74 56">
           <Defs>
-            <LinearGradient id="crownGold" x1="0" y1="0" x2="0" y2="1">
-              <Stop offset="0" stopColor="#E4CC92" />
-              <Stop offset="1" stopColor="#9C7E3E" />
+            <MetalGradient id="crownGold" />
+            <LinearGradient id="crownShine" x1="0" y1="0" x2="1" y2="0">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0} />
+              <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.85} />
+              <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
             </LinearGradient>
+            <ClipPath id="crownClip">
+              <Path d={CROWN_PATH} />
+            </ClipPath>
           </Defs>
           <Path d={CROWN_PATH} fill="url(#crownGold)" />
+          <Path d={CROWN_BASE_PATH} stroke="url(#crownGold)" strokeWidth={4} strokeLinecap="round" />
+          {/* The light band, slanted, only visible inside the crown. */}
+          <G clipPath="url(#crownClip)">
+            <AnimatedRect
+              y={-20}
+              width={22}
+              height={100}
+              fill="url(#crownShine)"
+              transform="skewX(-20)"
+              animatedProps={shineProps}
+            />
+          </G>
         </Svg>
       </AnimatedView>
       <Svg width={width} height={height} viewBox="0 0 74 56" style={StyleSheet.absoluteFill}>
@@ -360,6 +502,9 @@ export function GoldCrown({
 
 const styles = StyleSheet.create({
   layer: {
+    position: 'absolute',
+  },
+  star: {
     position: 'absolute',
   },
   crownBadge: {

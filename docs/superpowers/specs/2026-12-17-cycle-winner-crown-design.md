@@ -157,3 +157,20 @@ ends, Settings gets a "Winner preview" tool next to the existing
   each border, borders show on every avatar screen for you and for a
   friend's phone, and disappear the next cycle.
 - Reduce Motion: no movement anywhere. Friends tab opens as fast as before.
+
+## Changes from Hadrien's first review in Gamut Dev (2026-12-17)
+
+- Six borders, so the picker is a balanced 3 by 2 grid. New: **Starlight**,
+  a fine gold ring with small four-point stars around it that twinkle in
+  turn (all lit and still with Reduce Motion). Picker order: Gilded, Halo,
+  Laurel, Starlight, Spectrum, Prism. `crown_border` allows `starlight`.
+- The crown's gold is brighter and metallic (`CROWN_GOLD` in
+  components/WinnerBorder.tsx: #FFF3C4, #F4D47C, #DDB04A, #A8781E) instead
+  of medalGold, which read as brown. Medals keep medalGold.
+- The picker's button says **Select** instead of Wear it.
+- The moment is slower (about 3.3 s to the buttons) and more rewarding:
+  when the crown turns gold, gold confetti bursts up from it, a ring of
+  light spreads out, the glow flares and the success haptic plays, then a
+  band of light sweeps across the crown. No confetti with Reduce Motion.
+- "Choose your border" turns the moment's own window into the picker
+  (cross-fade), with no flash back to the app between them.

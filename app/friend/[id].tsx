@@ -243,7 +243,9 @@ function ProfileBody({
           disabled={!avatarUrl}
           accessibilityRole={avatarUrl ? 'button' : undefined}
           accessibilityLabel={avatarUrl ? 'View profile photo' : undefined}
-          style={styles.avatar}
+          // A winner's border and crown reach above the photo; leave room
+          // so the top of the screen doesn't cut them off.
+          style={[styles.avatar, border && styles.avatarWithBorder]}
         >
           <Avatar
             name={history.displayName}
@@ -426,6 +428,9 @@ const makeStyles = (colors: ThemeColors) =>
     },
     avatar: {
       marginBottom: spacing.xs,
+    },
+    avatarWithBorder: {
+      marginTop: spacing.xl,
     },
     name: {
       ...fonts.primary,

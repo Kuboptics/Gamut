@@ -77,9 +77,12 @@ export function DevWinnerPreview({ name, url }: DevWinnerPreviewProps) {
         visible={momentOpen}
         wonCycle={wonCycle}
         points={points}
-        onChooseBorder={() => {
+        currentBorder={preview.border}
+        name={name}
+        url={url}
+        onSelect={(border) => {
+          setWinnerPreview({ border });
           setMomentOpen(false);
-          setPickerOpen(true);
         }}
         onClose={() => setMomentOpen(false)}
       />
