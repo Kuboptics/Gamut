@@ -21,6 +21,7 @@ import { BorderPickerPage } from './BorderPicker';
 import { FpsMeter } from './FpsMeter';
 import { PressableOpacity } from './PressableOpacity';
 import { PrimaryButton } from './PrimaryButton';
+import { RollingNumber } from './RollingNumber';
 import { LIQUID_GLASS_AVAILABLE } from './GlassSurface';
 import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
 
@@ -133,8 +134,6 @@ function MomentContent({
   const buttons = useSharedValue(0);
   // Apple's glass on "Choose your border" switches on when the buttons appear.
   const [buttonsReady, setButtonsReady] = useState(false);
-  // For the development-only speed meter: which part is playing.
-  const [phase, setPhase] = useState<'crown' | 'burst' | 'settled'>('crown');
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -171,8 +170,6 @@ function MomentContent({
       luck.value = withDelay(LUCK_AT, withTiming(1, { duration: 450, easing: ease }));
       buttons.value = withDelay(BUTTONS_AT, withTiming(1, { duration: 450, easing: ease }));
       timers.push(setTimeout(() => setButtonsReady(true), BUTTONS_AT));
-      timers.push(setTimeout(() => setPhase('burst'), BURST_AT));
-      timers.push(setTimeout(() => setPhase('settled'), BURST_AT + BURST_MS));
     }
 
     return () => timers.forEach(clearTimeout);
@@ -221,7 +218,17 @@ function MomentContent({
           <Text style={styles.kicker} allowFontScaling={false}>
             WINNER · CYCLE {wonCycle}
           </Text>
-          <CountUp points={points} startAfterMs={reducedMotion ? 0 : COUNT_AT} instant={reducedMotion} />
+          {/* The points roll in like a counter's wheels (no redraws). */}
+          <View style={styles.pointsRow}>
+            <RollingNumber
+              value={points}
+              style={styles.points}
+              delayMs={COUNT_AT}
+              durationMs={COUNT_MS}
+              instant={reducedMotion}
+            />
+            <Text style={styles.pointsUnit}> pts</Text>
+          </View>
         </Animated.View>
         <Animated.View style={luckStyle}>
           <Text style={styles.luck}>Show off your new border in Cycle {wonCycle + 1}.</Text>
@@ -244,42 +251,23 @@ function MomentContent({
         </Animated.View>
       </Animated.View>
       {/* Development builds only: frames per second, to check the burst. */}
-      <FpsMeter phase={phase} />
+      <MomentSpeedMeter />
     </View>
   );
 }
 
-// The points, counting up from 0 and easing out so the last numbers land
-// slowly. Its own small component, so each new number redraws only this
-// line and not the whole moment.
-function CountUp({ points, startAfterMs, instant }: { points: number; startAfterMs: number; instant: boolean }) {
-  const [shown, setShown] = useState(instant ? points : 0);
+// The development-only speed meter, with the part that is playing. Its
+// own small component, so its updates never redraw the moment itself.
+function MomentSpeedMeter() {
+  const [phase, setPhase] = useState<'crown' | 'burst' | 'settled'>('crown');
   useEffect(() => {
-    if (instant) {
-      setShown(points);
-      return;
-    }
-    let frame = 0;
-    const timer = setTimeout(() => {
-      const start = Date.now();
-      const tick = () => {
-        const t = Math.min(1, (Date.now() - start) / COUNT_MS);
-        setShown(Math.round(points * (1 - Math.pow(1 - t, 3))));
-        if (t < 1) frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
-    }, startAfterMs);
-    return () => {
-      clearTimeout(timer);
-      cancelAnimationFrame(frame);
-    };
-  }, [points, startAfterMs, instant]);
-  return (
-    <Text style={styles.points} maxFontSizeMultiplier={1.2}>
-      {shown.toLocaleString('en-US')}
-      <Text style={styles.pointsUnit}> pts</Text>
-    </Text>
-  );
+    const timers = [
+      setTimeout(() => setPhase('burst'), BURST_AT),
+      setTimeout(() => setPhase('settled'), BURST_AT + BURST_MS),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  return <FpsMeter phase={phase} />;
 }
 
 // ---------- Glints ----------
@@ -512,16 +500,22 @@ const styles = StyleSheet.create({
     letterSpacing: 2.5,
     color: CROWN_GOLD.light,
   },
+  pointsRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    marginTop: spacing.xs,
+  },
   points: {
     ...fonts.light,
     fontSize: 56,
-    letterSpacing: -2,
+    lineHeight: 64,
+    letterSpacing: -1,
     color: darkColors.textPrimary,
-    marginTop: spacing.xs,
   },
   pointsUnit: {
     ...fonts.primary,
     fontSize: 15,
+    marginBottom: 12,
     letterSpacing: 0,
     color: darkColors.textMuted,
   },
