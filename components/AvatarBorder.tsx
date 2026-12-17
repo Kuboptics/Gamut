@@ -86,6 +86,9 @@ function MetalGradient({ id }: { id: string }) {
 // a share of the avatar's size.
 export const BORDER_PAD_RATIO = 0.32;
 const PAD_RATIO = BORDER_PAD_RATIO;
+// How far past the photo's edge an inscription reaches, as a share of the
+// photo's size (the Winner letters' outer edge, about 14 pt on an 84 pt avatar).
+export const BORDER_TEXT_REACH = 0.17;
 
 // Avatars at least this big carry the Winner inscription; smaller ones
 // (the leaderboard's rows) keep the metal and the light, without letters.
@@ -946,6 +949,10 @@ const SIGNAL_RED = '#D71921';
 const CALIBRATE_MS = 1100;
 const CALIBRATE_GROUPS = 12;
 const DIAL_MARKS = [0, 90, 270];
+const CREATOR_WORD = 'CREATOR';
+// The gap between CREATOR and the serial, in letter widths, with a small
+// dot at its middle.
+const SERIAL_GAP = 2.4;
 // The quarter marks only from this size (the profile sheet's photo):
 // smaller, they are too fine to read.
 const DIAL_MARKS_MIN_SIZE = 120;
@@ -960,9 +967,12 @@ function Creator({ size, box, k, light, inscribed, serial, calibrate }: LookProp
   const today = getDailyTargetForKey(todayKey());
 
   const drawing = useMemo(() => {
-    // The inscription, and the arc at the bottom the ticks leave for it.
-    const legend = serial ? `CREATOR · ${String(serial).padStart(3, '0')}` : 'CREATOR';
-    const half = (legend.length * letterDegrees(fontSize, legendR)) / 2;
+    // The inscription, and the arc at the bottom the ticks leave for it:
+    // CREATOR, a gap with a small dot in it, and the serial, read left to
+    // right along the bottom.
+    const step = letterDegrees(fontSize, legendR);
+    const number = serial ? String(serial).padStart(3, '0') : null;
+    const half = ((CREATOR_WORD.length + (number ? SERIAL_GAP + number.length : 0)) * step) / 2;
     const gap = inscribed ? half + 5 : 0;
 
     // Ticks, kept with their angle so calibration can bring them on in turn.
@@ -985,12 +995,15 @@ function Creator({ size, box, k, light, inscribed, serial, calibrate }: LookProp
       litTicks.push({ at, node: <Path key={`l${index}`} d={d} stroke="#FFFFFF" strokeWidth={width} /> });
     }
 
-    // Today's hue: a notch across the ring, out through the ticks, unless
-    // the inscription is there (then it stays on the ring).
+    // Today's hue: a notch across the ring, out through the ticks. On days
+    // whose hue lands under the inscription it stays a short nub across the
+    // ring, inside the letters (which begin about 6 pt out on an 84 pt
+    // avatar, the nub ends about 4 pt out), and its glow stays narrow, so
+    // the two never touch whatever the day's color.
     const hue = today.hue;
     const throughTicks = !(inscribed && Math.abs(hue - 180) < gap + 3);
     const notchFrom = pointAt(c, size / 2 + 0.3 * k, hue);
-    const notchTo = pointAt(c, throughTicks ? tickFrom + tickLong : ringR + 2.4 * k, hue);
+    const notchTo = pointAt(c, throughTicks ? tickFrom + tickLong : ringR + 1.6 * k, hue);
     const notchD = `M${notchFrom.x.toFixed(2)} ${notchFrom.y.toFixed(2)} L${notchTo.x.toFixed(2)} ${notchTo.y.toFixed(2)}`;
     const notchWidth = Math.max(1.4, 2 * k);
     const notch: LitPart = {
@@ -1005,7 +1018,7 @@ function Creator({ size, box, k, light, inscribed, serial, calibrate }: LookProp
           d={notchD}
           stroke={today.hex}
           strokeOpacity={0.45}
-          strokeWidth={notchWidth * 3.2}
+          strokeWidth={notchWidth * (throughTicks ? 3.2 : 1.8)}
           strokeLinecap="round"
         />
       ),
@@ -1013,7 +1026,22 @@ function Creator({ size, box, k, light, inscribed, serial, calibrate }: LookProp
 
     // The serial on large avatars, and the dial's quarter marks on the
     // largest.
-    const glyphs = inscribed ? glyphsOnArc(legend, 180 - half, 180 + half, true) : [];
+    // Read left to right along the bottom, so CREATOR takes the higher
+    // angles (the left side) and the serial the lower ones.
+    const glyphs = !inscribed
+      ? []
+      : number
+        ? [
+            ...glyphsOnArc(CREATOR_WORD, 180 + half - CREATOR_WORD.length * step, 180 + half, true),
+            ...glyphsOnArc(number, 180 - half, 180 - half + number.length * step, true),
+          ]
+        : glyphsOnArc(CREATOR_WORD, 180 - half, 180 + half, true);
+    const separatorAt = 180 - half + ((number?.length ?? 0) + SERIAL_GAP / 2) * step;
+    const separator = pointAt(c, legendR, separatorAt);
+    const separatorDot = (fill: string, key: string): LitPart => ({
+      at: separatorAt,
+      node: <Circle key={key} cx={separator.x} cy={separator.y} r={Math.max(0.6, fontSize * 0.11)} fill={fill} />,
+    });
     const markSize = fontSize * 0.78;
     const marks =
       size >= DIAL_MARKS_MIN_SIZE
@@ -1041,8 +1069,14 @@ function Creator({ size, box, k, light, inscribed, serial, calibrate }: LookProp
       notch,
       notchGlow,
       marks,
-      letters: inscribed ? glyphNodes(glyphs, c, legendR, fontSize, '#B5B5B5', 'b') : [],
-      litLetters: inscribed ? glyphNodes(glyphs, c, legendR, fontSize, '#FFFFFF', 'l') : [],
+      letters: [
+        ...glyphNodes(glyphs, c, legendR, fontSize, '#B5B5B5', 'b'),
+        ...(inscribed && number ? [separatorDot('#8A8A8A', 'bs')] : []),
+      ],
+      litLetters: [
+        ...glyphNodes(glyphs, c, legendR, fontSize, '#FFFFFF', 'l'),
+        ...(inscribed && number ? [separatorDot('#FFFFFF', 'ls')] : []),
+      ],
     };
   }, [size, inscribed, serial, c, ringR, tickFrom, tickLong, legendR, fontSize, k, today.hue, today.hex]);
 

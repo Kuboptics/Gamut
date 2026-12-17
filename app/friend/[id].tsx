@@ -15,7 +15,7 @@ import { GlassSurface } from '../../components/GlassSurface';
 import { MedalProgress } from '../../components/MedalProgress';
 import { PastMedals } from '../../components/PastMedals';
 import { PressableOpacity } from '../../components/PressableOpacity';
-import { BORDER_PAD_RATIO } from '../../components/AvatarBorder';
+import { BORDER_PAD_RATIO, BORDER_TEXT_REACH } from '../../components/AvatarBorder';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -431,9 +431,12 @@ const makeStyles = (colors: ThemeColors) =>
       marginBottom: spacing.xs,
     },
     // As much room as a border reaches above the photo (see
-    // components/AvatarBorder.tsx), so the top of the screen never cuts it.
+    // components/AvatarBorder.tsx), so the top of the screen never cuts it,
+    // and below it room for an inscription (Winner, Creator), so the name
+    // never crowds it.
     avatarWithBorder: {
       marginTop: Math.round(AVATAR_SIZE * BORDER_PAD_RATIO) + spacing.xs,
+      marginBottom: Math.round(AVATAR_SIZE * BORDER_TEXT_REACH) + spacing.sm,
     },
     name: {
       ...fonts.primary,
