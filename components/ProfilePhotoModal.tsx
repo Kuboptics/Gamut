@@ -52,8 +52,9 @@ type ProfilePhotoModalProps = {
     progress: Record<AchievementBorderId, Achievement>;
     // Development only: every border shows as unlocked (not Creator).
     unlockAll: boolean;
-    // Whether you are one of Gamut's creators (the Creator border).
-    creator: boolean;
+    // Your number if you are one of Gamut's creators (CREATOR · 001), else
+    // null: the Creator border is locked.
+    creatorSerial: number | null;
     // Saves a new choice; throws if it couldn't.
     onChoose: (border: ChosenBorderId | null) => Promise<void>;
   };
@@ -99,7 +100,14 @@ function BorderLayer({ border, leaving }: { border: WornBorder; leaving: boolean
   const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
   return (
     <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
-      <AvatarBorder border={border.id} size={PHOTO_SIZE} lastCycle={border.lastCycle} />
+      {/* The Creator border calibrates as it appears here. */}
+      <AvatarBorder
+        border={border.id}
+        size={PHOTO_SIZE}
+        lastCycle={border.lastCycle}
+        serial={border.serial}
+        calibrate={border.id === 'creator'}
+      />
     </Animated.View>
   );
 }
@@ -125,7 +133,8 @@ function ProfilePage({
   const { setOverlayOpen } = useOverlay();
   const [todayHex] = useState(() => getDailyTarget().hex);
   const photoRoom = Math.round(PHOTO_SIZE * BORDER_PAD_RATIO);
-  const { lastCycle, winnerNow, progress, unlockAll, creator, onChoose } = borders;
+  const { lastCycle, winnerNow, progress, unlockAll, creatorSerial, onChoose } = borders;
+  const creator = creatorSerial !== null;
 
   // The row shown on the large photo: the border you wear, to start with.
   const [focused, setFocused] = useState<BorderChoice>(() => border?.id ?? 'none');
@@ -168,7 +177,11 @@ function ProfilePage({
   // The border on the large photo: the one you wear (which in Gamut Dev
   // may be the preview border), or the row you tapped.
   const shownBorder: WornBorder | null =
-    focused === 'none' ? null : focused === border?.id ? border : { id: focused, lastCycle };
+    focused === 'none'
+      ? null
+      : focused === border?.id
+        ? border
+        : { id: focused, lastCycle, ...(focused === 'creator' && creatorSerial ? { serial: creatorSerial } : {}) };
   // At most two borders on the photo: the one shown, and the one before
   // it fading out. Tapping quickly through the list drops older ones at
   // once instead of stacking several heavy borders.

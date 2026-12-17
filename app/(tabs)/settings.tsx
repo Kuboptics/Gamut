@@ -45,7 +45,7 @@ import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
 import { achievements, playedDays } from '../../lib/achievements';
 import { saveChosenBorder, useBorderState } from '../../lib/borderData';
 import { useBorderPreview } from '../../lib/borderPreview';
-import { isChosenBorderId, isCreator } from '../../lib/borders';
+import { creatorSerial, isChosenBorderId } from '../../lib/borders';
 import { cycleInfo } from '../../lib/cycle';
 import { todayKey } from '../../lib/streak';
 import { getSaveToLibrary, setSaveToLibrary } from '../../lib/cameraPrefs';
@@ -837,7 +837,7 @@ export default function SettingsScreen() {
           chosen: chosenBorder,
           progress: borderProgress,
           unlockAll: borderPreview.unlockAll,
-          creator: isCreator(userId),
+          creatorSerial: creatorSerial(userId),
           onChoose: (border) => (userId ? saveChosenBorder(userId, border) : Promise.resolve()),
         }}
       />

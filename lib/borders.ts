@@ -30,6 +30,13 @@ export function isCreator(userId: string | null | undefined): boolean {
   return !!userId && CREATOR_IDS.includes(userId);
 }
 
+// A creator's number on the Creator border (CREATOR · 001): 1 for Hadrien,
+// 2 for Faith, null for everyone else.
+export function creatorSerial(userId: string | null | undefined): number | null {
+  const index = userId ? CREATOR_IDS.indexOf(userId) : -1;
+  return index === -1 ? null : index + 1;
+}
+
 // The names shown under each border.
 export const BORDER_NAMES: Record<BorderId, string> = {
   winner: 'Winner',

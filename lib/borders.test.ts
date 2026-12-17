@@ -1,7 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { borderLegend, cycleColors, isAchievementBorderId, isChosenBorderId, isCreator, wornBorderId } from './borders';
+import {
+  borderLegend,
+  creatorSerial,
+  cycleColors,
+  isAchievementBorderId,
+  isChosenBorderId,
+  isCreator,
+  wornBorderId,
+} from './borders';
 
 test('wornBorderId: Winner during the cycle after the win, else the chosen border', () => {
   // Won cycle 4, so wears Winner all of cycle 5, over their chosen border.
@@ -32,6 +40,13 @@ test('isCreator: only Hadrien and Faith', () => {
   assert.equal(isCreator('7a646233-68c8-4b73-8680-88bc661360c0'), false);
   assert.equal(isCreator(null), false);
   assert.equal(isCreator(''), false);
+});
+
+test('creatorSerial: 1 for Hadrien, 2 for Faith, none for anyone else', () => {
+  assert.equal(creatorSerial('3415dcd5-d3ff-4310-9fe1-d66ec697963c'), 1);
+  assert.equal(creatorSerial('e1b6c177-6fb9-4966-b104-e5fbef6be7a3'), 2);
+  assert.equal(creatorSerial('7a646233-68c8-4b73-8680-88bc661360c0'), null);
+  assert.equal(creatorSerial(null), null);
 });
 
 test('isAchievementBorderId: only the five borders unlocked by playing', () => {

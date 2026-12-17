@@ -53,7 +53,15 @@ export function Avatar({ name, size, url, ringColor, border, borderStill, style 
   // slightly bigger) never moves anything around it.
   return (
     <View style={[{ width: size, height: size }, style]}>
-      {border && <AvatarBorder border={border.id} size={size} lastCycle={border.lastCycle} still={borderStill} />}
+      {border && (
+        <AvatarBorder
+          border={border.id}
+          size={size}
+          lastCycle={border.lastCycle}
+          serial={border.serial}
+          still={borderStill}
+        />
+      )}
       <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }]}>
         <Text style={[styles.initials, { fontSize: Math.round(size * 0.34) }]} allowFontScaling={false}>
           {initialsOf(name)}

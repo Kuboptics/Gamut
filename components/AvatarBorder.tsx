@@ -25,6 +25,8 @@ import Svg, {
 
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import { borderLegend, cycleColors, type BorderId } from '../lib/borders';
+import { getDailyTargetForKey } from '../lib/dailyColor';
+import { todayKey } from '../lib/streak';
 
 // The borders worn around players' photos (see
 // docs/superpowers/specs/2026-12-17-border-collection-design.md and the
@@ -105,6 +107,10 @@ type AvatarBorderProps = {
   // that was won) and Spectrum shows its day colors. (Not the current
   // cycle, whose coming days' colors must stay secret.)
   lastCycle: number;
+  // The Creator border's serial: 1 for Hadrien, 2 for Faith.
+  serial?: number;
+  // The Creator border calibrates as it appears (the profile sheet's photo).
+  calibrate?: boolean;
   // Holds the light still (the borders list's previews, friend lists, the
   // photo viewer). A still border is drawn flat, as a few plain pictures,
   // which is far lighter than the moving layers.
@@ -116,7 +122,7 @@ type AvatarBorderProps = {
 // would cost about four times the memory.
 const SUPERSAMPLE_MAX_SIZE = 120;
 
-export function AvatarBorder({ border, size, lastCycle, still = false }: AvatarBorderProps) {
+export function AvatarBorder({ border, size, lastCycle, serial, calibrate = false, still = false }: AvatarBorderProps) {
   const pad = Math.round(size * PAD_RATIO);
   const box = size + pad * 2;
   const light: Light = {
@@ -130,6 +136,8 @@ export function AvatarBorder({ border, size, lastCycle, still = false }: AvatarB
     light,
     inscribed: size >= INSCRIBED_MIN_SIZE,
     lastCycle,
+    serial,
+    calibrate,
     // Glows are softer on small avatars (the leaderboard's rows), where a
     // full-strength glow would spill onto the rows around it.
     glow: size < 60 ? 0.55 : 1,
@@ -232,6 +240,9 @@ type LookProps = {
   lastCycle: number;
   // How strong the glows are, 0 to 1.
   glow: number;
+  // The Creator border only.
+  serial?: number;
+  calibrate: boolean;
 };
 
 // A point on a circle around the avatar's center, `angle` degrees
@@ -911,11 +922,18 @@ function Diamond({ size, box, k, light }: LookProps) {
 // ---------- Creator ----------
 
 // For the two people who made Gamut: the bezel of a measuring instrument.
-// A ring of black chrome (the only border with no metal color, like the
-// app's own monochrome frame), fine white calibration ticks around it
-// that light up as the light passes, and one red dot, the app's signal
-// red, riding the ring with the light. Large avatars carry CREATOR along
-// the bottom, where the ticks make way for it.
+// - A ring of black chrome (the only border with no metal color, like the
+//   app's own monochrome frame) and fine white calibration ticks that
+//   light up as the light passes.
+// - The dial reads today's color: hue runs 0 to 360 degrees round it (0 at
+//   the top, clockwise), and a notch in today's target color marks today's
+//   hue, glowing as the light passes over it.
+// - One red dot, the app's signal red, rides the ring with the light.
+// - Large avatars carry the serial along the bottom (CREATOR · 001 for
+//   Hadrien, · 002 for Faith), and the largest 0, 90 and 270 at the
+//   dial's quarters.
+// - On the profile sheet's big photo it calibrates as it appears: the
+//   ticks come on one by one around the dial, then the dot settles in.
 const CREATOR_CHROME: Metal = {
   shine: '#FFFFFF',
   light: '#A3A3A3',
@@ -924,58 +942,218 @@ const CREATOR_CHROME: Metal = {
   shadow: '#050505',
 };
 const SIGNAL_RED = '#D71921';
-// The arc the inscription takes at the bottom, in degrees either side.
-const CREATOR_ARC = 34;
+// Calibration: how long the ticks take to come on all the way round.
+const CALIBRATE_MS = 1100;
+const CALIBRATE_GROUPS = 12;
+const DIAL_MARKS = [0, 90, 270];
+// The quarter marks only from this size (the profile sheet's photo):
+// smaller, they are too fine to read.
+const DIAL_MARKS_MIN_SIZE = 120;
 
-function Creator({ size, box, k, light, inscribed }: LookProps) {
+function Creator({ size, box, k, light, inscribed, serial, calibrate }: LookProps) {
   const c = box / 2;
   const ringR = size / 2 + 1.6 * k;
   const tickFrom = size / 2 + 4.6 * k;
+  const tickLong = 5 * k;
   const legendR = size / 2 + 8.4 * k;
   const fontSize = legendFontSize(k);
+  const today = getDailyTargetForKey(todayKey());
 
-  const { ticks, letters } = useMemo(() => {
-    // Fewer ticks on small avatars, where 60 would blur into a grey band.
+  const drawing = useMemo(() => {
+    // The inscription, and the arc at the bottom the ticks leave for it.
+    const legend = serial ? `CREATOR · ${String(serial).padStart(3, '0')}` : 'CREATOR';
+    const half = (legend.length * letterDegrees(fontSize, legendR)) / 2;
+    const gap = inscribed ? half + 5 : 0;
+
+    // Ticks, kept with their angle so calibration can bring them on in turn.
     const count = size >= 60 ? 60 : 36;
     const major = count / 12;
-    const base: ReactNode[] = [];
-    const lit: LitPart[] = [];
+    const ticks: LitPart[] = [];
+    const litTicks: LitPart[] = [];
     for (let index = 0; index < count; index++) {
       const at = (index * 360) / count;
-      // Room for the inscription at the bottom.
-      if (inscribed && Math.abs(at - 180) < CREATOR_ARC) continue;
+      if (inscribed && Math.abs(at - 180) < gap) continue;
       const long = index % major === 0;
       const from = pointAt(c, tickFrom, at);
-      const to = pointAt(c, tickFrom + (long ? 5 : 2.6) * k, at);
+      const to = pointAt(c, tickFrom + (long ? tickLong : 2.6 * k), at);
       const d = `M${from.x.toFixed(2)} ${from.y.toFixed(2)} L${to.x.toFixed(2)} ${to.y.toFixed(2)}`;
       const width = Math.max(0.5, (long ? 1 : 0.6) * k);
-      base.push(<Path key={index} d={d} stroke="#FFFFFF" strokeOpacity={long ? 0.55 : 0.3} strokeWidth={width} />);
-      lit.push({ at, node: <Path key={index} d={d} stroke="#FFFFFF" strokeWidth={width} /> });
+      ticks.push({
+        at,
+        node: <Path key={`t${index}`} d={d} stroke="#FFFFFF" strokeOpacity={long ? 0.55 : 0.3} strokeWidth={width} />,
+      });
+      litTicks.push({ at, node: <Path key={`l${index}`} d={d} stroke="#FFFFFF" strokeWidth={width} /> });
     }
-    const glyphs = inscribed ? glyphsOnArc('CREATOR', 180 - CREATOR_ARC + 6, 180 + CREATOR_ARC - 6, true) : [];
-    return {
-      ticks: { base, lit },
-      letters: inscribed
-        ? {
-            base: glyphNodes(glyphs, c, legendR, fontSize, '#B5B5B5', 'b'),
-            lit: glyphNodes(glyphs, c, legendR, fontSize, '#FFFFFF', 'l'),
-          }
-        : null,
+
+    // Today's hue: a notch across the ring, out through the ticks, unless
+    // the inscription is there (then it stays on the ring).
+    const hue = today.hue;
+    const throughTicks = !(inscribed && Math.abs(hue - 180) < gap + 3);
+    const notchFrom = pointAt(c, size / 2 + 0.3 * k, hue);
+    const notchTo = pointAt(c, throughTicks ? tickFrom + tickLong : ringR + 2.4 * k, hue);
+    const notchD = `M${notchFrom.x.toFixed(2)} ${notchFrom.y.toFixed(2)} L${notchTo.x.toFixed(2)} ${notchTo.y.toFixed(2)}`;
+    const notchWidth = Math.max(1.4, 2 * k);
+    const notch: LitPart = {
+      at: hue,
+      node: <Path key="n" d={notchD} stroke={today.hex} strokeWidth={notchWidth} strokeLinecap="round" />,
     };
-  }, [size, inscribed, c, tickFrom, legendR, fontSize, k]);
+    const notchGlow: LitPart = {
+      at: hue,
+      node: (
+        <Path
+          key="ng"
+          d={notchD}
+          stroke={today.hex}
+          strokeOpacity={0.45}
+          strokeWidth={notchWidth * 3.2}
+          strokeLinecap="round"
+        />
+      ),
+    };
+
+    // The serial on large avatars, and the dial's quarter marks on the
+    // largest.
+    const glyphs = inscribed ? glyphsOnArc(legend, 180 - half, 180 + half, true) : [];
+    const markSize = fontSize * 0.78;
+    const marks =
+      size >= DIAL_MARKS_MIN_SIZE
+        ? DIAL_MARKS.map((at) => {
+            const { x, y } = pointAt(c, tickFrom + tickLong + markSize * 0.95, at);
+            return (
+              <SvgText
+                key={`m${at}`}
+                x={x}
+                y={y}
+                dy={markSize * 0.36}
+                fontSize={markSize}
+                fontFamily="SpaceMono_400Regular"
+                textAnchor="middle"
+                fill="#8A8A8A"
+              >
+                {at}
+              </SvgText>
+            );
+          })
+        : [];
+    return {
+      ticks,
+      litTicks,
+      notch,
+      notchGlow,
+      marks,
+      letters: inscribed ? glyphNodes(glyphs, c, legendR, fontSize, '#B5B5B5', 'b') : [],
+      litLetters: inscribed ? glyphNodes(glyphs, c, legendR, fontSize, '#FFFFFF', 'l') : [],
+    };
+  }, [size, inscribed, serial, c, ringR, tickFrom, tickLong, legendR, fontSize, k, today.hue, today.hex]);
+
+  // Calibration, once, when asked for (the big photo) and motion is on.
+  const reducedMotion = useReducedMotion();
+  const [calibrating, setCalibrating] = useState(calibrate && !light.still);
+  const sweep = useSharedValue(0);
+  useEffect(() => {
+    if (!calibrating) return;
+    if (reducedMotion) {
+      setCalibrating(false);
+      return;
+    }
+    sweep.value = withTiming(1, { duration: CALIBRATE_MS, easing: Easing.out(Easing.cubic) });
+    const timer = setTimeout(() => setCalibrating(false), CALIBRATE_MS + 60);
+    return () => clearTimeout(timer);
+  }, [calibrating, reducedMotion, sweep]);
+
+  const ring = <LitRing box={box} r={ringR} width={2.4 * k} light={light} metal={CREATOR_CHROME} />;
+  const dot = <SignalDot box={box} r={ringR} k={k} light={light} />;
+
+  if (calibrating) {
+    // The ticks and the notch, in twelve wedges that come on in turn from
+    // the top, clockwise; then the words, then the dot.
+    const wedges: ReactNode[][] = Array.from({ length: CALIBRATE_GROUPS }, () => []);
+    for (const part of [...drawing.ticks, drawing.notch]) {
+      wedges[Math.floor((((part.at % 360) + 360) % 360) / (360 / CALIBRATE_GROUPS))].push(part.node);
+    }
+    return (
+      <>
+        {ring}
+        {wedges.map((nodes, index) => (
+          <CalibrationStep
+            key={index}
+            box={box}
+            sweep={sweep}
+            from={index / (CALIBRATE_GROUPS + 2)}
+            to={(index + 2) / (CALIBRATE_GROUPS + 2)}
+          >
+            {nodes}
+          </CalibrationStep>
+        ))}
+        <CalibrationStep box={box} sweep={sweep} from={0.6} to={0.9}>
+          {drawing.letters.map((part) => part.node)}
+          {drawing.marks}
+        </CalibrationStep>
+        <CalibrationFade sweep={sweep} from={0.85} to={1}>
+          {dot}
+        </CalibrationFade>
+      </>
+    );
+  }
 
   return (
     <>
-      <LitRing box={box} r={ringR} width={2.4 * k} light={light} metal={CREATOR_CHROME} />
+      {ring}
       <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
-        {ticks.base}
-        {letters?.base.map((part) => part.node)}
+        {drawing.ticks.map((part) => part.node)}
+        {drawing.notch.node}
+        {drawing.letters.map((part) => part.node)}
+        {drawing.marks}
       </Svg>
-      <LitSectors box={box} parts={ticks.lit} light={light} sharp={6} max={1} />
-      {letters && <LitSectors box={box} parts={letters.lit} light={light} sharp={4} max={1} />}
-      <SignalDot box={box} r={ringR} k={k} light={light} />
+      <LitSectors box={box} parts={drawing.litTicks} light={light} sharp={6} max={1} />
+      <LitSectors box={box} parts={[drawing.notchGlow]} light={light} sharp={10} max={1} />
+      {drawing.letters.length > 0 && (
+        <LitSectors box={box} parts={drawing.litLetters} light={light} sharp={4} max={1} />
+      )}
+      {dot}
     </>
   );
+}
+
+// A part of the Creator dial that comes on as calibration passes it:
+// invisible until `sweep` reaches `from`, fully on at `to`.
+function CalibrationStep({
+  box,
+  sweep,
+  from,
+  to,
+  children,
+}: {
+  box: number;
+  sweep: SharedValue<number>;
+  from: number;
+  to: number;
+  children: ReactNode;
+}) {
+  return (
+    <CalibrationFade sweep={sweep} from={from} to={to}>
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        {children}
+      </Svg>
+    </CalibrationFade>
+  );
+}
+
+function CalibrationFade({
+  sweep,
+  from,
+  to,
+  children,
+}: {
+  sweep: SharedValue<number>;
+  from: number;
+  to: number;
+  children: ReactNode;
+}) {
+  const style = useAnimatedStyle(() => ({
+    opacity: Math.min(1, Math.max(0, (sweep.value - from) / (to - from))),
+  }));
+  return <AnimatedView style={[StyleSheet.absoluteFill, style]}>{children}</AnimatedView>;
 }
 
 // The red dot riding the ring at the light, with a soft red glow.

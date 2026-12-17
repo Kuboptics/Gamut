@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useBorderPreview } from './borderPreview';
-import { wornBorderId, type BorderId, type ChosenBorderId, type SavedBorders } from './borders';
+import { creatorSerial, wornBorderId, type BorderId, type ChosenBorderId, type SavedBorders } from './borders';
 import { cycleInfo } from './cycle';
 import { todayKey } from './streak';
 import { supabase } from './supabase';
@@ -14,7 +14,8 @@ import { withTimeout } from './withTimeout';
 
 // What an avatar needs to draw a border: which one, and the cycle just
 // finished (Winner's inscription names it; Spectrum shows its colors).
-export type WornBorder = { id: BorderId; lastCycle: number };
+// serial: the Creator border's number (1 Hadrien, 2 Faith), when worn.
+export type WornBorder = { id: BorderId; lastCycle: number; serial?: number };
 
 // Screens showing borders, told when you change yours, so they update
 // your row in place instead of fetching everyone's borders again.
@@ -114,10 +115,10 @@ export function useBorderState(
   const worn: Record<string, WornBorder> = {};
   for (const [id, row] of Object.entries(saved)) {
     const border = wornBorderId(row, currentCycle);
-    if (border) worn[id] = { id: border, lastCycle: currentCycle - 1 };
+    if (border) worn[id] = wornAs(border, id, currentCycle);
   }
   if (preview.border && myUserId) {
-    worn[myUserId] = { id: preview.border, lastCycle: currentCycle - 1 };
+    worn[myUserId] = wornAs(preview.border, myUserId, currentCycle);
   }
   return { worn, saved };
 }
@@ -125,4 +126,10 @@ export function useBorderState(
 // The border each of these players wears this cycle.
 export function useBorders(userIds: string[], myUserId: string | null, refreshKey?: unknown) {
   return useBorderState(userIds, myUserId, refreshKey).worn;
+}
+
+// A border as one player wears it this cycle (with the Creator serial).
+function wornAs(border: BorderId, userId: string, currentCycle: number): WornBorder {
+  const serial = border === 'creator' ? creatorSerial(userId) : null;
+  return { id: border, lastCycle: currentCycle - 1, ...(serial ? { serial } : {}) };
 }
