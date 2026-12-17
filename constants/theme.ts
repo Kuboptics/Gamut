@@ -43,7 +43,9 @@ export const darkColors = {
   tierDiamond: '#5CD5E0',
   tierGold: '#E0A24E',
   tierSilver: '#B8BEC6',
-  tierBronze: '#C77B4A',
+  // Bronze is a dull, brownish, slightly sorry metal (and its medal is
+  // rusty, components/Medal.tsx), so it never reads as Gold.
+  tierBronze: '#8A6646',
   // Another narrow, deliberate exception: a muted blue reserved for
   // genuine hyperlinks out of the app (currently just Settings' Privacy
   // Policy row), so a tappable web link still reads with its familiar

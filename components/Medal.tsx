@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Defs, LinearGradient, Polygon, Stop } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Polygon, Stop } from 'react-native-svg';
 
 import { type ThemeColors } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -97,11 +97,62 @@ export function Medal({ badge, size, earned }: MedalProps) {
           strokeWidth={1}
           strokeLinejoin="round"
         />
+        {badge === 'bronze' && <Rust id={id} size={size} />}
       </Svg>
       <View style={styles.emblem} pointerEvents="none">
         <Ionicons name="aperture" size={size * 0.34} color={deep} />
       </View>
     </View>
+  );
+}
+
+// Bronze has been left out in the rain: a big flaky patch of rust on its
+// lower right, a smaller one with a drip on the upper left, specks of
+// rust, and a few spots of the green patina old bronze grows. Drawn in a
+// 100 x 100 box scaled to the medal, and kept inside its hexagon.
+const RUST_DARK = '#7A3517';
+const RUST = '#A24E24';
+const RUST_LIGHT = '#C2733F';
+const PATINA = '#6F9A84';
+
+function Rust({ id, size }: { id: string; size: number }) {
+  return (
+    <>
+      <Defs>
+        <ClipPath id={`hex${id}`}>
+          <Polygon points={hexagonPoints(size, 1)} />
+        </ClipPath>
+      </Defs>
+      <G clipPath={`url(#hex${id})`}>
+        <G transform={`scale(${size / 100})`}>
+          {/* The big patch, lower right, with a lighter flaky middle. */}
+          <Path
+            d="M60 70 Q66 60 78 63 Q90 66 95 76 Q90 88 78 92 Q67 95 63 87 Q57 80 60 70 Z"
+            fill={RUST_DARK}
+            opacity={0.9}
+          />
+          <Path d="M66 73 Q72 67 80 70 Q86 75 82 81 Q75 86 69 82 Q64 78 66 73 Z" fill={RUST} />
+          <Path d="M72 75 Q76 73 78 76 Q77 79 73 79 Z" fill={RUST_LIGHT} />
+          {/* The small patch, upper left, and the drip running from it. */}
+          <Path d="M16 27 Q22 18 31 21 Q37 27 31 33 Q24 37 18 33 Q14 31 16 27 Z" fill={RUST_DARK} opacity={0.85} />
+          <Path d="M21 27 Q25 23 29 26 Q29 30 25 31 Z" fill={RUST} />
+          <Path d="M24 33 Q26.5 40 25.5 47 Q24.5 50 23.5 47 Q22.5 40 22 34 Z" fill={RUST_DARK} opacity={0.8} />
+          {/* A stain on the left. */}
+          <Path d="M10 58 Q17 53 23 59 Q22 67 15 67 Q10 64 10 58 Z" fill={RUST} opacity={0.7} />
+          {/* Specks of rust. */}
+          <Circle cx={56} cy={14} r={1.6} fill={RUST_DARK} />
+          <Circle cx={61} cy={19} r={1.1} fill={RUST} />
+          <Circle cx={88} cy={56} r={1.6} fill={RUST_DARK} />
+          <Circle cx={35} cy={88} r={1.4} fill={RUST} />
+          <Circle cx={50} cy={93} r={1} fill={RUST_DARK} />
+          {/* Green patina. */}
+          <Circle cx={41} cy={83} r={3} fill={PATINA} opacity={0.75} />
+          <Circle cx={47} cy={87} r={1.8} fill={PATINA} opacity={0.7} />
+          <Circle cx={83} cy={38} r={2.4} fill={PATINA} opacity={0.7} />
+          <Circle cx={29} cy={49} r={1.6} fill={PATINA} opacity={0.6} />
+        </G>
+      </G>
+    </>
   );
 }
 
