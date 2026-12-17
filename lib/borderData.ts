@@ -16,9 +16,12 @@ import { withTimeout } from './withTimeout';
 // finished (Winner's inscription names it; Spectrum shows its colors).
 export type WornBorder = { id: BorderId; lastCycle: number };
 
-const listeners = new Set<() => void>();
-function notifyBordersChanged() {
-  for (const listener of listeners) listener();
+// Screens showing borders, told when you change yours, so they update
+// your row in place instead of fetching everyone's borders again.
+type BorderListener = (userId: string, change: Partial<SavedBorders>) => void;
+const listeners = new Set<BorderListener>();
+function notifyBordersChanged(userId: string, change: Partial<SavedBorders>) {
+  for (const listener of listeners) listener(userId, change);
 }
 
 // The saved borders of each of these players (missing players have none).
@@ -41,7 +44,10 @@ async function saveMyBorders(userId: string, change: { border?: string | null; w
   if (error) throw error;
   // An update that matched no row means the database refused it quietly.
   if (!updated || updated.length === 0) throw new Error('Border was not saved');
-  notifyBordersChanged();
+  notifyBordersChanged(userId, {
+    ...(change.border !== undefined ? { border: change.border } : {}),
+    ...(change.winner_cycle !== undefined ? { winnerCycle: change.winner_cycle } : {}),
+  });
 }
 
 // The border you chose to wear (null for none).
@@ -56,7 +62,7 @@ export function saveWinnerCycle(userId: string, cycle: number): Promise<void> {
 }
 
 // These players' saved borders, and the border each one wears this cycle,
-// kept up to date when you change yours. A failed fetch (for example
+// kept up to date when you change yours (in place, with no new fetch). A failed fetch (for example
 // before the database has the columns) shows no borders and logs a
 // warning, never an error on screen. With the dev preview set, your own
 // avatar (myUserId) wears the preview border.
@@ -66,19 +72,27 @@ export function useBorderState(
   refreshKey?: unknown
 ): { worn: Record<string, WornBorder>; saved: Record<string, SavedBorders> } {
   const [saved, setSaved] = useState<Record<string, SavedBorders>>({});
-  const [changeCount, setChangeCount] = useState(0);
   const preview = useBorderPreview();
   const idsKey = Array.from(new Set(userIds.filter(Boolean)))
     .sort()
     .join(',');
 
   useEffect(() => {
-    const listener = () => setChangeCount((count) => count + 1);
+    // Only players this screen shows; one it shows but has no row for yet
+    // (say, its fetch failed) starts from no border.
+    const shownIds = idsKey ? idsKey.split(',') : [];
+    const listener: BorderListener = (userId, change) => {
+      if (!shownIds.includes(userId)) return;
+      setSaved((current) => ({
+        ...current,
+        [userId]: { ...(current[userId] ?? { border: null, winnerCycle: null }), ...change },
+      }));
+    };
     listeners.add(listener);
     return () => {
       listeners.delete(listener);
     };
-  }, []);
+  }, [idsKey]);
 
   useEffect(() => {
     if (!idsKey) {
@@ -94,7 +108,7 @@ export function useBorderState(
     return () => {
       cancelled = true;
     };
-  }, [idsKey, changeCount, refreshKey]);
+  }, [idsKey, refreshKey]);
 
   const currentCycle = cycleInfo(todayKey()).cycleNumber;
   const worn: Record<string, WornBorder> = {};

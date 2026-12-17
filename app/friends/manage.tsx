@@ -485,7 +485,9 @@ function rowEnter(index: number) {
 
 // A player's photo, or their initials, the same as on the roll call.
 function Avatar({ name, url, border }: { name: string; url?: string; border?: WornBorder | null }) {
-  return <PlayerAvatar name={name} size={AVATAR_SIZE} url={url} border={border} />;
+  // Still borders here: a long list of friends, where only the leaderboard
+  // keeps the moving light.
+  return <PlayerAvatar name={name} size={AVATAR_SIZE} url={url} border={border} borderStill />;
 }
 
 // A row's shape while loading, so nothing jumps when it arrives.

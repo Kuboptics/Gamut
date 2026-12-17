@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { motionEasing, motionReduceMotion } from '../constants/motion';
@@ -83,8 +83,23 @@ export function ProfilePhotoModal(props: ProfilePhotoModalProps) {
   );
 }
 
-const fadeIn = FadeIn.duration(CROSSFADE_MS).easing(motionEasing).reduceMotion(motionReduceMotion);
-const fadeOut = FadeOut.duration(CROSSFADE_MS).easing(motionEasing).reduceMotion(motionReduceMotion);
+// The large photo's border, fading in, or fading out under the next one.
+function BorderLayer({ border, leaving }: { border: WornBorder; leaving: boolean }) {
+  const opacity = useSharedValue(0);
+  useEffect(() => {
+    opacity.value = withTiming(leaving ? 0 : 1, {
+      duration: CROSSFADE_MS,
+      easing: motionEasing,
+      reduceMotion: motionReduceMotion,
+    });
+  }, [leaving, opacity]);
+  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]} pointerEvents="none">
+      <AvatarBorder border={border.id} size={PHOTO_SIZE} lastCycle={border.lastCycle} />
+    </Animated.View>
+  );
+}
 
 function ProfilePage({
   visible,
@@ -147,6 +162,22 @@ function ProfilePage({
   // may be the preview border), or the row you tapped.
   const shownBorder: WornBorder | null =
     focused === 'none' ? null : focused === border?.id ? border : { id: focused, lastCycle };
+  // At most two borders on the photo: the one shown, and the one before
+  // it fading out. Tapping quickly through the list drops older ones at
+  // once instead of stacking several heavy borders.
+  const shownKey = shownBorder?.id ?? 'none';
+  const [layers, setLayers] = useState(() => [{ n: 0, key: shownKey, border: shownBorder }]);
+  if (layers[layers.length - 1].key !== shownKey) {
+    const last = layers[layers.length - 1];
+    setLayers([last, { n: last.n + 1, key: shownKey, border: shownBorder }]);
+  }
+  // Once the old border has faded out, it goes (its light would otherwise
+  // keep circling unseen).
+  useEffect(() => {
+    if (layers.length < 2) return;
+    const timer = setTimeout(() => setLayers((current) => current.slice(-1)), CROSSFADE_MS + 50);
+    return () => clearTimeout(timer);
+  }, [layers]);
   const unlockedCount = ACHIEVEMENT_BORDERS.filter((id) => unlockAll || progress[id].unlocked).length;
 
   return (
@@ -172,16 +203,10 @@ function ProfilePage({
         <View style={[styles.photoBlock, { paddingVertical: photoRoom }]}>
           <View style={styles.photo}>
             {/* Each border fades out as the next fades in over it. */}
-            {shownBorder && (
-              <Animated.View
-                key={shownBorder.id}
-                entering={fadeIn}
-                exiting={fadeOut}
-                style={StyleSheet.absoluteFill}
-                pointerEvents="none"
-              >
-                <AvatarBorder border={shownBorder.id} size={PHOTO_SIZE} lastCycle={shownBorder.lastCycle} />
-              </Animated.View>
+            {layers.map((layer, index) =>
+              layer.border ? (
+                <BorderLayer key={layer.n} border={layer.border} leaving={index < layers.length - 1} />
+              ) : null
             )}
             <Avatar name={name || 'Player'} size={PHOTO_SIZE} url={url} />
             {saving && (

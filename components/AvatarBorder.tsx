@@ -1,4 +1,5 @@
-import { useEffect, useId, useMemo, type ReactNode } from 'react';
+import { NavigationContext } from '@react-navigation/native';
+import { useContext, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
@@ -14,6 +15,7 @@ import Svg, {
   Circle,
   Defs,
   Ellipse,
+  G,
   LinearGradient,
   Path,
   RadialGradient,
@@ -103,15 +105,24 @@ type AvatarBorderProps = {
   // that was won) and Spectrum shows its day colors. (Not the current
   // cycle, whose coming days' colors must stay secret.)
   lastCycle: number;
-  // Holds the light still (the small previews in the borders list, so
-  // only the large photo's light moves).
+  // Holds the light still (the borders list's previews, friend lists, the
+  // photo viewer). A still border is drawn flat, as a few plain pictures,
+  // which is far lighter than the moving layers.
   still?: boolean;
 };
+
+// Large avatars (the profile sheet's photo) draw their moving layers at
+// normal resolution: at that size the detail is already there, and double
+// would cost about four times the memory.
+const SUPERSAMPLE_MAX_SIZE = 120;
 
 export function AvatarBorder({ border, size, lastCycle, still = false }: AvatarBorderProps) {
   const pad = Math.round(size * PAD_RATIO);
   const box = size + pad * 2;
-  const light = useCirclingLight(still);
+  const light: Light = {
+    ...useCirclingLight(still),
+    sample: size >= SUPERSAMPLE_MAX_SIZE ? 1 : SUPERSAMPLE,
+  };
   const look: LookProps = {
     size,
     box,
@@ -143,6 +154,10 @@ type Light = {
   angle: SharedValue<number>;
   // How strong the shine is, 0 to 1.
   strength: SharedValue<number>;
+  // Never moves (a still border, or Reduce Motion): drawn flat.
+  still: boolean;
+  // How much finer than the screen the moving layers are drawn.
+  sample: number;
 };
 
 // Where the light starts, and where it stays with Reduce Motion: the
@@ -154,22 +169,48 @@ const TURN_MS = 6000;
 
 // The light circles the avatar on its own, slowly and steadily, so the
 // shine travels around the ring and lights each star, leaf or letter in
-// turn. Still with Reduce Motion, or when asked to be (`still`).
-function useCirclingLight(still: boolean): Light {
-  const reducedMotion = useReducedMotion() || still;
+// turn. Still with Reduce Motion, or when asked to be (`still`). It pauses
+// while its screen is hidden (another tab, or a screen pushed over it),
+// since the tab bar keeps visited tabs alive in the background, and picks
+// up where it stopped when the screen shows again.
+function useCirclingLight(stillAsked: boolean): Light {
+  const still = useReducedMotion() || stillAsked;
+  const visible = useScreenVisible();
   const angle = useSharedValue(REST_ANGLE);
   const strength = useSharedValue(STRENGTH);
   useEffect(() => {
-    if (reducedMotion) {
+    if (still) {
       cancelAnimation(angle);
       angle.value = REST_ANGLE;
       return;
     }
-    angle.value = REST_ANGLE;
-    angle.value = withRepeat(withTiming(REST_ANGLE + 360, { duration: TURN_MS, easing: Easing.linear }), -1, false);
+    if (!visible) {
+      cancelAnimation(angle);
+      return;
+    }
+    // From wherever it stopped, one full turn, again and again.
+    const from = angle.value;
+    angle.value = withRepeat(withTiming(from + 360, { duration: TURN_MS, easing: Easing.linear }), -1, false);
     return () => cancelAnimation(angle);
-  }, [reducedMotion, angle]);
-  return { angle, strength };
+  }, [still, visible, angle]);
+  return { angle, strength, still, sample: SUPERSAMPLE };
+}
+
+// Whether the screen this avatar is on is the one showing. Outside any
+// screen (which shouldn't happen), always true.
+function useScreenVisible(): boolean {
+  const navigation = useContext(NavigationContext);
+  const [visible, setVisible] = useState(() => navigation?.isFocused() ?? true);
+  useEffect(() => {
+    if (!navigation) return;
+    const offFocus = navigation.addListener('focus', () => setVisible(true));
+    const offBlur = navigation.addListener('blur', () => setVisible(false));
+    return () => {
+      offFocus();
+      offBlur();
+    };
+  }, [navigation]);
+  return visible;
 }
 
 // How lit a spot at `at` degrees is: 1 facing the light, falling to 0 a
@@ -208,8 +249,8 @@ function pointAt(c: number, r: number, angle: number) {
 // sharp.
 const SUPERSAMPLE = 2;
 
-function SharpSvg({ box, children }: { box: number; children: ReactNode }) {
-  const big = box * SUPERSAMPLE;
+function SharpSvg({ box, sample, children }: { box: number; sample: number; children: ReactNode }) {
+  const big = box * sample;
   return (
     <View
       style={{
@@ -218,7 +259,7 @@ function SharpSvg({ box, children }: { box: number; children: ReactNode }) {
         height: big,
         left: (box - big) / 2,
         top: (box - big) / 2,
-        transform: [{ scale: 1 / SUPERSAMPLE }],
+        transform: [{ scale: 1 / sample }],
       }}
     >
       <Svg width={big} height={big} viewBox={`0 0 ${box} ${box}`}>
@@ -255,11 +296,45 @@ function LitRing({
   }));
   // Gradient ids must be unique per drawing on the screen.
   const id = `ring${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  if (light.still) {
+    // Drawn flat, lit from where the light rests: the same picture as the
+    // turned layers, in one drawing and with nothing moving.
+    const lit = pointAt(c, r, REST_ANGLE);
+    return (
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        <Defs>
+          {metal && (
+            <RadialGradient id={id} cx={lit.x} cy={lit.y} r={box * 0.62} gradientUnits="userSpaceOnUse">
+              <Stop offset="0" stopColor={metal.shine} />
+              <Stop offset="0.22" stopColor={metal.light} />
+              <Stop offset="0.5" stopColor={metal.base} />
+              <Stop offset="0.8" stopColor={metal.deep} />
+              <Stop offset="1" stopColor={metal.shadow} />
+            </RadialGradient>
+          )}
+          <RadialGradient id={`${id}g`} cx={lit.x} cy={lit.y} r={box * 0.2} gradientUnits="userSpaceOnUse">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity={1} />
+            <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+          </RadialGradient>
+        </Defs>
+        {metal && <Circle cx={c} cy={c} r={r} stroke={`url(#${id})`} strokeWidth={width} fill="none" />}
+        <Circle
+          cx={c}
+          cy={c}
+          r={r}
+          stroke={`url(#${id}g)`}
+          strokeOpacity={0.35 + 0.65 * STRENGTH}
+          strokeWidth={width}
+          fill="none"
+        />
+      </Svg>
+    );
+  }
   return (
     <>
       {metal && (
         <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
-          <SharpSvg box={box}>
+          <SharpSvg box={box} sample={light.sample}>
             <Defs>
               <RadialGradient id={id} cx={c} cy={c - r} r={box * 0.62} gradientUnits="userSpaceOnUse">
                 <Stop offset="0" stopColor={metal.shine} />
@@ -274,7 +349,7 @@ function LitRing({
         </AnimatedView>
       )}
       <AnimatedView style={[StyleSheet.absoluteFill, glintStyle]}>
-        <SharpSvg box={box}>
+        <SharpSvg box={box} sample={light.sample}>
           <Defs>
             <RadialGradient id={`${id}g`} cx={c} cy={c - r} r={box * 0.2} gradientUnits="userSpaceOnUse">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity={1} />
@@ -317,6 +392,22 @@ function LitSectors({
     }
     return [...byIndex.entries()];
   }, [parts]);
+  if (light.still) {
+    // Drawn flat: only the groups the resting light reaches, in one
+    // drawing, each as bright as the light makes it.
+    return (
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        {groups.map(([index, nodes]) => {
+          const opacity = max * lightOn((index * 360) / SECTORS, REST_ANGLE, sharp) * STRENGTH;
+          return opacity > 0.02 ? (
+            <G key={index} opacity={opacity}>
+              {nodes}
+            </G>
+          ) : null;
+        })}
+      </Svg>
+    );
+  }
   return (
     <>
       {groups.map(([index, nodes]) => (
@@ -514,8 +605,29 @@ function Star({
     };
   });
   const big = size * SUPERSAMPLE;
+  const place = { width: big, height: big, left: x - big / 2, top: y - big / 2 };
+  if (light.still) {
+    // A plain picture, set as the resting light leaves it.
+    const lit = lightOn(at, REST_ANGLE, 6) * STRENGTH;
+    return (
+      <View
+        style={[
+          styles.part,
+          place,
+          {
+            opacity: rest + (1 - rest) * lit,
+            transform: [{ scale: (0.75 + 0.45 * lit) / SUPERSAMPLE }, { rotate: `${lit * turn}deg` }],
+          },
+        ]}
+      >
+        <Svg width={big} height={big} viewBox="-1 -1 2 2">
+          <Path d={path} fill={color} />
+        </Svg>
+      </View>
+    );
+  }
   return (
-    <AnimatedView style={[styles.part, { width: big, height: big, left: x - big / 2, top: y - big / 2 }, style]}>
+    <AnimatedView style={[styles.part, place, style]}>
       <Svg width={big} height={big} viewBox="-1 -1 2 2">
         <Path d={path} fill={color} />
       </Svg>
@@ -561,7 +673,7 @@ function Halo({ size, box, k, light, glow }: LookProps) {
         <Circle cx={c} cy={c} r={r} stroke={CROWN_GOLD.shine} strokeWidth={1.4 * k} fill="none" />
       </Svg>
       <AnimatedView style={[StyleSheet.absoluteFill, sweepStyle]}>
-        <SharpSvg box={box}>
+        <SharpSvg box={box} sample={light.sample}>
           <Defs>
             <RadialGradient id={id} cx={head.x} cy={head.y} r={6 * k} gradientUnits="userSpaceOnUse">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.9} />

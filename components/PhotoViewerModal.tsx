@@ -311,6 +311,8 @@ export function PhotoViewerModal({ entry, initialIndex, onClose, avatarUrls, pla
               url={avatarUrls?.[shown.userId]}
               ringColor={isYou ? dayHex : undefined}
               border={playerBorders?.[shown.userId] ?? null}
+              // Still over the photo, so nothing moves but the photos.
+              borderStill
             />
             <View style={styles.identityText}>
               <Text style={styles.name} numberOfLines={1}>
