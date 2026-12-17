@@ -10,7 +10,7 @@ import { badgeForPoints, cycleInfo, cyclePoints } from './cycle';
 export type PlayedDay = { date_key: string; average: number };
 
 export type Achievement = {
-  // What unlocks it, shown on its locked tile.
+  // What unlocks it, as a sentence for the borders list.
   rule: string;
   // How far along you are, for example 12 of a 30-day streak.
   current: number;
@@ -73,10 +73,10 @@ export function achievements(days: PlayedDay[]): Record<AchievementBorderId, Ach
   const streak = bestStreak(days.map((day) => day.date_key));
   const medal = bestMedalRank(days);
   return {
-    halo: progress('7-day streak', streak, 7),
-    laurel: progress('30-day streak', streak, 30),
-    spectrum: progress('100 days played', new Set(days.map((day) => day.date_key)).size, 100),
-    gold: progress('A Gold medal', medal >= 3 ? 1 : 0, 1),
-    diamond: progress('A Diamond medal', medal >= 4 ? 1 : 0, 1),
+    halo: progress('Play 7 days in a row', streak, 7),
+    laurel: progress('Play 30 days in a row', streak, 30),
+    spectrum: progress('Play 100 days', new Set(days.map((day) => day.date_key)).size, 100),
+    gold: progress('Earn a Gold medal in a cycle', medal >= 3 ? 1 : 0, 1),
+    diamond: progress('Earn a Diamond medal in a cycle', medal >= 4 ? 1 : 0, 1),
   };
 }

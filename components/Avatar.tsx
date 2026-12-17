@@ -30,13 +30,15 @@ type AvatarProps = {
   // The border this player wears (components/AvatarBorder.tsx), worn
   // for the cycle after the one they won. Replaces ringColor.
   border?: WornBorder | null;
+  // Holds the border's light still (small previews).
+  borderStill?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 // A player's round avatar: their profile photo when they have one,
 // otherwise their initials. The initials stay underneath and the photo
 // fades in over them once it has loaded, so nothing jumps.
-export function Avatar({ name, size, url, ringColor, border, style }: AvatarProps) {
+export function Avatar({ name, size, url, ringColor, border, borderStill, style }: AvatarProps) {
   const styles = useThemedStyles(makeStyles);
   const reducedMotion = useReducedMotion();
   const photoOpacity = useSharedValue(0);
@@ -51,7 +53,7 @@ export function Avatar({ name, size, url, ringColor, border, style }: AvatarProp
   // slightly bigger) never moves anything around it.
   return (
     <View style={[{ width: size, height: size }, style]}>
-      {border && <AvatarBorder border={border.id} size={size} lastCycle={border.lastCycle} />}
+      {border && <AvatarBorder border={border.id} size={size} lastCycle={border.lastCycle} still={borderStill} />}
       <View
         style={[
           styles.circle,

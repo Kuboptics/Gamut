@@ -1,19 +1,23 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState, type ComponentProps } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Modal, ScrollView, StyleSheet, Text, View } from 'react-native';
+import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { motionEasing, motionReduceMotion } from '../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useOverlay } from '../context/OverlayContext';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { useModalContent } from '../hooks/useModalContent';
+import type { Achievement } from '../lib/achievements';
 import type { WornBorder } from '../lib/borderData';
+import type { AchievementBorderId } from '../lib/borders';
 import { getDailyTarget } from '../lib/dailyColor';
 import { AmbientBackground } from './AmbientBackground';
 import { Avatar } from './Avatar';
-import { BORDER_PAD_RATIO } from './AvatarBorder';
-import { BordersGrid } from './BordersGrid';
+import { AvatarBorder, BORDER_PAD_RATIO } from './AvatarBorder';
+import { borderDetails, BordersList, ProgressBar, type BorderChoice } from './BordersList';
 import { GlassSurface } from './GlassSurface';
 import { PressableOpacity } from './PressableOpacity';
 
@@ -22,6 +26,8 @@ const ROUND_BUTTON = 40;
 const ACTION_HEIGHT = 56;
 // Your photo, large enough for the Winner border's inscription.
 const PHOTO_SIZE = 160;
+// How long the large photo's border takes to change.
+const CROSSFADE_MS = 250;
 
 type ProfilePhotoModalProps = {
   visible: boolean;
@@ -35,16 +41,30 @@ type ProfilePhotoModalProps = {
   onTakePhoto: () => void;
   onChooseFromLibrary: () => void;
   onRemove: () => void;
-  // Everything the borders grid needs but your name and photo.
-  borders: Omit<ComponentProps<typeof BordersGrid>, 'name' | 'url'>;
-  // A border that couldn't be saved.
-  borderError: string | null;
+  borders: {
+    // The cycle just finished (the Winner and Spectrum borders use it).
+    lastCycle: number;
+    // Whether you wear the Winner border this cycle.
+    winnerNow: boolean;
+    // The border you chose, as saved on your profile, or null for none.
+    chosen: AchievementBorderId | null;
+    progress: Record<AchievementBorderId, Achievement>;
+    // Development only: every border shows as unlocked.
+    unlockAll: boolean;
+    // Saves a new choice; throws if it couldn't.
+    onChoose: (border: AchievementBorderId | null) => Promise<void>;
+  };
 };
 
 // Your profile: your photo large, wearing your border, with Take photo,
-// Library and Remove photo, and below them every border to choose from.
-// Opened from the photo on Settings. It is Apple's own page sheet: it
-// slides up over Settings, and a swipe down closes it.
+// Library and Remove photo, and below them every border. Opened from the
+// photo on Settings. It is Apple's own page sheet: it slides up over
+// Settings, and a swipe down closes it.
+//
+// The large photo is the borders' preview: tap a row and its border
+// crossfades onto the photo, with its name and what it takes below. An
+// unlocked border is worn at the same moment (saved in the background, and
+// put back if the save fails); a locked one is only tried on.
 export function ProfilePhotoModal(props: ProfilePhotoModalProps) {
   // Drawn from opening until it has slid away, so it never slides down
   // empty.
@@ -63,6 +83,9 @@ export function ProfilePhotoModal(props: ProfilePhotoModalProps) {
   );
 }
 
+const fadeIn = FadeIn.duration(CROSSFADE_MS).easing(motionEasing).reduceMotion(motionReduceMotion);
+const fadeOut = FadeOut.duration(CROSSFADE_MS).easing(motionEasing).reduceMotion(motionReduceMotion);
+
 function ProfilePage({
   visible,
   name,
@@ -75,7 +98,6 @@ function ProfilePage({
   onChooseFromLibrary,
   onRemove,
   borders,
-  borderError,
 }: ProfilePhotoModalProps) {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
@@ -85,6 +107,16 @@ function ProfilePage({
   const { setOverlayOpen } = useOverlay();
   const [todayHex] = useState(() => getDailyTarget().hex);
   const photoRoom = Math.round(PHOTO_SIZE * BORDER_PAD_RATIO);
+  const { lastCycle, winnerNow, progress, unlockAll, onChoose } = borders;
+
+  // The row shown on the large photo: the border you wear, to start with.
+  const [focused, setFocused] = useState<BorderChoice>(() => border?.id ?? 'none');
+  // A choice just tapped, shown as worn before the save comes back.
+  const [optimistic, setOptimistic] = useState<{ value: AchievementBorderId | null } | null>(null);
+  const chosen = optimistic ? optimistic.value : borders.chosen;
+  const [borderError, setBorderError] = useState<string | null>(null);
+  // Saves run one after another, so quick taps land in the order made.
+  const saveQueue = useRef<Promise<void>>(Promise.resolve());
 
   useEffect(() => {
     if (!visible) return;
@@ -93,13 +125,39 @@ function ProfilePage({
     return () => setOverlayOpen(false);
   }, [visible, setOverlayOpen]);
 
+  function pressBorder(choice: BorderChoice) {
+    Haptics.selectionAsync().catch(() => {});
+    setFocused(choice);
+    if (choice === 'winner') return;
+    if (borderDetails(choice, progress, unlockAll, winnerNow, lastCycle).locked) return;
+    const value = choice === 'none' ? null : choice;
+    if (value === chosen) return;
+    setOptimistic({ value });
+    setBorderError(null);
+    saveQueue.current = saveQueue.current
+      .then(() => onChoose(value))
+      .catch((saveError) => {
+        console.warn('[borders] save failed', saveError);
+        setOptimistic(null);
+        setBorderError("Couldn't save your border. Try again.");
+      });
+  }
+
+  // The border on the large photo: the one you wear (which in Gamut Dev
+  // may be the preview border), or the row you tapped.
+  const shownBorder: WornBorder | null =
+    focused === 'none' ? null : focused === border?.id ? border : { id: focused, lastCycle };
+  const details = borderDetails(focused, progress, unlockAll, winnerNow, lastCycle);
+
   return (
     <View style={styles.screen}>
       {/* The day's color as soft light behind the sheet, as on every screen. */}
       <AmbientBackground hex={todayHex} />
 
       <View style={styles.header}>
-        <Text style={styles.headerTitle}>Profile</Text>
+        <Text style={styles.headerTitle} numberOfLines={1}>
+          {name || 'Profile'}
+        </Text>
         <PressableOpacity onPress={onClose} hitSlop={6} accessibilityLabel="Close">
           <GlassSurface radius={ROUND_BUTTON / 2} style={styles.roundButton}>
             <Ionicons name="close" size={20} color={colors.textPrimary} />
@@ -112,19 +170,38 @@ function ProfilePage({
         showsVerticalScrollIndicator={false}
       >
         <View style={[styles.photoBlock, { paddingTop: photoRoom }]}>
-          <View>
-            <Avatar name={name || 'Player'} size={PHOTO_SIZE} url={url} border={border} />
+          <View style={styles.photo}>
+            {/* Each border fades out as the next fades in over it. */}
+            {shownBorder && (
+              <Animated.View
+                key={shownBorder.id}
+                entering={fadeIn}
+                exiting={fadeOut}
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+              >
+                <AvatarBorder border={shownBorder.id} size={PHOTO_SIZE} lastCycle={shownBorder.lastCycle} />
+              </Animated.View>
+            )}
+            <Avatar name={name || 'Player'} size={PHOTO_SIZE} url={url} />
             {saving && (
               <View style={[styles.savingCover, { borderRadius: PHOTO_SIZE / 2 }]}>
                 <ActivityIndicator color="#FFFFFF" />
               </View>
             )}
           </View>
-          <Text style={[styles.name, { marginTop: photoRoom }]} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text style={styles.hint}>{saving ? 'Saving your photo…' : 'Only you and your friends can see it.'}</Text>
-          {error && <Text style={styles.error}>{error}</Text>}
+
+          {/* The shown border's name and what it takes. */}
+          <Animated.View key={focused} entering={fadeIn} style={[styles.caption, { marginTop: photoRoom }]}>
+            <View style={styles.captionTitleRow}>
+              {details.locked && <Ionicons name="lock-closed" size={13} color={colors.textMuted} />}
+              <Text style={styles.captionTitle}>{details.title}</Text>
+            </View>
+            <Text style={styles.captionText}>
+              {details.locked ? `Locked · ${details.description}` : details.description}
+            </Text>
+            {details.progress && <ProgressBar current={details.progress.current} goal={details.progress.goal} />}
+          </Animated.View>
         </View>
 
         <View style={styles.actionRow}>
@@ -153,16 +230,32 @@ function ProfilePage({
             </GlassSurface>
           </PressableOpacity>
         </View>
-        {url ? (
-          <PressableOpacity style={styles.removeButton} onPress={onRemove} disabled={saving} hitSlop={8}>
-            <Text style={styles.removeLabel}>Remove photo</Text>
-          </PressableOpacity>
-        ) : null}
+        <View style={styles.photoFooter}>
+          <Text style={styles.hint}>
+            {saving ? 'Saving your photo…' : 'Only you and your friends can see your photo.'}
+          </Text>
+          {error && <Text style={styles.error}>{error}</Text>}
+          {url ? (
+            <PressableOpacity onPress={onRemove} disabled={saving} hitSlop={8}>
+              <Text style={styles.removeLabel}>Remove photo</Text>
+            </PressableOpacity>
+          ) : null}
+        </View>
 
         <View style={styles.divider} />
         <Text style={styles.sectionTitle}>Borders</Text>
         {borderError && <Text style={styles.error}>{borderError}</Text>}
-        <BordersGrid name={name || 'Player'} url={url} {...borders} />
+        <BordersList
+          name={name || 'Player'}
+          url={url}
+          lastCycle={lastCycle}
+          winnerNow={winnerNow}
+          chosen={chosen}
+          progress={progress}
+          unlockAll={unlockAll}
+          focused={focused}
+          onPress={pressBorder}
+        />
       </ScrollView>
     </View>
   );
@@ -207,11 +300,35 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       backgroundColor: 'rgba(0,0,0,0.35)',
     },
-    name: {
-      ...fonts.primary,
-      fontSize: 24,
-      lineHeight: 30,
+    photo: {
+      width: PHOTO_SIZE,
+      height: PHOTO_SIZE,
+    },
+    caption: {
+      alignItems: 'center',
+      gap: spacing.xs,
+      minHeight: 72,
+    },
+    captionTitleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 6,
+    },
+    captionTitle: {
+      ...fonts.primaryMedium,
+      fontSize: 20,
       color: colors.textPrimary,
+    },
+    captionText: {
+      ...fonts.primary,
+      fontSize: 14,
+      lineHeight: 20,
+      color: colors.textMuted,
+      textAlign: 'center',
+    },
+    photoFooter: {
+      alignItems: 'center',
+      gap: spacing.sm,
     },
     hint: {
       ...fonts.primary,
@@ -242,9 +359,6 @@ const makeStyles = (colors: ThemeColors) =>
       ...fonts.primaryMedium,
       fontSize: 16,
       color: colors.textPrimary,
-    },
-    removeButton: {
-      alignSelf: 'center',
     },
     removeLabel: {
       ...fonts.primaryMedium,

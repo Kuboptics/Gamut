@@ -103,12 +103,15 @@ type AvatarBorderProps = {
   // that was won) and Spectrum shows its day colors. (Not the current
   // cycle, whose coming days' colors must stay secret.)
   lastCycle: number;
+  // Holds the light still (the small previews in the borders list, so
+  // only the large photo's light moves).
+  still?: boolean;
 };
 
-export function AvatarBorder({ border, size, lastCycle }: AvatarBorderProps) {
+export function AvatarBorder({ border, size, lastCycle, still = false }: AvatarBorderProps) {
   const pad = Math.round(size * PAD_RATIO);
   const box = size + pad * 2;
-  const light = useCirclingLight();
+  const light = useCirclingLight(still);
   const look: LookProps = {
     size,
     box,
@@ -151,9 +154,9 @@ const TURN_MS = 6000;
 
 // The light circles the avatar on its own, slowly and steadily, so the
 // shine travels around the ring and lights each star, leaf or letter in
-// turn. Still with Reduce Motion.
-function useCirclingLight(): Light {
-  const reducedMotion = useReducedMotion();
+// turn. Still with Reduce Motion, or when asked to be (`still`).
+function useCirclingLight(still: boolean): Light {
+  const reducedMotion = useReducedMotion() || still;
   const angle = useSharedValue(REST_ANGLE);
   const strength = useSharedValue(STRENGTH);
   useEffect(() => {

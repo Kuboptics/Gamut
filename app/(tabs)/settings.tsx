@@ -45,7 +45,7 @@ import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
 import { achievements, playedDays } from '../../lib/achievements';
 import { saveChosenBorder, useBorderState } from '../../lib/borderData';
 import { useBorderPreview } from '../../lib/borderPreview';
-import { isAchievementBorderId, type AchievementBorderId } from '../../lib/borders';
+import { isAchievementBorderId } from '../../lib/borders';
 import { cycleInfo } from '../../lib/cycle';
 import { todayKey } from '../../lib/streak';
 import { getSaveToLibrary, setSaveToLibrary } from '../../lib/cameraPrefs';
@@ -200,22 +200,6 @@ export default function SettingsScreen() {
   const currentCycle = cycleInfo(todayKey()).cycleNumber;
   const mySaved = userId ? mySavedBorders[userId] : undefined;
   const chosenBorder = isAchievementBorderId(mySaved?.border) ? mySaved.border : null;
-  const [isSavingBorder, setIsSavingBorder] = useState(false);
-  const [borderError, setBorderError] = useState<string | null>(null);
-
-  async function chooseBorder(border: AchievementBorderId | null) {
-    if (!userId) return;
-    setBorderError(null);
-    setIsSavingBorder(true);
-    try {
-      await saveChosenBorder(userId, border);
-    } catch (error) {
-      console.warn('[borders] save failed', error);
-      setBorderError("Couldn't save your border. Try again.");
-    } finally {
-      setIsSavingBorder(false);
-    }
-  }
 
   // Seeds the field with the current name (creating a profile with a
   // sensible default if this account somehow doesn't have one yet — e.g.
@@ -853,10 +837,8 @@ export default function SettingsScreen() {
           chosen: chosenBorder,
           progress: borderProgress,
           unlockAll: borderPreview.unlockAll,
-          saving: isSavingBorder,
-          onChoose: chooseBorder,
+          onChoose: (border) => (userId ? saveChosenBorder(userId, border) : Promise.resolve()),
         }}
-        borderError={borderError}
       />
     </View>
   );
