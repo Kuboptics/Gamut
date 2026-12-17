@@ -1,43 +1,45 @@
-// Rules for the cycle winner's victory border (see
-// docs/superpowers/specs/2026-12-17-cycle-winner-crown-design.md). Kept
+// Rules for the borders worn around players' photos (see
+// docs/superpowers/specs/2026-12-17-border-collection-design.md). Kept
 // free of React and Supabase so they can be unit-tested.
 
 import { cycleRangeFor } from './cycle';
 import { getDailyTargetForKey } from './dailyColor';
 
-// The four borders a winner can choose, in the order the picker shows them.
-// These exact words are also what profiles.crown_border stores.
-export const WINNER_BORDERS = ['starlight', 'halo', 'laurel', 'spectrum'] as const;
-export type WinnerBorderId = (typeof WINNER_BORDERS)[number];
+// Every border, in the order the borders grid in Settings shows them.
+// Winner is worn by a cycle's winner during the next cycle, never chosen;
+// the other five are unlocked for good by playing (lib/achievements.ts)
+// and chosen by the player. Their exact words are what profiles.border
+// stores.
+export const BORDERS = ['winner', 'halo', 'laurel', 'spectrum', 'gold', 'diamond'] as const;
+export type BorderId = (typeof BORDERS)[number];
+export const ACHIEVEMENT_BORDERS = ['halo', 'laurel', 'spectrum', 'gold', 'diamond'] as const;
+export type AchievementBorderId = (typeof ACHIEVEMENT_BORDERS)[number];
 
-// The names shown under each border in the picker and in Settings.
-export const WINNER_BORDER_NAMES: Record<WinnerBorderId, string> = {
+// The names shown under each border.
+export const BORDER_NAMES: Record<BorderId, string> = {
+  winner: 'Winner',
   halo: 'Halo',
-  spectrum: 'Spectrum',
   laurel: 'Laurel',
-  starlight: 'Starlight',
+  spectrum: 'Spectrum',
+  gold: 'Gold',
+  diamond: 'Diamond',
 };
 
-export function isWinnerBorderId(value: unknown): value is WinnerBorderId {
-  return typeof value === 'string' && (WINNER_BORDERS as readonly string[]).includes(value);
+export function isAchievementBorderId(value: unknown): value is AchievementBorderId {
+  return typeof value === 'string' && (ACHIEVEMENT_BORDERS as readonly string[]).includes(value);
 }
 
-// The two profile columns: which border, and the cycle it is worn in
-// (the cycle after the one that was won).
-export type SavedBorder = { border: string | null; cycle: number | null };
+// The two profile columns: the border the player chose (border), and the
+// cycle they wear the Winner border in (winner_cycle, the cycle after the
+// one they won).
+export type SavedBorders = { border: string | null; winnerCycle: number | null };
 
-// The border to draw this cycle, or null. A border saved for an older
-// cycle has expired, and an unknown word (say, from a newer app version)
-// is ignored rather than drawn wrong.
-export function activeBorder(saved: SavedBorder, currentCycle: number): WinnerBorderId | null {
-  if (saved.cycle !== currentCycle) return null;
-  return isWinnerBorderId(saved.border) ? saved.border : null;
-}
-
-// The border saved for a winner before they choose: the one they wore
-// the last time they won, or Starlight for a first win.
-export function defaultBorderFor(previous: SavedBorder): WinnerBorderId {
-  return isWinnerBorderId(previous.border) ? previous.border : 'starlight';
+// The border a player wears this cycle: Winner during the cycle after
+// their win, otherwise the border they chose, otherwise none. An unknown
+// word (say, from a newer app version) is ignored rather than drawn wrong.
+export function wornBorderId(saved: SavedBorders, currentCycle: number): BorderId | null {
+  if (saved.winnerCycle === currentCycle) return 'winner';
+  return isAchievementBorderId(saved.border) ? saved.border : null;
 }
 
 // The day colors of a cycle, first day first, for the Spectrum border.
@@ -52,7 +54,7 @@ export function cycleColors(cycleNumber: number): string[] {
   return colors;
 }
 
-// The words engraved around a large avatar's border: WINNER, the cycle
+// The words engraved around the Winner border on large avatars: WINNER, the cycle
 // that was won, and its dates ("6-15 DEC", or "26 NOV-5 DEC" across two
 // months).
 const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];

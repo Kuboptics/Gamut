@@ -1,167 +1,209 @@
-import { useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useEffect, useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
-import { useThemedStyles } from '../context/ThemeContext';
-import { useModalContent } from '../hooks/useModalContent';
-import { getDailyTarget } from '../lib/dailyColor';
-import { WINNER_BORDER_NAMES, WINNER_BORDERS, type WinnerBorderId } from '../lib/winnerBorders';
-import { AmbientBackground } from './AmbientBackground';
+import { useTheme, useThemedStyles } from '../context/ThemeContext';
+import type { Achievement } from '../lib/achievements';
+import { ACHIEVEMENT_BORDERS, BORDER_NAMES, type AchievementBorderId } from '../lib/borders';
 import { Avatar } from './Avatar';
+import { BORDER_PAD_RATIO } from './AvatarBorder';
 import { PressableOpacity } from './PressableOpacity';
-import { PrimaryButton } from './PrimaryButton';
-import { WINNER_BORDER_PAD_RATIO } from './WinnerBorder';
 
-// The winner's border picker: your own photo wearing each of the four
-// borders, side by side, so you choose by seeing them on you. Opened from
-// the winner moment and from Settings > Winner's border.
+// Every border, on your own photo, in the profile photo sheet (Settings,
+// tap your photo). See
+// docs/superpowers/specs/2026-12-17-border-collection-design.md.
 //
-// It is Apple's own page sheet: it slides up over the screen behind it,
-// which steps back, and a swipe down closes it. Nothing fades, so the
-// Select button's glass is there from the very first frame.
+// Winner comes first: yours during the cycle after a win, otherwise locked.
+// Then the five borders unlocked by playing, and None. Tap an unlocked one
+// to wear it. Locked ones are dimmed, with what unlocks them and how far
+// along you are. A border unlocked since you last looked says "New", once.
 
-const PREVIEW_SIZE = 84;
+const PREVIEW_SIZE = 64;
 // How far the borders reach outside the photo, plus a little air.
-const BORDER_ROOM = Math.round(PREVIEW_SIZE * WINNER_BORDER_PAD_RATIO) + spacing.xs;
+const BORDER_ROOM = Math.round(PREVIEW_SIZE * BORDER_PAD_RATIO) + spacing.xs;
+// Which unlocked borders you have already seen here, on this phone.
+const SEEN_KEY = 'gamut.bordersSeen';
 
-type BorderPickerProps = {
-  visible: boolean;
-  // The border you wear now, selected when the picker opens.
-  current: WinnerBorderId;
-  // The cycle that was won (Spectrum shows its colors).
-  wonCycle: number;
+type BordersGridProps = {
   name: string;
   url?: string;
-  // Called with the chosen border when you tap "Select".
-  onWear: (border: WinnerBorderId) => void;
-  // Called when you tap Cancel or swipe the sheet down.
-  onClose: () => void;
-  // Called once the sheet has finished sliding away.
-  onDismissed?: () => void;
+  // The cycle just finished (the Winner and Spectrum previews use it).
+  lastCycle: number;
+  // Whether you wear the Winner border this cycle.
+  winnerNow: boolean;
+  // The border you chose (worn whenever Winner isn't), or null for none.
+  chosen: AchievementBorderId | null;
+  // What unlocks each border, and how far along you are.
+  progress: Record<AchievementBorderId, Achievement>;
+  // Development only: every border shows as unlocked.
+  unlockAll: boolean;
+  // Saving a choice is under way: taps wait.
+  saving: boolean;
+  onChoose: (border: AchievementBorderId | null) => void;
 };
 
-export function BorderPicker({
-  visible,
-  current,
-  wonCycle,
+export function BordersGrid({
   name,
   url,
-  onWear,
-  onClose,
-  onDismissed,
-}: BorderPickerProps) {
-  // Drawn from opening until it has slid away, so it starts on your
-  // current border and never slides down empty.
-  const { shown, onDismiss } = useModalContent(visible);
+  lastCycle,
+  winnerNow,
+  chosen,
+  progress,
+  unlockAll,
+  saving,
+  onChoose,
+}: BordersGridProps) {
+  const styles = useThemedStyles(makeStyles);
+  const fresh = useNewUnlocks(ACHIEVEMENT_BORDERS.filter((id) => progress[id].unlocked));
+
   return (
-    <Modal
-      visible={visible}
-      animationType="slide"
-      presentationStyle="pageSheet"
-      allowSwipeDismissal
-      onRequestClose={onClose}
-      onDismiss={() => {
-        onDismiss();
-        onDismissed?.();
-      }}
-    >
-      {shown && (
-        <BorderPickerPage
-          current={current}
-          wonCycle={wonCycle}
+    <View>
+      {winnerNow && chosen && (
+        <Text style={styles.note}>
+          {BORDER_NAMES[chosen]} comes back when Cycle {lastCycle + 1} ends.
+        </Text>
+      )}
+      <View style={styles.grid}>
+        <Tile
           name={name}
           url={url}
-          onWear={onWear}
-          onClose={onClose}
+          border={{ id: 'winner', lastCycle }}
+          title={BORDER_NAMES.winner}
+          caption={winnerNow ? `Yours all of Cycle ${lastCycle + 1}` : 'Win a cycle'}
+          locked={!winnerNow}
+          selected={winnerNow}
+          fresh={false}
         />
-      )}
-    </Modal>
-  );
-}
-
-// What the sheet shows.
-function BorderPickerPage({
-  current,
-  wonCycle,
-  name,
-  url,
-  onWear,
-  onClose,
-}: Omit<BorderPickerProps, 'visible' | 'onDismissed'>) {
-  const styles = useThemedStyles(makeStyles);
-  // The sheet starts below the status bar, so only the bottom (the home
-  // indicator) needs room kept clear.
-  const insets = useSafeAreaInsets();
-  const [selected, setSelected] = useState<WinnerBorderId>(current);
-
-  return (
-    <View style={[styles.screen, { paddingBottom: insets.bottom + spacing.xl }]}>
-      {/* The day's color as soft light behind the sheet, as on every screen. */}
-      <AmbientBackground hex={getDailyTarget().hex} />
-      <View style={styles.header}>
-        <Text style={styles.title}>Your winner&apos;s border</Text>
-        <Text style={styles.subtitle}>Around your photo for all of Cycle {wonCycle + 1}</Text>
-      </View>
-
-      <View style={styles.grid}>
-        {WINNER_BORDERS.map((border) => {
-          const isSelected = border === selected;
+        {ACHIEVEMENT_BORDERS.map((id) => {
+          const step = progress[id];
+          const unlocked = unlockAll || step.unlocked;
+          // Goals of one (a medal) need no count.
+          const caption = unlocked ? null : step.goal > 1 ? `${step.rule} · ${step.current}/${step.goal}` : step.rule;
           return (
-            <PressableOpacity
-              key={border}
-              onPress={() => setSelected(border)}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
-              accessibilityLabel={WINNER_BORDER_NAMES[border]}
-              style={styles.option}
-            >
-              {/* The chosen one sits on a soft tile, the same highlight as
-                  your own row on the leaderboard. */}
-              <View style={[styles.tile, isSelected && styles.tileSelected]}>
-                <Avatar name={name} size={PREVIEW_SIZE} url={url} border={{ id: border, wonCycle }} />
-                <Text style={[styles.optionName, isSelected && styles.optionNameSelected]}>
-                  {WINNER_BORDER_NAMES[border]}
-                </Text>
-              </View>
-            </PressableOpacity>
+            <Tile
+              key={id}
+              name={name}
+              url={url}
+              border={{ id, lastCycle }}
+              title={BORDER_NAMES[id]}
+              caption={caption}
+              locked={!unlocked}
+              selected={chosen === id}
+              fresh={fresh.has(id)}
+              onPress={unlocked && !saving && chosen !== id ? () => onChoose(id) : undefined}
+            />
           );
         })}
-      </View>
-
-      <View style={styles.buttons}>
-        <PrimaryButton label="Select" onPress={() => onWear(selected)} variant="glass" />
-        <PressableOpacity onPress={onClose} hitSlop={8} accessibilityRole="button" style={styles.cancel}>
-          <Text style={styles.cancelText}>Cancel</Text>
-        </PressableOpacity>
+        <Tile
+          name={name}
+          url={url}
+          border={null}
+          title="None"
+          caption={null}
+          locked={false}
+          selected={chosen === null}
+          fresh={false}
+          onPress={!saving && chosen !== null ? () => onChoose(null) : undefined}
+        />
       </View>
     </View>
   );
 }
 
+function Tile({
+  name,
+  url,
+  border,
+  title,
+  caption,
+  locked,
+  selected,
+  fresh,
+  onPress,
+}: {
+  name: string;
+  url?: string;
+  border: { id: 'winner' | AchievementBorderId; lastCycle: number } | null;
+  title: string;
+  // A line under the name: how to unlock it, or how long it is yours.
+  caption: string | null;
+  locked: boolean;
+  selected: boolean;
+  fresh: boolean;
+  onPress?: () => void;
+}) {
+  const styles = useThemedStyles(makeStyles);
+  const { colors } = useTheme();
+  return (
+    <PressableOpacity
+      onPress={onPress}
+      disabled={!onPress}
+      accessibilityRole="button"
+      accessibilityState={{ selected, disabled: locked }}
+      accessibilityLabel={[title, locked ? 'locked' : null, caption].filter(Boolean).join(', ')}
+      style={styles.option}
+    >
+      {/* What you wear sits on a soft tile, the same highlight as your own
+          row on the leaderboard. */}
+      <View style={[styles.tile, selected && styles.tileSelected]}>
+        <View style={locked && styles.locked}>
+          <Avatar name={name} size={PREVIEW_SIZE} url={url} border={border} />
+        </View>
+        <View style={styles.titleRow}>
+          {locked && <Ionicons name="lock-closed" size={11} color={colors.textMuted} />}
+          <Text style={[styles.title, selected && styles.titleSelected]} numberOfLines={1}>
+            {title}
+          </Text>
+        </View>
+        {fresh && <Text style={styles.fresh}>New</Text>}
+        {caption && (
+          <Text style={styles.caption} numberOfLines={2}>
+            {caption}
+          </Text>
+        )}
+      </View>
+    </PressableOpacity>
+  );
+}
+
+// The borders unlocked since you last opened this grid on this phone. They
+// stay "New" for as long as the grid is open, then are remembered as seen.
+function useNewUnlocks(unlocked: AchievementBorderId[]): Set<string> {
+  const [fresh, setFresh] = useState<Set<string>>(() => new Set());
+  const key = unlocked.join(',');
+  useEffect(() => {
+    if (!key) return;
+    let cancelled = false;
+    const ids = key.split(',');
+    AsyncStorage.getItem(SEEN_KEY)
+      .then((raw) => {
+        const seen: unknown = raw ? JSON.parse(raw) : [];
+        const seenIds = Array.isArray(seen) ? seen.filter((id): id is string => typeof id === 'string') : [];
+        const news = ids.filter((id) => !seenIds.includes(id));
+        if (news.length === 0 || cancelled) return;
+        setFresh((previous) => new Set([...previous, ...news]));
+        return AsyncStorage.setItem(SEEN_KEY, JSON.stringify(Array.from(new Set([...seenIds, ...ids]))));
+      })
+      .catch(() => {
+        // Without the saved list, nothing is marked New.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [key]);
+  return fresh;
+}
+
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    screen: {
-      flex: 1,
-      backgroundColor: colors.background,
-      paddingTop: spacing.xxl,
-      paddingHorizontal: spacing.xl,
-      justifyContent: 'space-between',
-    },
-    header: {
-      alignItems: 'center',
-      gap: spacing.sm,
-    },
-    title: {
-      ...fonts.primaryMedium,
-      fontSize: 22,
-      color: colors.textPrimary,
-    },
-    subtitle: {
+    note: {
       ...fonts.primary,
-      fontSize: 15,
+      fontSize: 14,
       color: colors.textMuted,
       textAlign: 'center',
+      marginBottom: spacing.sm,
     },
     grid: {
       flexDirection: 'row',
@@ -169,7 +211,7 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
     },
     option: {
-      width: '50%',
+      width: '33.33%',
       padding: spacing.xs,
     },
     // Each tile leaves room above the photo for the border's glow and
@@ -178,34 +220,44 @@ const makeStyles = (colors: ThemeColors) =>
       alignItems: 'center',
       paddingTop: BORDER_ROOM,
       paddingBottom: spacing.md,
-      gap: spacing.md,
+      paddingHorizontal: spacing.xs,
       borderRadius: 16,
       borderCurve: 'continuous',
+      minHeight: 168,
     },
     tileSelected: {
       backgroundColor: colors.textPrimary + '12',
     },
-    optionName: {
+    locked: {
+      opacity: 0.35,
+    },
+    titleRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 4,
+      marginTop: BORDER_ROOM - spacing.xs + spacing.sm,
+    },
+    title: {
       ...fonts.primary,
       fontSize: 14,
       color: colors.textMuted,
-      marginTop: spacing.sm,
     },
-    optionNameSelected: {
+    titleSelected: {
       ...fonts.primaryMedium,
       color: colors.textPrimary,
     },
-    buttons: {
-      alignItems: 'stretch',
-      gap: spacing.sm,
+    fresh: {
+      ...fonts.primaryMedium,
+      fontSize: 12,
+      color: colors.textPrimary,
+      marginTop: 2,
     },
-    cancel: {
-      alignSelf: 'center',
-      paddingVertical: spacing.md,
-    },
-    cancelText: {
+    caption: {
       ...fonts.primary,
-      fontSize: 15,
+      fontSize: 12,
+      lineHeight: 16,
       color: colors.textMuted,
+      textAlign: 'center',
+      marginTop: 2,
     },
   });

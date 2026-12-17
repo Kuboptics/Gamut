@@ -54,9 +54,9 @@ stays the top prize, with one border of its own.
 | Winner | Win a cycle; worn the whole next cycle, then it ends | Starlight as built, inscription on large avatars |
 | Halo | A 7-day streak (best streak ever) | As built, no inscription |
 | Laurel | A 30-day streak | As built, no inscription |
-| Spectrum | 100 days played | As built, no inscription; shows the current cycle's day colors |
-| Gold | A Gold medal (or better) in any cycle | New, in the Gold medal's metal; designed with a mockup first |
-| Diamond | A Diamond medal | New, in the Diamond medal's colors; mockup first |
+| Spectrum | 100 days played | As built, no inscription; shows the day colors of the cycle just finished |
+| Gold | A Gold medal (or better) in any cycle | New: a broad ring in the Gold medal's metal with a milled coin edge |
+| Diamond | A Diamond medal | New: a fine icy ring in the Diamond medal's color set with eight cut stones that sparkle |
 
 All borders keep the slow circling light and the sharp drawing already
 built.
@@ -87,8 +87,9 @@ Cycle N+1." The border picker no longer opens from it.
   history (one row per day: date and average score), with tests. Best
   streak, days played, and best medal per cycle come from that history.
 - The profile columns. The migration
-  `20261217120000_crown_borders.sql` has not been run yet, so it is
-  rewritten rather than added to:
+  `20261217120000_crown_borders.sql` had not been run, so it is
+  rewritten (now `20261217120000_profile_borders.sql`) rather than added
+  to:
   - `border`: the achievement border you chose (one of the five names, or
     empty).
   - `winner_cycle`: the cycle you wear the Winner border in. Set by your
@@ -109,8 +110,12 @@ Cycle N+1." The border picker no longer opens from it.
 - Which achievement unlocks which border (table above). The 20,000-point
   Collector achievement is dropped, leaving one achievement per border.
 - "New" on the tile as the only unlock signal.
-- Spectrum, as an achievement border, shows the current cycle's colors, so
-  it changes every cycle.
+- Spectrum shows the colors of the cycle just finished, so it changes
+  every cycle. (Not the current cycle: its coming days' colors are still
+  secret.)
+- Gold and Diamond were drawn straight in the app as first versions, to
+  review in Gamut Dev (Settings, "Wear border"), instead of a separate
+  mockup page.
 - The winner moment ends on Continue, with no picker.
 
 ## Order
@@ -118,9 +123,10 @@ Cycle N+1." The border picker no longer opens from it.
 1. Borders and data: rename, drop the inscription from Halo, Laurel and
    Spectrum, achievements with tests, the rewritten migration.
 2. The profile photo screen and the winner moment change.
-3. Gold and Diamond borders after their mockup is approved.
+3. Gold and Diamond borders: first versions in the app, refined after
+   Hadrien reviews them in Gamut Dev.
 
 ## Left to the builder
 
 - Tile, lock and "New" styling, matching the existing picker tile.
-- The Gold and Diamond drawings, after the mockup.
+- Refining the Gold and Diamond drawings after review.

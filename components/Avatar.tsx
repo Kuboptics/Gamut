@@ -6,8 +6,8 @@ import { motionDuration, motionEasing } from '../constants/motion';
 import { fonts, type ThemeColors } from '../constants/theme';
 import { useThemedStyles } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import type { WinnerBorderId } from '../lib/winnerBorders';
-import { WinnerBorder } from './WinnerBorder';
+import type { WornBorder } from '../lib/borderData';
+import { AvatarBorder } from './AvatarBorder';
 
 // The first letter of each of the first two words of a name.
 export function initialsOf(name: string): string {
@@ -27,9 +27,9 @@ type AvatarProps = {
   url?: string | null;
   // A colored ring, used for your own avatar (the day's color).
   ringColor?: string;
-  // A cycle winner's victory border (components/WinnerBorder.tsx), worn
+  // The border this player wears (components/AvatarBorder.tsx), worn
   // for the cycle after the one they won. Replaces ringColor.
-  border?: { id: WinnerBorderId; wonCycle: number } | null;
+  border?: WornBorder | null;
   style?: StyleProp<ViewStyle>;
 };
 
@@ -51,7 +51,7 @@ export function Avatar({ name, size, url, ringColor, border, style }: AvatarProp
   // slightly bigger) never moves anything around it.
   return (
     <View style={[{ width: size, height: size }, style]}>
-      {border && <WinnerBorder border={border.id} size={size} wonCycle={border.wonCycle} />}
+      {border && <AvatarBorder border={border.id} size={size} lastCycle={border.lastCycle} />}
       <View
         style={[
           styles.circle,

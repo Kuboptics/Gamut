@@ -21,7 +21,7 @@ import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TabFade } from '../../components/TabFade';
 import { TabBarFade } from '../../components/TabBarFade';
-import { WINNER_BORDER_PAD_RATIO } from '../../components/WinnerBorder';
+import { BORDER_PAD_RATIO } from '../../components/AvatarBorder';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -29,7 +29,7 @@ import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useFadeIn } from '../../hooks/useFadeIn';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { useAvatarUrls } from '../../lib/avatars';
-import { useWinnerBorders, type WornBorder } from '../../lib/winnerBorderData';
+import { useBorders, type WornBorder } from '../../lib/borderData';
 import { badgeForPoints, cycleInfo, type Badge } from '../../lib/cycle';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { blockUser, fetchFriends, fetchIncomingRequests, removeFriend, type Friend } from '../../lib/friends';
@@ -78,8 +78,8 @@ export default function FriendsScreen() {
     leaderboard.map((entry) => entry.userId),
     leaderboard
   );
-  // Cycle winners' borders, checked again each time the board reloads.
-  const winnerBorders = useWinnerBorders(
+  // Players' borders, checked again each time the board reloads.
+  const playerBorders = useBorders(
     leaderboard.map((entry) => entry.userId),
     userId ?? null,
     leaderboard
@@ -338,7 +338,7 @@ export default function FriendsScreen() {
                           lastCycle={cycleNumber - 1}
                           dayHex={todayTarget.hex}
                           avatarUrl={avatarUrls[entry.userId]}
-                          border={winnerBorders[entry.userId] ?? null}
+                          border={playerBorders[entry.userId] ?? null}
                           isLast={index === rows.length - 1}
                           onOpenPhoto={(photoIndex) => setViewer({ entry, index: photoIndex })}
                           onOpenProfile={() =>
@@ -384,7 +384,7 @@ export default function FriendsScreen() {
         initialIndex={viewer?.index ?? 0}
         onClose={() => setViewer(null)}
         avatarUrls={avatarUrls}
-        winnerBorders={winnerBorders}
+        playerBorders={playerBorders}
       />
     </View>
   );
@@ -422,7 +422,7 @@ type RowProps = {
   dayHex: string;
   isLast: boolean;
   avatarUrl?: string;
-  // The victory border this player wears this cycle, if any.
+  // The border this player wears this cycle, if any.
   border: WornBorder | null;
   onOpenPhoto: (index: number) => void;
   onOpenProfile: () => void;
@@ -467,7 +467,7 @@ function RollCallRow({
         style={styles.rowMain}
         onPress={onOpenProfile}
         onLongPress={onLongPress}
-        accessibilityLabel={`${border !== null ? 'Winner, ' : ''}rank ${rank}, ${name}, ${formatPoints(points)} points${
+        accessibilityLabel={`${border?.id === 'winner' ? 'Winner, ' : ''}rank ${rank}, ${name}, ${formatPoints(points)} points${
           isCurrent ? `, ${entry.streak} day streak` : ''
         }`}
       >
@@ -633,7 +633,7 @@ const makeStyles = (colors: ThemeColors) =>
     // A row whose avatar wears a winner's border: a little more room above
     // and below, so the border and its glow stay inside the row.
     rowBordered: {
-      paddingVertical: Math.round(AVATAR_SIZE * WINNER_BORDER_PAD_RATIO) + spacing.xs,
+      paddingVertical: Math.round(AVATAR_SIZE * BORDER_PAD_RATIO) + spacing.xs,
     },
     rowDivider: {
       borderBottomColor: colors.textPrimary + '14',

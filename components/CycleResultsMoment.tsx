@@ -19,16 +19,13 @@ import { useModalContent } from '../hooks/useModalContent';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { Badge } from '../lib/cycle';
 import { getDailyTarget } from '../lib/dailyColor';
-import type { WinnerBorderId } from '../lib/winnerBorders';
 import { AmbientBackground } from './AmbientBackground';
-import { BorderPicker } from './BorderPicker';
 import { CountUpNumber, withThousands } from './CountUpNumber';
 import { FpsMeter } from './FpsMeter';
 import { LIQUID_GLASS_AVAILABLE } from './GlassSurface';
 import { hexagonPoints, Medal, medalShades } from './Medal';
-import { PressableOpacity } from './PressableOpacity';
 import { PrimaryButton } from './PrimaryButton';
-import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
+import { CROWN_GOLD, GoldCrown } from './AvatarBorder';
 
 // The cycle results moment: shown once, over Today, when a new cycle
 // starts, to every player who earned a medal in the cycle that just ended,
@@ -51,8 +48,8 @@ import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
 // "GOLD · 1,117 PTS" line at the top, and the crown takes the stage:
 // its outline draws itself, gold fills it, then the big gold burst, a ring
 // of light and the success haptic. "WINNER · CYCLE N", "Most points among
-// your friends", "Wear your border all of Cycle N+1." and Choose your
-// border / Later. A winner without a medal gets beat 2 alone (no line at
+// your friends", "You wear the Winner border all of Cycle N+1." and
+// Continue. A winner without a medal gets beat 2 alone (no line at
 // the top; the points show under WINNER instead, without counting).
 //
 // The points never count up during the gold burst: the two together cost
@@ -144,13 +141,6 @@ type CycleResultsMomentProps = {
   medal: Badge | null;
   // Whether you won it (the crown).
   crowned: boolean;
-  // The border you wear now (selected first in the picker).
-  currentBorder: WinnerBorderId;
-  // Your name and photo, for the picker's previews.
-  name: string;
-  url?: string;
-  // Called when you pick a border in the picker.
-  onSelect: (border: WinnerBorderId) => void;
   onClose: () => void;
 };
 
@@ -167,41 +157,8 @@ export function CycleResultsMoment(props: CycleResultsMomentProps) {
       onDismiss={onDismiss}
       statusBarTranslucent
     >
-      {shown && <MomentWindow {...props} />}
+      {shown && <MomentContent {...props} />}
     </Modal>
-  );
-}
-
-// The moment, and the border picker, which slides up over it as Apple's
-// own page sheet (no fade, so the glass buttons are there at once).
-// Cancel or a swipe down goes back to the moment. Select closes the
-// sheet, then hands the choice over once it has slid away, so the two
-// windows never close at the same time.
-function MomentWindow(props: CycleResultsMomentProps) {
-  const { onSelect } = props;
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const chosenRef = useRef<WinnerBorderId | null>(null);
-  return (
-    <View style={styles.window}>
-      <MomentContent {...props} onChooseBorder={() => setPickerOpen(true)} />
-      <BorderPicker
-        visible={pickerOpen}
-        current={props.currentBorder}
-        wonCycle={props.cycle}
-        name={props.name}
-        url={props.url}
-        onWear={(border) => {
-          chosenRef.current = border;
-          setPickerOpen(false);
-        }}
-        onClose={() => setPickerOpen(false)}
-        onDismissed={() => {
-          const chosen = chosenRef.current;
-          chosenRef.current = null;
-          if (chosen) onSelect(chosen);
-        }}
-      />
-    </View>
   );
 }
 
@@ -209,14 +166,7 @@ function MomentWindow(props: CycleResultsMomentProps) {
 const CHIP_MEDAL_SIZE = 18;
 const DOCKED_SCALE = CHIP_MEDAL_SIZE / MEDAL_SIZE;
 
-function MomentContent({
-  cycle,
-  points,
-  medal,
-  crowned,
-  onChooseBorder,
-  onClose,
-}: CycleResultsMomentProps & { onChooseBorder: () => void }) {
+function MomentContent({ cycle, points, medal, crowned, onClose }: CycleResultsMomentProps) {
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [timeline] = useState(() => timelineFor(medal !== null, crowned));
@@ -591,40 +541,22 @@ function MomentContent({
               <Text style={styles.headline}>Most points among your friends</Text>
             </Animated.View>
             <Animated.View style={luckStyle}>
-              <Text style={styles.luck}>Wear your border all of Cycle {cycle + 1}.</Text>
+              <Text style={styles.luck}>You wear the Winner border all of Cycle {cycle + 1}.</Text>
             </Animated.View>
           </View>
         )}
       </View>
 
       <Animated.View style={[styles.buttons, buttonsMoveStyle]}>
-        {crowned ? (
-          <PrimaryButton
-            label="Choose your border"
-            onPress={onChooseBorder}
-            variant="glass"
-            tint={CROWN_GOLD.base}
-            glassReady={buttonsReady}
-            glassFormIn
-            contentStyle={LIQUID_GLASS_AVAILABLE ? buttonsFadeStyle : undefined}
-          />
-        ) : (
-          <PrimaryButton
-            label="Continue"
-            onPress={onClose}
-            variant="glass"
-            glassReady={buttonsReady}
-            glassFormIn
-            contentStyle={LIQUID_GLASS_AVAILABLE ? buttonsFadeStyle : undefined}
-          />
-        )}
-        {crowned && (
-          <Animated.View style={buttonsFadeStyle}>
-            <PressableOpacity onPress={onClose} hitSlop={8} accessibilityRole="button" style={styles.later}>
-              <Text style={styles.laterText}>Later</Text>
-            </PressableOpacity>
-          </Animated.View>
-        )}
+        <PrimaryButton
+          label="Continue"
+          onPress={onClose}
+          variant="glass"
+          tint={crowned ? CROWN_GOLD.base : undefined}
+          glassReady={buttonsReady}
+          glassFormIn
+          contentStyle={LIQUID_GLASS_AVAILABLE ? buttonsFadeStyle : undefined}
+        />
       </Animated.View>
       {/* Development builds only: frames per second, part by part. */}
       <MomentSpeedMeter timeline={timeline} />
@@ -696,7 +628,7 @@ const MEDAL_GLINTS: GlintPoint[] = [
   { x: 0.5, y: 0.99, at: 0.55, size: 22 },
 ];
 
-// The crown's three points (from its outline in components/WinnerBorder.tsx).
+// The crown's three points (from its outline in components/AvatarBorder.tsx).
 function crownGlintPoints(width: number): GlintPoint[] {
   const scale = width / CROWN_WIDTH;
   return [
@@ -869,9 +801,6 @@ function ConfettiPiece({ piece, burst, seconds }: { piece: Piece; burst: SharedV
 }
 
 const styles = StyleSheet.create({
-  window: {
-    flex: 1,
-  },
   screen: {
     flex: 1,
     // Fully opaque, so the phone never has to blend the app underneath
@@ -1012,14 +941,5 @@ const styles = StyleSheet.create({
   buttons: {
     alignItems: 'stretch',
     gap: spacing.sm,
-  },
-  later: {
-    alignSelf: 'center',
-    paddingVertical: spacing.md,
-  },
-  laterText: {
-    ...fonts.primary,
-    fontSize: 15,
-    color: darkColors.textMuted,
   },
 });

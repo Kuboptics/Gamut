@@ -22,17 +22,18 @@ import Svg, {
 } from 'react-native-svg';
 
 import { useReducedMotion } from '../hooks/useReducedMotion';
-import { borderLegend, cycleColors, type WinnerBorderId } from '../lib/winnerBorders';
+import { borderLegend, cycleColors, type BorderId } from '../lib/borders';
 
-// The cycle winner's victory borders (see
-// docs/superpowers/specs/2026-12-17-cycle-winner-crown-design.md and the
-// mockup docs/mockups/border-metal.html).
+// The borders worn around players' photos (see
+// docs/superpowers/specs/2026-12-17-border-collection-design.md and the
+// mockup docs/mockups/border-metal.html): Winner, worn by a cycle's
+// winner, and the five unlocked by playing.
 //
 // Each border is polished metal lit by a light that slowly circles it on
 // its own, so the shine travels around the ring and over the stars,
-// leaves or colors. Large
-// avatars (profiles, the picker) also carry an inscription of the win,
-// like the edge of a coin: WINNER, the cycle, its dates.
+// leaves, facets or colors. On large avatars (profiles, the borders grid)
+// the Winner border also carries an inscription of the win, like the edge
+// of a coin: WINNER, the cycle, its dates.
 //
 // A border is drawn on a layer BEHIND the avatar's round photo, a little
 // bigger than it, so rings sit just outside the photo and glows spread
@@ -53,8 +54,15 @@ export const CROWN_GOLD = {
   base: '#DDB04A',
   deep: '#A8781E', // the shadowed side
 };
-// The far side of a lit ring, away from the light.
-const GOLD_SHADOW = '#6E4E12';
+
+// The metals a lit ring can be made of, from where the light hits to the
+// far side away from it.
+type Metal = { shine: string; light: string; base: string; deep: string; shadow: string };
+const WINNER_GOLD: Metal = { ...CROWN_GOLD, shadow: '#6E4E12' };
+// The Gold and Diamond medals' own colors (theme tierGold #E0A24E and
+// tierDiamond #5CD5E0), polished the same way.
+const MEDAL_GOLD: Metal = { shine: '#FCE6BE', light: '#F0BF77', base: '#E0A24E', deep: '#9A6828', shadow: '#553812' };
+const DIAMOND_ICE: Metal = { shine: '#FFFFFF', light: '#BDF2F7', base: '#5CD5E0', deep: '#2B8D9A', shadow: '#154C55' };
 
 // A polished-metal gradient (light, shadow, light again), for the big
 // crown. Put it inside an <Svg>'s <Defs> with a unique id.
@@ -72,11 +80,11 @@ function MetalGradient({ id }: { id: string }) {
 
 // Room around the photo for the laurels, stars, glows and inscription, as
 // a share of the avatar's size.
-export const WINNER_BORDER_PAD_RATIO = 0.32;
-const PAD_RATIO = WINNER_BORDER_PAD_RATIO;
+export const BORDER_PAD_RATIO = 0.32;
+const PAD_RATIO = BORDER_PAD_RATIO;
 
-// Avatars at least this big carry the inscription; smaller ones (the
-// leaderboard's rows) keep the metal and the light, without letters.
+// Avatars at least this big carry the Winner inscription; smaller ones
+// (the leaderboard's rows) keep the metal and the light, without letters.
 const INSCRIBED_MIN_SIZE = 80;
 
 // The crown outline of the big crown in the cycle results moment, in a
@@ -87,15 +95,17 @@ const CROWN_BASE_PATH = 'M8 52 H66';
 const AnimatedView = Animated.View;
 const AnimatedPath = Animated.createAnimatedComponent(Path);
 
-type WinnerBorderProps = {
-  border: WinnerBorderId;
+type AvatarBorderProps = {
+  border: BorderId;
   // The avatar's diameter in points.
   size: number;
-  // The cycle that was won, for Spectrum's colors and the inscription.
-  wonCycle: number;
+  // The cycle just finished: the Winner inscription names it (the cycle
+  // that was won) and Spectrum shows its day colors. (Not the current
+  // cycle, whose coming days' colors must stay secret.)
+  lastCycle: number;
 };
 
-export function WinnerBorder({ border, size, wonCycle }: WinnerBorderProps) {
+export function AvatarBorder({ border, size, lastCycle }: AvatarBorderProps) {
   const pad = Math.round(size * PAD_RATIO);
   const box = size + pad * 2;
   const light = useCirclingLight();
@@ -105,17 +115,19 @@ export function WinnerBorder({ border, size, wonCycle }: WinnerBorderProps) {
     k: size / 84,
     light,
     inscribed: size >= INSCRIBED_MIN_SIZE,
-    wonCycle,
+    lastCycle,
     // Glows are softer on small avatars (the leaderboard's rows), where a
     // full-strength glow would spill onto the rows around it.
     glow: size < 60 ? 0.55 : 1,
   };
   return (
     <View pointerEvents="none" style={[styles.layer, { width: box, height: box, left: -pad, top: -pad }]}>
-      {border === 'starlight' && <Starlight {...look} />}
+      {border === 'winner' && <Starlight {...look} />}
       {border === 'halo' && <Halo {...look} />}
       {border === 'laurel' && <Laurel {...look} />}
       {border === 'spectrum' && <Spectrum {...look} />}
+      {border === 'gold' && <GoldMedal {...look} />}
+      {border === 'diamond' && <Diamond {...look} />}
     </View>
   );
 }
@@ -170,8 +182,9 @@ type LookProps = {
   // The scale, 1 at an 84 pt avatar.
   k: number;
   light: Light;
+  // Large enough for the Winner inscription.
   inscribed: boolean;
-  wonCycle: number;
+  lastCycle: number;
   // How strong the glows are, 0 to 1.
   glow: number;
 };
@@ -212,24 +225,24 @@ function SharpSvg({ box, children }: { box: number; children: ReactNode }) {
   );
 }
 
-// A ring of polished gold whose shine faces the light. The ring is drawn
-// lit from the top (bright there, through gold, to shadow at the bottom)
-// and the whole drawing turns to the light's angle: on a circle, turning
-// only moves where the shine is.
+// A ring of polished metal whose shine faces the light. The ring is drawn
+// lit from the top (bright there, through the metal, to shadow at the
+// bottom) and the whole drawing turns to the light's angle: on a circle,
+// turning only moves where the shine is.
 function LitRing({
   box,
   r,
   width,
   light,
-  metal = true,
+  metal = WINNER_GOLD,
 }: {
   box: number;
   r: number;
   width: number;
   light: Light;
-  // False for a ring of another material (Spectrum's colors), which only
+  // null for a ring of another material (Spectrum's colors), which only
   // gets the white glint.
-  metal?: boolean;
+  metal?: Metal | null;
 }) {
   const c = box / 2;
   const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${light.angle.value}deg` }] }));
@@ -246,11 +259,11 @@ function LitRing({
           <SharpSvg box={box}>
             <Defs>
               <RadialGradient id={id} cx={c} cy={c - r} r={box * 0.62} gradientUnits="userSpaceOnUse">
-                <Stop offset="0" stopColor={CROWN_GOLD.shine} />
-                <Stop offset="0.22" stopColor={CROWN_GOLD.light} />
-                <Stop offset="0.5" stopColor={CROWN_GOLD.base} />
-                <Stop offset="0.8" stopColor={CROWN_GOLD.deep} />
-                <Stop offset="1" stopColor={GOLD_SHADOW} />
+                <Stop offset="0" stopColor={metal.shine} />
+                <Stop offset="0.22" stopColor={metal.light} />
+                <Stop offset="0.5" stopColor={metal.base} />
+                <Stop offset="0.8" stopColor={metal.deep} />
+                <Stop offset="1" stopColor={metal.shadow} />
               </RadialGradient>
             </Defs>
             <Circle cx={c} cy={c} r={r} stroke={`url(#${id})`} strokeWidth={width} fill="none" />
@@ -394,9 +407,9 @@ function legendFontSize(k: number): number {
 
 // ---------- Starlight ----------
 
-// A fine ring of polished gold with four-point stars around it. The stars
-// nearest the light flare and turn a little. With the inscription, three
-// stars become the separators between its words.
+// Winner: a fine ring of polished gold with four-point stars around it.
+// The stars nearest the light flare and turn a little. With the
+// inscription, three stars become the separators between its words.
 const STARS = [
   // angle in degrees (0 = top, clockwise), distance out and size, at 84 pt
   { angle: 40, out: 9, size: 7 },
@@ -410,7 +423,7 @@ const STARS = [
 ];
 const STAR_PATH = 'M0 -1 Q0.16 -0.16 1 0 Q0.16 0.16 0 1 Q-0.16 0.16 -1 0 Q-0.16 -0.16 0 -1 Z';
 
-function Starlight({ size, box, k, light, inscribed, wonCycle }: LookProps) {
+function Starlight({ size, box, k, light, inscribed, lastCycle }: LookProps) {
   const c = box / 2;
   const ringR = size / 2 + 1.2 * k;
   const legendR = size / 2 + 11.5 * k;
@@ -428,7 +441,7 @@ function Starlight({ size, box, k, light, inscribed, wonCycle }: LookProps) {
       };
     }
     // Three words, each centered between two stars.
-    const words = borderLegend(wonCycle);
+    const words = borderLegend(lastCycle);
     const per = 360 / words.length;
     const step = letterDegrees(fontSize, legendR);
     const glyphs = words.flatMap((word, index) => {
@@ -443,7 +456,7 @@ function Starlight({ size, box, k, light, inscribed, wonCycle }: LookProps) {
         lit: glyphNodes(glyphs, c, legendR, fontSize, CROWN_GOLD.shine, 'l'),
       },
     };
-  }, [inscribed, wonCycle, c, size, k, legendR, fontSize]);
+  }, [inscribed, lastCycle, c, size, k, legendR, fontSize]);
 
   return (
     <>
@@ -457,27 +470,51 @@ function Starlight({ size, box, k, light, inscribed, wonCycle }: LookProps) {
         </>
       )}
       {stars.map((star, index) => (
-        <Star key={index} light={light} at={star.at} x={star.x} y={star.y} size={star.diameter} />
+        <Star key={index} light={light} at={star.at} x={star.x} y={star.y} size={star.diameter} turn={45} />
       ))}
     </>
   );
 }
 
-function Star({ light, at, x, y, size }: { light: Light; at: number; x: number; y: number; size: number }) {
+// A small shape (a star, a facet) that flares as the light passes: it
+// brightens, grows and turns by `turn` degrees. `path` is drawn in a
+// -1..1 box.
+function Star({
+  light,
+  at,
+  x,
+  y,
+  size,
+  turn,
+  path = STAR_PATH,
+  color = CROWN_GOLD.shine,
+  rest = 0.45,
+}: {
+  light: Light;
+  at: number;
+  x: number;
+  y: number;
+  size: number;
+  turn: number;
+  path?: string;
+  color?: string;
+  // How visible it is away from the light, 0 to 1.
+  rest?: number;
+}) {
   const style = useAnimatedStyle(() => {
     const lit = lightOn(at, light.angle.value, 6) * light.strength.value;
     return {
-      opacity: 0.45 + 0.55 * lit,
+      opacity: rest + (1 - rest) * lit,
       // Drawn twice as big and shrunk (see SUPERSAMPLE), so it is never
       // enlarged past the detail it was drawn with.
-      transform: [{ scale: (0.75 + 0.45 * lit) / SUPERSAMPLE }, { rotate: `${lit * 45}deg` }],
+      transform: [{ scale: (0.75 + 0.45 * lit) / SUPERSAMPLE }, { rotate: `${lit * turn}deg` }],
     };
   });
   const big = size * SUPERSAMPLE;
   return (
     <AnimatedView style={[styles.part, { width: big, height: big, left: x - big / 2, top: y - big / 2 }, style]}>
       <Svg width={big} height={big} viewBox="-1 -1 2 2">
-        <Path d={STAR_PATH} fill={CROWN_GOLD.shine} />
+        <Path d={path} fill={color} />
       </Svg>
     </AnimatedView>
   );
@@ -488,19 +525,16 @@ function Star({ light, at, x, y, size }: { light: Light; at: number; x: number; 
 // A soft gold light around the photo, leaning toward the light, a bright
 // fine ring, and a sweep of light gliding around it: a bright head with a
 // soft bloom and a long tail fading to nothing, like a reflection running
-// along polished metal. The inscription is written faintly, like letters
-// of light.
+// along polished metal.
 const SWEEP_DEGREES = 90;
 const SWEEP_LAYERS = 24;
 function goldGlow(strength: number) {
   return `radial-gradient(circle closest-side, rgba(244, 212, 124, 0) 58%, rgba(244, 212, 124, ${0.7 * strength}) 63%, rgba(221, 176, 74, ${0.25 * strength}) 78%, rgba(221, 176, 74, 0) 100%)`;
 }
 
-function Halo({ size, box, k, light, inscribed, wonCycle, glow }: LookProps) {
+function Halo({ size, box, k, light, glow }: LookProps) {
   const c = box / 2;
   const r = size / 2 + 0.75 * k;
-  const legendR = size / 2 + 10 * k;
-  const fontSize = legendFontSize(k);
   const glowStyle = useAnimatedStyle(() => {
     const radians = ((light.angle.value - 90) * Math.PI) / 180;
     const lean = 3 * k * light.strength.value;
@@ -517,22 +551,12 @@ function Halo({ size, box, k, light, inscribed, wonCycle, glow }: LookProps) {
     const start = pointAt(c, r, -SWEEP_DEGREES * (1 - index / SWEEP_LAYERS));
     return `M${start.x.toFixed(2)} ${start.y.toFixed(2)} A${r} ${r} 0 0 1 ${head.x.toFixed(2)} ${head.y.toFixed(2)}`;
   });
-  const letters = useMemo(() => {
-    if (!inscribed) return null;
-    const glyphs = glyphsOnArc(`${borderLegend(wonCycle).join(' · ')} · `, 0, 360);
-    return {
-      base: glyphNodes(glyphs, c, legendR, fontSize, 'rgba(255, 243, 196, 0.5)', 'b'),
-      lit: glyphNodes(glyphs, c, legendR, fontSize, CROWN_GOLD.shine, 'l'),
-    };
-  }, [inscribed, wonCycle, c, legendR, fontSize]);
   return (
     <>
       <AnimatedView style={[StyleSheet.absoluteFill, glowStyle, { experimental_backgroundImage: goldGlow(glow) }]} />
       <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
         <Circle cx={c} cy={c} r={r} stroke={CROWN_GOLD.shine} strokeWidth={1.4 * k} fill="none" />
-        {letters?.base.map((part) => part.node)}
       </Svg>
-      {letters && <LitSectors box={box} parts={letters.lit} light={light} sharp={4} max={0.7} />}
       <AnimatedView style={[StyleSheet.absoluteFill, sweepStyle]}>
         <SharpSvg box={box}>
           <Defs>
@@ -555,16 +579,13 @@ function Halo({ size, box, k, light, inscribed, wonCycle, glow }: LookProps) {
 // ---------- Laurel ----------
 
 // Polished gold laurel branches rising up both sides from beneath the
-// photo, on a fine gold ring. The leaves nearest the light shine. With the
-// inscription, the branches stop lower and "CYCLE N · WINNER" runs across
-// the open top.
-function Laurel({ size, box, k, light, inscribed, wonCycle }: LookProps) {
+// photo, on a fine gold ring. The leaves nearest the light shine.
+function Laurel({ size, box, k, light }: LookProps) {
   const c = box / 2;
-  const fontSize = legendFontSize(k);
   const parts = useMemo(() => {
     const r = size / 2 + 7 * k; // the branches' stem, just outside the photo
-    const reach = inscribed ? 118 : 160; // how far up the branches go, in degrees from the bottom
-    const perSide = inscribed ? 7 : 9;
+    const reach = 160; // how far up the branches go, in degrees from the bottom
+    const perSide = 9;
     const stems: ReactNode[] = [];
     const leaves: ReactNode[] = [];
     const lit: LitPart[] = [];
@@ -599,20 +620,8 @@ function Laurel({ size, box, k, light, inscribed, wonCycle }: LookProps) {
         }
       }
     }
-    let letters: { base: LitPart[]; lit: LitPart[] } | null = null;
-    if (inscribed) {
-      const [winner, cycleWord] = borderLegend(wonCycle);
-      const text = `${cycleWord} · ${winner}`;
-      const legendR = size / 2 + 12 * k;
-      const half = Math.min(52, (text.length * letterDegrees(fontSize, legendR)) / 2);
-      const glyphs = glyphsOnArc(text, -half, half);
-      letters = {
-        base: glyphNodes(glyphs, c, legendR, fontSize, CROWN_GOLD.base, 'b'),
-        lit: glyphNodes(glyphs, c, legendR, fontSize, CROWN_GOLD.shine, 'l'),
-      };
-    }
-    return { stems, leaves, lit, letters };
-  }, [inscribed, wonCycle, c, size, k, fontSize]);
+    return { stems, leaves, lit };
+  }, [c, size, k]);
 
   return (
     <>
@@ -627,25 +636,20 @@ function Laurel({ size, box, k, light, inscribed, wonCycle }: LookProps) {
         </Defs>
         {parts.stems}
         {parts.leaves}
-        {parts.letters?.base.map((part) => part.node)}
       </Svg>
       <LitSectors box={box} parts={parts.lit} light={light} sharp={10} max={0.9} />
-      {parts.letters && <LitSectors box={box} parts={parts.letters.lit} light={light} sharp={4} max={1} />}
     </>
   );
 }
 
 // ---------- Spectrum ----------
 
-// A ring of the day colors of the cycle that was won, glazed like enamel:
-// a white glint sits where the light is. Each letter of the inscription
-// takes the color of the day under it.
-function Spectrum({ size, box, k, light, inscribed, wonCycle, glow }: LookProps) {
+// A ring of the day colors of the cycle just finished, glazed like
+// enamel: a white glint sits where the light is. It changes every cycle.
+function Spectrum({ size, box, k, light, lastCycle, glow }: LookProps) {
   const c = box / 2;
   const r = size / 2 + 2.2 * k;
-  const legendR = size / 2 + 11 * k;
-  const fontSize = legendFontSize(k);
-  const colors = useMemo(() => cycleColors(wonCycle), [wonCycle]);
+  const colors = useMemo(() => cycleColors(lastCycle), [lastCycle]);
   const ring = (radius: number, width: number, opacity: number) => {
     const circumference = 2 * Math.PI * radius;
     const segment = circumference / colors.length;
@@ -667,24 +671,123 @@ function Spectrum({ size, box, k, light, inscribed, wonCycle, glow }: LookProps)
       />
     ));
   };
-  const letters = useMemo(() => {
-    if (!inscribed) return null;
-    const glyphs = glyphsOnArc(`${borderLegend(wonCycle).join(' · ')} · `, 0, 360);
-    const colorAt = (glyph: Glyph) => colors[Math.floor((((glyph.at % 360) + 360) % 360) / (360 / colors.length))];
-    return {
-      base: glyphNodes(glyphs, c, legendR, fontSize, colorAt, 'b'),
-      lit: glyphNodes(glyphs, c, legendR, fontSize, '#FFFFFF', 'l'),
-    };
-  }, [inscribed, wonCycle, colors, c, legendR, fontSize]);
   return (
     <>
       <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
         {ring(size / 2 + 6 * k, 12 * k, 0.22 * glow)}
         {ring(r, 4 * k, 1)}
-        {letters?.base.map((part) => part.node)}
       </Svg>
-      <LitRing box={box} r={r} width={4 * k} light={light} metal={false} />
-      {letters && <LitSectors box={box} parts={letters.lit} light={light} sharp={4} max={0.6} />}
+      <LitRing box={box} r={r} width={4 * k} light={light} metal={null} />
+    </>
+  );
+}
+
+// ---------- Gold ----------
+
+// For a Gold medal: a broad ring in the Gold medal's own warm metal, with
+// a finer ring just outside it and a milled edge of short ticks between
+// them, like the rim of a coin. The ticks nearest the light catch it.
+const GOLD_TICKS = 48;
+
+function GoldMedal({ size, box, k, light }: LookProps) {
+  const c = box / 2;
+  const inner = size / 2 + 2 * k;
+  const outer = size / 2 + 8.5 * k;
+  const ticks = useMemo(() => {
+    const base: ReactNode[] = [];
+    const lit: LitPart[] = [];
+    for (let index = 0; index < GOLD_TICKS; index++) {
+      const at = (index * 360) / GOLD_TICKS;
+      const from = pointAt(c, inner + 2.6 * k, at);
+      const to = pointAt(c, outer - 1.6 * k, at);
+      const d = `M${from.x.toFixed(2)} ${from.y.toFixed(2)} L${to.x.toFixed(2)} ${to.y.toFixed(2)}`;
+      base.push(<Path key={index} d={d} stroke={MEDAL_GOLD.deep} strokeWidth={0.9 * k} strokeLinecap="round" />);
+      lit.push({
+        at,
+        node: <Path key={index} d={d} stroke={MEDAL_GOLD.shine} strokeWidth={0.9 * k} strokeLinecap="round" />,
+      });
+    }
+    return { base, lit };
+  }, [c, inner, outer, k]);
+  return (
+    <>
+      <LitRing box={box} r={inner} width={3 * k} light={light} metal={MEDAL_GOLD} />
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        {ticks.base}
+      </Svg>
+      <LitSectors box={box} parts={ticks.lit} light={light} sharp={8} max={1} />
+      <LitRing box={box} r={outer} width={1.2 * k} light={light} metal={MEDAL_GOLD} />
+    </>
+  );
+}
+
+// ---------- Diamond ----------
+
+// For a Diamond medal: a fine ring of icy metal in the Diamond medal's
+// color, set with eight cut stones. Each stone is drawn with its facets
+// and sparkles white as the light reaches it.
+const DIAMOND_STONES = 8;
+// A cut stone seen from above, in a -1..1 box: its outline (a rhombus)...
+const STONE_PATH = 'M0 -1 L0.72 0 L0 1 L-0.72 0 Z';
+// ...and the white sparkle drawn over it when lit.
+const SPARKLE_PATH = 'M0 -1 Q0.1 -0.1 0.8 0 Q0.1 0.1 0 1 Q-0.1 0.1 -0.8 0 Q-0.1 -0.1 0 -1 Z';
+
+function Diamond({ size, box, k, light }: LookProps) {
+  const c = box / 2;
+  const ringR = size / 2 + 1.6 * k;
+  const stoneR = size / 2 + 6.5 * k;
+  const stones = useMemo(
+    () =>
+      Array.from({ length: DIAMOND_STONES }, (_, index) => {
+        const at = (index * 360) / DIAMOND_STONES + 360 / DIAMOND_STONES / 2;
+        return { at, ...pointAt(c, stoneR, at) };
+      }),
+    [c, stoneR]
+  );
+  const id = `stone${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  const stoneSize = 5.2 * k;
+  return (
+    <>
+      <LitRing box={box} r={ringR} width={1.8 * k} light={light} metal={DIAMOND_ICE} />
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        <Defs>
+          <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+            <Stop offset="0" stopColor={DIAMOND_ICE.shine} />
+            <Stop offset="0.45" stopColor={DIAMOND_ICE.base} />
+            <Stop offset="1" stopColor={DIAMOND_ICE.deep} />
+          </LinearGradient>
+        </Defs>
+        {stones.map((stone, index) => {
+          const half = stoneSize / 2;
+          // The stone, pointing out from the photo, with a line down its
+          // middle for the facet edge.
+          const transform = `translate(${stone.x.toFixed(2)} ${stone.y.toFixed(2)}) rotate(${stone.at.toFixed(1)}) scale(${half.toFixed(3)})`;
+          return (
+            <Path
+              key={index}
+              d={`${STONE_PATH} M0 -1 L0 1`}
+              transform={transform}
+              fill={`url(#${id})`}
+              stroke={DIAMOND_ICE.light}
+              strokeWidth={0.12}
+            />
+          );
+        })}
+      </Svg>
+      {stones.map((stone, index) => (
+        <Star
+          key={index}
+          light={light}
+          at={stone.at}
+          x={stone.x}
+          y={stone.y}
+          size={stoneSize * 2}
+          turn={30}
+          path={SPARKLE_PATH}
+          color="#FFFFFF"
+          rest={0}
+        />
+      ))}
     </>
   );
 }

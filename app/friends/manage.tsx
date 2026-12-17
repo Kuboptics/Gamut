@@ -20,7 +20,7 @@ import { fonts, spacing, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useAvatarUrls } from '../../lib/avatars';
-import { useWinnerBorders, type WornBorder } from '../../lib/winnerBorderData';
+import { useBorders, type WornBorder } from '../../lib/borderData';
 import { getDailyTarget } from '../../lib/dailyColor';
 import {
   blockUser,
@@ -65,8 +65,8 @@ export default function ManageFriendsScreen() {
     friends.map((friend) => friend.userId),
     friends
   );
-  // Cycle winners' victory borders among your friends.
-  const winnerBorders = useWinnerBorders(
+  // Your friends' borders.
+  const playerBorders = useBorders(
     friends.map((friend) => friend.userId),
     null,
     friends
@@ -421,7 +421,7 @@ export default function ManageFriendsScreen() {
                   <Avatar
                     name={friend.displayName}
                     url={avatarUrls[friend.userId]}
-                    border={winnerBorders[friend.userId] ?? null}
+                    border={playerBorders[friend.userId] ?? null}
                   />
                   <View style={styles.rowIdentity}>
                     <Text style={styles.rowName} numberOfLines={1}>

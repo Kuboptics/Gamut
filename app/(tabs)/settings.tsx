@@ -35,13 +35,19 @@ import { PRIVACY_POLICY_URL } from '../../constants/links';
 import { motionDuration, motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
+import { useHistory } from '../../context/HistoryContext';
 import { useReminder } from '../../context/ReminderContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { useCollapseScroll } from '../../hooks/useCollapseScroll';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
-import { useWinnerBorders } from '../../lib/winnerBorderData';
+import { achievements, playedDays } from '../../lib/achievements';
+import { saveChosenBorder, useBorderState } from '../../lib/borderData';
+import { useBorderPreview } from '../../lib/borderPreview';
+import { isAchievementBorderId, type AchievementBorderId } from '../../lib/borders';
+import { cycleInfo } from '../../lib/cycle';
+import { todayKey } from '../../lib/streak';
 import { getSaveToLibrary, setSaveToLibrary } from '../../lib/cameraPrefs';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { ensureProfile, updateDisplayName } from '../../lib/friends';
@@ -179,12 +185,37 @@ export default function SettingsScreen() {
 
   // Your profile photo, seen by you and your friends.
   const avatarUrls = useAvatarUrls(userId ? [userId] : []);
-  // Your own victory border, while you wear one.
-  const myBorders = useWinnerBorders(userId ? [userId] : [], userId ?? null);
+  // Your own border: the one you wear now, and what is saved on your
+  // profile (the border you chose, and the cycle you wear Winner in).
+  const { worn: myBorders, saved: mySavedBorders } = useBorderState(userId ? [userId] : [], userId ?? null);
   const myAvatarUrl = userId ? avatarUrls[userId] : undefined;
   const [isSavingAvatar, setIsSavingAvatar] = useState(false);
   const [avatarError, setAvatarError] = useState<string | null>(null);
   const [isPhotoViewOpen, setIsPhotoViewOpen] = useState(false);
+  // The borders grid in the profile sheet: what unlocks each border, from
+  // your play history (lib/achievements.ts).
+  const { history } = useHistory();
+  const borderProgress = useMemo(() => achievements(playedDays(history)), [history]);
+  const borderPreview = useBorderPreview();
+  const currentCycle = cycleInfo(todayKey()).cycleNumber;
+  const mySaved = userId ? mySavedBorders[userId] : undefined;
+  const chosenBorder = isAchievementBorderId(mySaved?.border) ? mySaved.border : null;
+  const [isSavingBorder, setIsSavingBorder] = useState(false);
+  const [borderError, setBorderError] = useState<string | null>(null);
+
+  async function chooseBorder(border: AchievementBorderId | null) {
+    if (!userId) return;
+    setBorderError(null);
+    setIsSavingBorder(true);
+    try {
+      await saveChosenBorder(userId, border);
+    } catch (error) {
+      console.warn('[borders] save failed', error);
+      setBorderError("Couldn't save your border. Try again.");
+    } finally {
+      setIsSavingBorder(false);
+    }
+  }
 
   // Seeds the field with the current name (creating a profile with a
   // sensible default if this account somehow doesn't have one yet — e.g.
@@ -546,7 +577,7 @@ export default function SettingsScreen() {
                               {isSavingAvatar
                                 ? 'Saving your photo…'
                                 : myAvatarUrl
-                                  ? 'Tap your photo to change it'
+                                  ? 'Tap your photo to change it or your border'
                                   : 'Tap the circle to add a photo'}
                             </Text>
                           </View>
@@ -796,7 +827,7 @@ export default function SettingsScreen() {
                 <Text style={styles.versionText}>{versionLabel()}</Text>
                 {/* Renders nothing outside development builds. */}
                 <DevResetToday />
-                <DevCycleResultsPreview name={savedName || 'Player'} url={myAvatarUrl} />
+                <DevCycleResultsPreview />
               </Animated.View>
             </>
           )}
@@ -815,6 +846,17 @@ export default function SettingsScreen() {
         onTakePhoto={() => pickAvatar('camera')}
         onChooseFromLibrary={() => pickAvatar('library')}
         onRemove={confirmRemoveAvatar}
+        border={userId ? (myBorders[userId] ?? null) : null}
+        borders={{
+          lastCycle: currentCycle - 1,
+          winnerNow: mySaved?.winnerCycle === currentCycle,
+          chosen: chosenBorder,
+          progress: borderProgress,
+          unlockAll: borderPreview.unlockAll,
+          saving: isSavingBorder,
+          onChoose: chooseBorder,
+        }}
+        borderError={borderError}
       />
     </View>
   );

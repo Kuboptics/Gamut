@@ -15,14 +15,14 @@ import { GlassSurface } from '../../components/GlassSurface';
 import { MedalProgress } from '../../components/MedalProgress';
 import { PastMedals } from '../../components/PastMedals';
 import { PressableOpacity } from '../../components/PressableOpacity';
-import { WINNER_BORDER_PAD_RATIO } from '../../components/WinnerBorder';
+import { BORDER_PAD_RATIO } from '../../components/AvatarBorder';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useAvatarUrls } from '../../lib/avatars';
-import { useWinnerBorders, type WornBorder } from '../../lib/winnerBorderData';
+import { useBorders, type WornBorder } from '../../lib/borderData';
 import { cycleInfo, cyclePoints } from '../../lib/cycle';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { blockUser, removeFriend } from '../../lib/friends';
@@ -64,7 +64,7 @@ export default function FriendProfileScreen() {
 
   const [history, setHistory] = useState<FriendHistory | null>(null);
   const avatarUrls = useAvatarUrls(id ? [id] : [], history);
-  const winnerBorders = useWinnerBorders(id ? [id] : [], user?.id ?? null, history);
+  const playerBorders = useBorders(id ? [id] : [], user?.id ?? null, history);
   const [loadError, setLoadError] = useState(false);
   const [removeError, setRemoveError] = useState<string | null>(null);
 
@@ -174,7 +174,7 @@ export default function FriendProfileScreen() {
           isOwnProfile={isOwnProfile}
           bottomInset={insets.bottom}
           avatarUrl={id ? avatarUrls[id] : undefined}
-          border={id ? (winnerBorders[id] ?? null) : null}
+          border={id ? (playerBorders[id] ?? null) : null}
         />
       )}
     </View>
@@ -192,7 +192,7 @@ function ProfileBody({
   isOwnProfile: boolean;
   bottomInset: number;
   avatarUrl?: string;
-  // The victory border this player wears this cycle, if any.
+  // The border this player wears this cycle, if any.
   border: WornBorder | null;
 }) {
   const styles = useThemedStyles(makeStyles);
@@ -431,9 +431,9 @@ const makeStyles = (colors: ThemeColors) =>
       marginBottom: spacing.xs,
     },
     // As much room as a border reaches above the photo (see
-    // components/WinnerBorder.tsx), so the top of the screen never cuts it.
+    // components/AvatarBorder.tsx), so the top of the screen never cuts it.
     avatarWithBorder: {
-      marginTop: Math.round(AVATAR_SIZE * WINNER_BORDER_PAD_RATIO) + spacing.xs,
+      marginTop: Math.round(AVATAR_SIZE * BORDER_PAD_RATIO) + spacing.xs,
     },
     name: {
       ...fonts.primary,

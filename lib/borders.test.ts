@@ -1,19 +1,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { activeBorder, borderLegend, cycleColors, defaultBorderFor } from './winnerBorders';
+import { borderLegend, cycleColors, isAchievementBorderId, wornBorderId } from './borders';
 
-test('activeBorder: only a valid border saved for the current cycle shows', () => {
-  assert.equal(activeBorder({ border: 'halo', cycle: 5 }, 5), 'halo');
-  assert.equal(activeBorder({ border: 'halo', cycle: 4 }, 5), null);
-  assert.equal(activeBorder({ border: 'bezel', cycle: 5 }, 5), null);
-  assert.equal(activeBorder({ border: null, cycle: null }, 5), null);
+test('wornBorderId: Winner during the cycle after the win, else the chosen border', () => {
+  // Won cycle 4, so wears Winner all of cycle 5, over their chosen border.
+  assert.equal(wornBorderId({ border: 'halo', winnerCycle: 5 }, 5), 'winner');
+  assert.equal(wornBorderId({ border: null, winnerCycle: 5 }, 5), 'winner');
+  // The Winner border has ended: back to the chosen border, or none.
+  assert.equal(wornBorderId({ border: 'halo', winnerCycle: 4 }, 5), 'halo');
+  assert.equal(wornBorderId({ border: null, winnerCycle: 4 }, 5), null);
+  // An unknown word (say, from a newer app version) draws nothing.
+  assert.equal(wornBorderId({ border: 'bezel', winnerCycle: null }, 5), null);
+  // Winner can never be chosen as a lasting border.
+  assert.equal(wornBorderId({ border: 'winner', winnerCycle: null }, 5), null);
 });
 
-test('defaultBorderFor: a repeat winner keeps their last border, else Starlight', () => {
-  assert.equal(defaultBorderFor({ border: 'laurel', cycle: 3 }), 'laurel');
-  assert.equal(defaultBorderFor({ border: null, cycle: null }), 'starlight');
-  assert.equal(defaultBorderFor({ border: 'junk', cycle: 3 }), 'starlight');
+test('isAchievementBorderId: only the five borders unlocked by playing', () => {
+  assert.equal(isAchievementBorderId('laurel'), true);
+  assert.equal(isAchievementBorderId('diamond'), true);
+  assert.equal(isAchievementBorderId('winner'), false);
+  assert.equal(isAchievementBorderId('starlight'), false);
+  assert.equal(isAchievementBorderId(null), false);
 });
 
 test('cycleColors: the ten day colors of a cycle, in order', () => {

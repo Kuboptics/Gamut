@@ -8,36 +8,30 @@ import { BADGE_THRESHOLDS, cycleInfo, type Badge } from '../lib/cycle';
 import { lastCycleResult } from '../lib/cycleResults';
 import { isServedFromDevServer } from '../lib/devServer';
 import { todayKey } from '../lib/streak';
-import { WINNER_BORDER_NAMES } from '../lib/winnerBorders';
-import { setWinnerPreview, useWinnerPreview } from '../lib/winnerPreview';
-import { BorderPicker } from './BorderPicker';
+import { setBorderPreview, useBorderPreview } from '../lib/borderPreview';
+import { BORDER_NAMES, BORDERS, type BorderId } from '../lib/borders';
 import { CycleResultsMoment, MEDAL_NAMES } from './CycleResultsMoment';
 import { PressableOpacity } from './PressableOpacity';
 
 // A testing tool, shown only in development builds (like DevResetToday):
 // play the cycle results moment with any medal, with or without the
-// crown, and try every border on your own avatar without having won.
-// "Pretend I'm the winner" puts the chosen border and crown on your
-// avatar everywhere in the app, on this phone only. Nothing here is ever
-// sent to Supabase, so friends never see it.
+// crown, wear any border on your own avatar everywhere in the app, and
+// unlock every border in your profile's borders grid, all on this phone
+// only. Nothing here is ever sent to Supabase, so friends never see it.
 
 // Tap the medal row to go through these in turn.
 const MEDAL_CHOICES: (Badge | null)[] = [null, 'bronze', 'silver', 'gold', 'diamond'];
+// Tap the border row to go through these in turn (null: your real one).
+const BORDER_CHOICES: (BorderId | null)[] = [null, ...BORDERS];
 
-type DevCycleResultsPreviewProps = {
-  name: string;
-  url?: string;
-};
-
-export function DevCycleResultsPreview({ name, url }: DevCycleResultsPreviewProps) {
+export function DevCycleResultsPreview() {
   const styles = useThemedStyles(makeStyles);
   const { colors } = useTheme();
   const { history } = useHistory();
-  const preview = useWinnerPreview();
+  const preview = useBorderPreview();
   const [medal, setMedal] = useState<Badge | null>('gold');
   const [won, setWon] = useState(true);
   const [momentOpen, setMomentOpen] = useState(false);
-  const [pickerOpen, setPickerOpen] = useState(false);
 
   if (!isServedFromDevServer()) return null;
 
@@ -87,15 +81,27 @@ export function DevCycleResultsPreview({ name, url }: DevCycleResultsPreviewProp
         <Text style={styles.value}>Cycle {real.cycle}</Text>
       </PressableOpacity>
 
-      <View style={styles.row}>
-        <Text style={styles.label}>Pretend I&apos;m the winner</Text>
-        <Switch value={preview.enabled} onValueChange={(enabled) => setWinnerPreview({ enabled })} {...switchColors} />
-      </View>
-
-      <PressableOpacity onPress={() => setPickerOpen(true)} accessibilityRole="button" style={styles.row}>
-        <Text style={styles.label}>Border</Text>
-        <Text style={styles.value}>{WINNER_BORDER_NAMES[preview.border]}</Text>
+      <PressableOpacity
+        onPress={() =>
+          setBorderPreview({
+            border: BORDER_CHOICES[(BORDER_CHOICES.indexOf(preview.border) + 1) % BORDER_CHOICES.length],
+          })
+        }
+        accessibilityRole="button"
+        style={styles.row}
+      >
+        <Text style={styles.label}>Wear border</Text>
+        <Text style={styles.value}>{preview.border ? BORDER_NAMES[preview.border] : 'My real one'}</Text>
       </PressableOpacity>
+
+      <View style={styles.row}>
+        <Text style={styles.label}>Unlock all borders</Text>
+        <Switch
+          value={preview.unlockAll}
+          onValueChange={(unlockAll) => setBorderPreview({ unlockAll })}
+          {...switchColors}
+        />
+      </View>
 
       <CycleResultsMoment
         visible={momentOpen}
@@ -103,26 +109,7 @@ export function DevCycleResultsPreview({ name, url }: DevCycleResultsPreviewProp
         points={points}
         medal={medal}
         crowned={won}
-        currentBorder={preview.border}
-        name={name}
-        url={url}
-        onSelect={(border) => {
-          setWinnerPreview({ border });
-          setMomentOpen(false);
-        }}
         onClose={() => setMomentOpen(false)}
-      />
-      <BorderPicker
-        visible={pickerOpen}
-        current={preview.border}
-        wonCycle={real.cycle}
-        name={name}
-        url={url}
-        onWear={(border) => {
-          setWinnerPreview({ border });
-          setPickerOpen(false);
-        }}
-        onClose={() => setPickerOpen(false)}
       />
     </View>
   );
