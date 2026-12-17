@@ -1,6 +1,7 @@
 import { Alert, Linking, Share, type View } from 'react-native';
 
 import { META_APP_ID, SHARE_PAGE_URL } from '../constants/links';
+import { storyBackground } from './shareColors';
 
 // Sharing a result: capturing the share card as an image, then handing it
 // to Instagram Stories or to the iPhone share sheet.
@@ -48,14 +49,6 @@ async function captureCard(card: View, result: 'tmpfile' | 'base64'): Promise<st
   return viewShot.captureRef(card, { format: 'png', width: 1080, height: 1920, result });
 }
 
-// The day's color, darkened, for the Story's background around the card.
-function dimmed(hex: string): string {
-  const value = parseInt(hex.replace('#', ''), 16);
-  const channel = (shift: number) => Math.round(((value >> shift) & 255) * 0.35);
-  const toHex = (n: number) => n.toString(16).padStart(2, '0');
-  return `#${toHex(channel(16))}${toHex(channel(8))}${toHex(channel(0))}`;
-}
-
 export async function shareToInstagramStory(card: View, hex: string, score: number): Promise<void> {
   const share = loadShare();
   if (!share || !loadViewShot()) {
@@ -84,8 +77,8 @@ export async function shareToInstagramStory(card: View, hex: string, score: numb
     social: share.Social.InstagramStories,
     appId: META_APP_ID,
     backgroundImage: `data:image/png;base64,${image}`,
-    backgroundTopColor: dimmed(hex),
-    backgroundBottomColor: dimmed(hex),
+    backgroundTopColor: storyBackground(hex).top,
+    backgroundBottomColor: storyBackground(hex).bottom,
     // Only honored for apps Instagram has approved; harmless otherwise.
     attributionURL: link,
   });
