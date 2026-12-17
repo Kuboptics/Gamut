@@ -1,7 +1,18 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useId } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, ClipPath, Defs, G, LinearGradient, Path, Polygon, Stop } from 'react-native-svg';
+import Svg, {
+  Circle,
+  ClipPath,
+  Defs,
+  G,
+  Line,
+  LinearGradient,
+  Path,
+  Polygon,
+  RadialGradient,
+  Stop,
+} from 'react-native-svg';
 
 import { type ThemeColors } from '../constants/theme';
 import { useTheme } from '../context/ThemeContext';
@@ -98,6 +109,9 @@ export function Medal({ badge, size, earned }: MedalProps) {
           strokeLinejoin="round"
         />
         {badge === 'bronze' && <Rust id={id} size={size} />}
+        {badge === 'silver' && <SilverGlint id={id} size={size} />}
+        {badge === 'gold' && <GoldDust id={id} size={size} />}
+        {badge === 'diamond' && <DiamondCut size={size} />}
       </Svg>
       <View style={styles.emblem} pointerEvents="none">
         <Ionicons name="aperture" size={size * 0.34} color={deep} />
@@ -152,6 +166,147 @@ function Rust({ id, size }: { id: string; size: number }) {
           <Circle cx={29} cy={49} r={1.6} fill={PATINA} opacity={0.6} />
         </G>
       </G>
+    </>
+  );
+}
+
+// Small particles (sparkles, dust) only from this size up: on the tiny
+// medals (leaderboard rows, the docked line) they would be noise.
+const PARTICLE_MIN_SIZE = 28;
+// A four-point sparkle in a -1..1 box.
+const SPARKLE_PATH = 'M0 -1 Q0.12 -0.12 1 0 Q0.12 0.12 0 1 Q-0.12 0.12 -1 0 Q-0.12 -0.12 0 -1 Z';
+
+function Sparkle({
+  x,
+  y,
+  r,
+  color,
+  opacity = 1,
+}: {
+  x: number;
+  y: number;
+  r: number;
+  color: string;
+  opacity?: number;
+}) {
+  return <Path d={SPARKLE_PATH} transform={`translate(${x} ${y}) scale(${r})`} fill={color} opacity={opacity} />;
+}
+
+// The six corners of the medal's hexagon at `scale`, top first, clockwise.
+function hexagonCorners(size: number, scale: number): { x: number; y: number }[] {
+  return hexagonPoints(size, scale)
+    .split(' ')
+    .map((point) => {
+      const [x, y] = point.split(',').map(Number);
+      return { x, y };
+    });
+}
+
+// Silver is polished: a bright glint runs across its face, and two small
+// twinkles sit off its corners. Drawn in a 100 x 100 box.
+function SilverGlint({ id, size }: { id: string; size: number }) {
+  return (
+    <>
+      <Defs>
+        <ClipPath id={`hex${id}`}>
+          <Polygon points={hexagonPoints(size, 1)} />
+        </ClipPath>
+      </Defs>
+      <G transform={`scale(${size / 100})`}>
+        <G clipPath={`url(#hex${id})`}>
+          <Polygon points="58,0 71,0 31,100 18,100" fill="#FFFFFF" opacity={0.24} />
+          <Polygon points="75,0 79,0 39,100 35,100" fill="#FFFFFF" opacity={0.16} />
+        </G>
+        {size >= PARTICLE_MIN_SIZE && (
+          <>
+            <Sparkle x={88} y={13} r={6} color="#FFFFFF" opacity={0.9} />
+            <Sparkle x={12} y={87} r={3.8} color="#FFFFFF" opacity={0.65} />
+          </>
+        )}
+      </G>
+    </>
+  );
+}
+
+// Gold is rich: a warm shine on the upper left of its face, and specks of
+// gold dust floating off its corners, with one twinkle. Drawn in a
+// 100 x 100 box.
+const GOLD_DUST = '#FFE3A3';
+
+function GoldDust({ id, size }: { id: string; size: number }) {
+  return (
+    <>
+      <Defs>
+        <ClipPath id={`hex${id}`}>
+          <Polygon points={hexagonPoints(size, 1)} />
+        </ClipPath>
+        <RadialGradient id={`shine${id}`} cx="0.36" cy="0.3" r="0.34">
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.45} />
+          <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <G clipPath={`url(#hex${id})`}>
+        <Polygon points={hexagonPoints(size, 1)} fill={`url(#shine${id})`} />
+      </G>
+      {size >= PARTICLE_MIN_SIZE && (
+        <G transform={`scale(${size / 100})`}>
+          <Sparkle x={11} y={12} r={5.5} color="#FFF3C4" />
+          <Circle cx={89} cy={10} r={2.3} fill={GOLD_DUST} />
+          <Circle cx={82} cy={19} r={1.4} fill={GOLD_DUST} opacity={0.8} />
+          <Circle cx={95} cy={24} r={1} fill={GOLD_DUST} opacity={0.7} />
+          <Circle cx={7} cy={79} r={1.9} fill={GOLD_DUST} opacity={0.9} />
+          <Circle cx={15} cy={91} r={1.2} fill={GOLD_DUST} opacity={0.75} />
+          <Circle cx={4} cy={67} r={1} fill={GOLD_DUST} opacity={0.6} />
+          <Circle cx={92} cy={84} r={1.5} fill={GOLD_DUST} opacity={0.8} />
+        </G>
+      )}
+    </>
+  );
+}
+
+// Diamond is cut: facet lines join the inner face to the rim, every other
+// facet catches the light, and white sparkles and a few prismatic specks
+// glint off its corners.
+function DiamondCut({ size }: { size: number }) {
+  const outer = hexagonCorners(size, 1);
+  const inner = hexagonCorners(size, INNER_SCALE);
+  const k = size / 100;
+  return (
+    <>
+      {outer.map((corner, index) => {
+        const next = (index + 1) % 6;
+        return index % 2 === 0 ? (
+          <Polygon
+            key={`facet${index}`}
+            points={`${corner.x},${corner.y} ${outer[next].x},${outer[next].y} ${inner[next].x},${inner[next].y} ${inner[index].x},${inner[index].y}`}
+            fill="#FFFFFF"
+            opacity={0.14}
+          />
+        ) : null;
+      })}
+      {outer.map((corner, index) => (
+        <Line
+          key={`edge${index}`}
+          x1={corner.x}
+          y1={corner.y}
+          x2={inner[index].x}
+          y2={inner[index].y}
+          stroke="#FFFFFF"
+          strokeOpacity={0.4}
+          strokeWidth={Math.max(0.5, 0.9 * k)}
+        />
+      ))}
+      {size >= PARTICLE_MIN_SIZE && (
+        <G transform={`scale(${k})`}>
+          <Sparkle x={87} y={12} r={7} color="#FFFFFF" />
+          <Sparkle x={13} y={85} r={4.5} color="#FFFFFF" opacity={0.85} />
+          <Sparkle x={94} y={72} r={3} color="#E6FBFF" opacity={0.8} />
+          <Circle cx={8} cy={20} r={1.5} fill="#FFC9F2" opacity={0.85} />
+          <Circle cx={93} cy={91} r={1.3} fill="#C9F1FF" opacity={0.85} />
+          <Circle cx={22} cy={96} r={1.1} fill="#FFF3B8" opacity={0.8} />
+          <Circle cx={4} cy={42} r={1} fill="#D6FFE9" opacity={0.7} />
+        </G>
+      )}
     </>
   );
 }
