@@ -29,7 +29,8 @@ import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useFadeIn } from '../../hooks/useFadeIn';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { useAvatarUrls } from '../../lib/avatars';
-import { useBorders, type WornBorder } from '../../lib/borderData';
+import { primeBorders, useBorders, type WornBorder } from '../../lib/borderData';
+import { withBoardCrown } from '../../lib/borders';
 import { badgeForPoints, cycleInfo, type Badge } from '../../lib/cycle';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { blockUser, fetchFriends, fetchIncomingRequests, removeFriend, type Friend } from '../../lib/friends';
@@ -84,6 +85,13 @@ export default function FriendsScreen() {
     userId ?? null,
     leaderboard
   );
+  // With last cycle's winners wearing Winner even before their own phone
+  // has saved it (lib/borders.ts, withBoardCrown).
+  const boardBorders: Record<string, WornBorder> = {};
+  for (const entry of leaderboard) {
+    const border = withBoardCrown(playerBorders[entry.userId] ?? null, entry.hasCrown, cycleNumber - 1);
+    if (border) boardBorders[entry.userId] = border;
+  }
   const [friends, setFriends] = useState<Friend[]>([]);
   const [hasFriends, setHasFriends] = useState(false);
   const [pendingRequestCount, setPendingRequestCount] = useState(0);
@@ -118,10 +126,10 @@ export default function FriendsScreen() {
       const { friendList, entries } = await withTimeout(
         (async () => {
           const list = await fetchFriends(userId);
-          const rows = await fetchLeaderboard(
-            userId,
-            list.map((friend) => friend.userId)
-          );
+          const friendIds = list.map((friend) => friend.userId);
+          // Borders load with the board, so rows are drawn with them from
+          // the start instead of growing when they arrive.
+          const [rows] = await Promise.all([fetchLeaderboard(userId, friendIds), primeBorders([userId, ...friendIds])]);
           return { friendList: list, entries: rows };
         })()
       );
@@ -338,7 +346,7 @@ export default function FriendsScreen() {
                           lastCycle={cycleNumber - 1}
                           dayHex={todayTarget.hex}
                           avatarUrl={avatarUrls[entry.userId]}
-                          border={playerBorders[entry.userId] ?? null}
+                          border={boardBorders[entry.userId] ?? null}
                           isLast={index === rows.length - 1}
                           onOpenPhoto={(photoIndex) => setViewer({ entry, index: photoIndex })}
                           onOpenProfile={() =>
@@ -384,7 +392,7 @@ export default function FriendsScreen() {
         initialIndex={viewer?.index ?? 0}
         onClose={() => setViewer(null)}
         avatarUrls={avatarUrls}
-        playerBorders={playerBorders}
+        playerBorders={boardBorders}
       />
     </View>
   );

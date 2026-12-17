@@ -17,6 +17,27 @@ export function lastCycleResult(
   return { cycle, points, medal: badgeForPoints(points, cycle) };
 }
 
+// Your result for the cycle before `currentCycle`, from the higher of
+// this phone's played days and the server's points for you (null signed
+// out): the server knows rounds a new phone hasn't synced yet, and this
+// phone knows rounds not uploaded yet.
+export function combinedCycleResult(
+  rows: { date_key: string; average: number }[],
+  serverPoints: number | null,
+  currentCycle: number
+): { cycle: number; points: number; medal: Badge | null } {
+  const local = lastCycleResult(rows, currentCycle);
+  const points = Math.max(local.points, serverPoints ?? 0);
+  return { cycle: local.cycle, points, medal: badgeForPoints(points, local.cycle) };
+}
+
+// Whether to remember that this cycle has nothing to celebrate, so the
+// check isn't repeated every launch: only once the server has confirmed
+// it (signed in). Signed out, history might still arrive, so not.
+export function settleQuietly(signedIn: boolean, medal: Badge | null, crowned: boolean): boolean {
+  return signedIn && medal === null && !crowned;
+}
+
 // Whether to play the moment: only with something to celebrate (a medal
 // or the crown), and only once per cycle (seenCycle is the cycle it last
 // played in on this phone).

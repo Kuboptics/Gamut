@@ -69,6 +69,20 @@ export function wornBorderId(saved: SavedBorders, currentCycle: number): BorderI
   return isChosenBorderId(saved.border) ? saved.border : null;
 }
 
+// A player's border on the leaderboard. The board itself can see who won
+// last cycle (the leaderboard's crown, from everyone's points); a winner
+// whose own phone hasn't saved the Winner border yet (they haven't opened
+// Gamut since the cycle ended, or don't have this update) wears it here
+// anyway, as the crown used to show it.
+export function withBoardCrown<T extends { id: BorderId; lastCycle: number }>(
+  worn: T | null,
+  hasCrown: boolean,
+  lastCycle: number
+): T | { id: 'winner'; lastCycle: number } | null {
+  if (!hasCrown || worn?.id === 'winner') return worn;
+  return { id: 'winner', lastCycle };
+}
+
 // The day colors of a cycle, first day first, for the Spectrum border.
 export function cycleColors(cycleNumber: number): string[] {
   const { startKey, endKey } = cycleRangeFor(cycleNumber);

@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { lastCycleResult, shouldShowCycleResults, wonLastCycle } from './cycleResults';
+import {
+  combinedCycleResult,
+  lastCycleResult,
+  settleQuietly,
+  shouldShowCycleResults,
+  wonLastCycle,
+} from './cycleResults';
 
 // Cycle 4 is 2026-12-06 to 2026-12-15. A played day is worth 50 + its
 // average, so these averages give exact totals.
@@ -58,4 +64,22 @@ test('wonLastCycle: no friends, no win (nobody to top)', () => {
 
 test('wonLastCycle: nobody wins a cycle nobody played', () => {
   assert.equal(wonLastCycle('me', ['ana'], [], CYCLE_5_DAY), false);
+});
+
+test("combinedCycleResult: the higher of this phone's points and the server's", () => {
+  // A new phone whose history hasn't synced: the server knows the medal.
+  assert.deepEqual(combinedCycleResult([], 950, 5), { cycle: 4, points: 950, medal: 'gold' });
+  // A round played offline and not uploaded yet: this phone knows more.
+  assert.deepEqual(combinedCycleResult(rowsWorth(650), 300, 5), { cycle: 4, points: 650, medal: 'silver' });
+  // Signed out: no server points.
+  assert.deepEqual(combinedCycleResult(rowsWorth(300), null, 5), { cycle: 4, points: 300, medal: 'bronze' });
+});
+
+test('settleQuietly: remember "nothing to show" only when the server has confirmed it', () => {
+  assert.equal(settleQuietly(true, null, false), true);
+  // Signed out, history may still come: check again later.
+  assert.equal(settleQuietly(false, null, false), false);
+  // Something to show is never settled quietly.
+  assert.equal(settleQuietly(true, 'bronze', false), false);
+  assert.equal(settleQuietly(true, null, true), false);
 });

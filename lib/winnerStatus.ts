@@ -1,4 +1,4 @@
-import { cycleInfo, cycleRangeFor } from './cycle';
+import { cycleInfo, cyclePoints, cycleRangeFor } from './cycle';
 import { wonLastCycle } from './cycleResults';
 import { fetchFriends } from './friends';
 import { todayKey } from './streak';
@@ -9,18 +9,18 @@ import { supabase } from './supabase';
 // means rows may be missing, and a wrong winner is worse than none.
 const PAGE_LIMIT = 1000;
 
-// Whether you won the cycle that just ended: the most points among you and
-// your friends (lib/cycleResults.ts, wonLastCycle). Reads only that
-// cycle's days. round_results' RLS only returns your own and your
-// friends' rows, so the id list can't reach anyone else's.
-export async function fetchMyWinnerStatus(userId: string): Promise<{ crowned: boolean }> {
+// The cycle that just ended, as the server has it: whether you won it (the
+// most points among you and your friends, lib/cycleResults.ts,
+// wonLastCycle) and your points in it, from your saved rounds (so a new
+// phone whose history hasn't synced yet still gets the right medal).
+// Reads only that cycle's days. round_results' RLS only returns your own
+// and your friends' rows, so the id list can't reach anyone else's.
+export async function fetchLastCycleStatus(userId: string): Promise<{ crowned: boolean; points: number }> {
   const today = todayKey();
   const lastCycle = cycleInfo(today).cycleNumber - 1;
-  if (lastCycle < 1) return { crowned: false };
+  if (lastCycle < 1) return { crowned: false, points: 0 };
 
   const friendIds = (await fetchFriends(userId)).map((friend) => friend.userId);
-  if (friendIds.length === 0) return { crowned: false };
-
   const { startKey, endKey } = cycleRangeFor(lastCycle);
   const { data, error } = await supabase
     .from('round_results')
@@ -29,7 +29,14 @@ export async function fetchMyWinnerStatus(userId: string): Promise<{ crowned: bo
     .gte('date_key', startKey)
     .lte('date_key', endKey);
   if (error) throw error;
-  if ((data ?? []).length >= PAGE_LIMIT) throw new Error('Too many rounds to read in one request');
+  const rows = data ?? [];
+  if (rows.length >= PAGE_LIMIT) throw new Error('Too many rounds to read in one request');
 
-  return { crowned: wonLastCycle(userId, friendIds, data ?? [], today) };
+  return {
+    crowned: wonLastCycle(userId, friendIds, rows, today),
+    points: cyclePoints(
+      rows.filter((row) => row.user_id === userId),
+      lastCycle
+    ),
+  };
 }

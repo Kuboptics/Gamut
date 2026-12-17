@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react';
 
 import { useBorderPreview } from './borderPreview';
 import { creatorSerial, wornBorderId, type BorderId, type ChosenBorderId, type SavedBorders } from './borders';
+import { useDayKey } from '../hooks/useDayKey';
 import { cycleInfo } from './cycle';
-import { todayKey } from './streak';
 import { supabase } from './supabase';
 import { withTimeout } from './withTimeout';
 
@@ -22,7 +22,29 @@ export type WornBorder = { id: BorderId; lastCycle: number; serial?: number };
 type BorderListener = (userId: string, change: Partial<SavedBorders>) => void;
 const listeners = new Set<BorderListener>();
 function notifyBordersChanged(userId: string, change: Partial<SavedBorders>) {
+  const before = known.get(userId);
+  if (before) known.set(userId, { ...before, ...change });
   for (const listener of listeners) listener(userId, change);
+}
+
+// Every saved border fetched so far this launch, so a screen can draw its
+// avatars' borders on its very first frame when they were fetched along
+// with its data (primeBorders), instead of rows and photos shifting when
+// they arrive a moment later.
+const known = new Map<string, SavedBorders>();
+
+// How long a screen waits for borders alongside its own data.
+const PRIME_TIMEOUT_MS = 4000;
+
+// Fetches these players' borders into `known`, for a screen to await with
+// its own data. Never fails: a slow or failed fetch just leaves the
+// borders to arrive later.
+export async function primeBorders(userIds: string[]): Promise<void> {
+  try {
+    await withTimeout(fetchBorders(userIds), PRIME_TIMEOUT_MS);
+  } catch (error) {
+    console.warn('[borders] prefetch failed', (error as Error)?.message ?? error);
+  }
 }
 
 // The saved borders of each of these players (missing players have none).
@@ -35,6 +57,8 @@ export async function fetchBorders(userIds: string[]): Promise<Record<string, Sa
   for (const row of (data ?? []) as { id: string; border: string | null; winner_cycle: number | null }[]) {
     result[row.id] = { border: row.border, winnerCycle: row.winner_cycle };
   }
+  // Players with no row read back as no border.
+  for (const id of ids) known.set(id, result[id] ?? { border: null, winnerCycle: null });
   return result;
 }
 
@@ -72,7 +96,8 @@ export function useBorderState(
   myUserId: string | null,
   refreshKey?: unknown
 ): { worn: Record<string, WornBorder>; saved: Record<string, SavedBorders> } {
-  const [saved, setSaved] = useState<Record<string, SavedBorders>>({});
+  // Starts from the borders already fetched (see primeBorders).
+  const [saved, setSaved] = useState<Record<string, SavedBorders>>(() => knownBorders(userIds));
   const preview = useBorderPreview();
   const idsKey = Array.from(new Set(userIds.filter(Boolean)))
     .sort()
@@ -111,10 +136,13 @@ export function useBorderState(
     };
   }, [idsKey, refreshKey]);
 
-  const currentCycle = cycleInfo(todayKey()).cycleNumber;
+  // Follows the day, so a Winner border ends with its cycle even while the
+  // app stays open.
+  const currentCycle = cycleInfo(useDayKey()).cycleNumber;
   const worn: Record<string, WornBorder> = {};
-  for (const [id, row] of Object.entries(saved)) {
-    const border = wornBorderId(row, currentCycle);
+  for (const id of userIds) {
+    const row = saved[id] ?? known.get(id);
+    const border = row ? wornBorderId(row, currentCycle) : null;
     if (border) worn[id] = wornAs(border, id, currentCycle);
   }
   if (preview.border && myUserId) {
@@ -132,4 +160,14 @@ export function useBorders(userIds: string[], myUserId: string | null, refreshKe
 function wornAs(border: BorderId, userId: string, currentCycle: number): WornBorder {
   const serial = border === 'creator' ? creatorSerial(userId) : null;
   return { id: border, lastCycle: currentCycle - 1, ...(serial ? { serial } : {}) };
+}
+
+// The borders already fetched for these players.
+function knownBorders(userIds: string[]): Record<string, SavedBorders> {
+  const result: Record<string, SavedBorders> = {};
+  for (const id of userIds) {
+    const row = known.get(id);
+    if (row) result[id] = row;
+  }
+  return result;
 }

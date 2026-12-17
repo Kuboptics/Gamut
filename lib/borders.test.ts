@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   borderLegend,
   creatorSerial,
+  withBoardCrown,
   cycleColors,
   isAchievementBorderId,
   isChosenBorderId,
@@ -76,4 +77,16 @@ test('borderLegend: winner, the cycle, and its dates', () => {
   assert.deepEqual(borderLegend(4), ['WINNER', 'CYCLE 4', '6-15 DEC']);
   // A cycle across two months names both.
   assert.deepEqual(borderLegend(3), ['WINNER', 'CYCLE 3', '26 NOV-5 DEC']);
+});
+
+test('withBoardCrown: a winner the board can see wears Winner before saving it', () => {
+  // Won last cycle (cycle 4) but hasn't opened the app since: Winner anyway.
+  assert.deepEqual(withBoardCrown(null, true, 4), { id: 'winner', lastCycle: 4 });
+  assert.deepEqual(withBoardCrown({ id: 'creator', lastCycle: 4, serial: 1 }, true, 4), { id: 'winner', lastCycle: 4 });
+  // Already wearing it, or not a winner: unchanged.
+  const halo = { id: 'halo' as const, lastCycle: 4 };
+  assert.equal(withBoardCrown(halo, false, 4), halo);
+  assert.equal(withBoardCrown(null, false, 4), null);
+  const winner = { id: 'winner' as const, lastCycle: 4 };
+  assert.equal(withBoardCrown(winner, true, 4), winner);
 });

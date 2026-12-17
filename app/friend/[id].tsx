@@ -22,7 +22,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useAvatarUrls } from '../../lib/avatars';
-import { useBorders, type WornBorder } from '../../lib/borderData';
+import { primeBorders, useBorders, type WornBorder } from '../../lib/borderData';
 import { cycleInfo, cyclePoints } from '../../lib/cycle';
 import { getDailyTarget } from '../../lib/dailyColor';
 import { blockUser, removeFriend } from '../../lib/friends';
@@ -73,8 +73,10 @@ export default function FriendProfileScreen() {
       if (!id) return;
       let cancelled = false;
       setLoadError(false);
-      fetchFriendHistory(id)
-        .then((result) => {
+      // The border loads with the profile, so the page is laid out with it
+      // from the start instead of shifting down when it arrives.
+      Promise.all([fetchFriendHistory(id), primeBorders([id])])
+        .then(([result]) => {
           if (!cancelled) setHistory(result);
         })
         .catch(() => {
