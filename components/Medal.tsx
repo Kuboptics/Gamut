@@ -109,8 +109,8 @@ export function Medal({ badge, size, earned }: MedalProps) {
           strokeLinejoin="round"
         />
         {badge === 'bronze' && <Rust id={id} size={size} />}
-        {badge === 'silver' && <SilverGlint id={id} size={size} />}
-        {badge === 'gold' && <GoldDust id={id} size={size} />}
+        {badge === 'silver' && <SilverBrushed id={id} size={size} />}
+        {badge === 'gold' && <GoldMinted id={id} size={size} />}
         {badge === 'diamond' && <DiamondCut size={size} />}
       </Svg>
       <View style={styles.emblem} pointerEvents="none">
@@ -170,7 +170,7 @@ function Rust({ id, size }: { id: string; size: number }) {
   );
 }
 
-// Small particles (sparkles, dust) only from this size up: on the tiny
+// Fine detail (sparkles, brush lines, beads) only from this size up: on the tiny
 // medals (leaderboard rows, the docked line) they would be noise.
 const PARTICLE_MIN_SIZE = 28;
 // A four-point sparkle in a -1..1 box.
@@ -202,9 +202,13 @@ function hexagonCorners(size: number, scale: number): { x: number; y: number }[]
     });
 }
 
-// Silver is polished: a bright glint runs across its face, and two small
-// twinkles sit off its corners. Drawn in a 100 x 100 box.
-function SilverGlint({ id, size }: { id: string; size: number }) {
+// Silver is brushed: fine lines run across its face, like brushed steel,
+// with one clean reflection across them. No particles: sparkle is the
+// Diamond's. Drawn in a 100 x 100 box; the lines only from 28 pt up (any
+// smaller and they blur into grey).
+const BRUSH_LINES = Array.from({ length: 24 }, (_, index) => 4 + index * 4);
+
+function SilverBrushed({ id, size }: { id: string; size: number }) {
   return (
     <>
       <Defs>
@@ -212,28 +216,43 @@ function SilverGlint({ id, size }: { id: string; size: number }) {
           <Polygon points={hexagonPoints(size, 1)} />
         </ClipPath>
       </Defs>
-      <G transform={`scale(${size / 100})`}>
-        <G clipPath={`url(#hex${id})`}>
-          <Polygon points="58,0 71,0 31,100 18,100" fill="#FFFFFF" opacity={0.24} />
-          <Polygon points="75,0 79,0 39,100 35,100" fill="#FFFFFF" opacity={0.16} />
+      <G clipPath={`url(#hex${id})`}>
+        <G transform={`scale(${size / 100})`}>
+          {size >= PARTICLE_MIN_SIZE &&
+            BRUSH_LINES.map((y, index) => (
+              <Line
+                key={y}
+                x1={0}
+                y1={y}
+                x2={100}
+                y2={y}
+                stroke={index % 2 === 0 ? '#FFFFFF' : '#2B3138'}
+                strokeOpacity={index % 2 === 0 ? 0.16 : 0.12}
+                strokeWidth={0.7}
+              />
+            ))}
+          <Polygon points="0,30 100,22 100,31 0,39" fill="#FFFFFF" opacity={0.22} />
         </G>
-        {size >= PARTICLE_MIN_SIZE && (
-          <>
-            <Sparkle x={88} y={13} r={6} color="#FFFFFF" opacity={0.9} />
-            <Sparkle x={12} y={87} r={3.8} color="#FFFFFF" opacity={0.65} />
-          </>
-        )}
       </G>
     </>
   );
 }
 
-// Gold is rich: a warm shine on the upper left of its face, and specks of
-// gold dust floating off its corners, with one twinkle. Drawn in a
-// 100 x 100 box.
-const GOLD_DUST = '#FFE3A3';
+// Gold is minted: a beaded rim runs round it like the milled edge of an
+// old gold coin, each bead lit on top and shadowed below, with a warm
+// shine on the face. No particles. The beads only from 28 pt up.
+const BEADS_PER_SIDE = 5;
 
-function GoldDust({ id, size }: { id: string; size: number }) {
+function GoldMinted({ id, size }: { id: string; size: number }) {
+  const corners = hexagonCorners(size, 0.86);
+  const beads = corners.flatMap((corner, index) => {
+    const next = corners[(index + 1) % 6];
+    return Array.from({ length: BEADS_PER_SIDE }, (_, step) => {
+      const t = step / BEADS_PER_SIDE;
+      return { x: corner.x + (next.x - corner.x) * t, y: corner.y + (next.y - corner.y) * t };
+    });
+  });
+  const r = size * 0.018;
   return (
     <>
       <Defs>
@@ -241,25 +260,20 @@ function GoldDust({ id, size }: { id: string; size: number }) {
           <Polygon points={hexagonPoints(size, 1)} />
         </ClipPath>
         <RadialGradient id={`shine${id}`} cx="0.36" cy="0.3" r="0.34">
-          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.45} />
+          <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.4} />
           <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
         </RadialGradient>
       </Defs>
       <G clipPath={`url(#hex${id})`}>
         <Polygon points={hexagonPoints(size, 1)} fill={`url(#shine${id})`} />
       </G>
-      {size >= PARTICLE_MIN_SIZE && (
-        <G transform={`scale(${size / 100})`}>
-          <Sparkle x={11} y={12} r={5.5} color="#FFF3C4" />
-          <Circle cx={89} cy={10} r={2.3} fill={GOLD_DUST} />
-          <Circle cx={82} cy={19} r={1.4} fill={GOLD_DUST} opacity={0.8} />
-          <Circle cx={95} cy={24} r={1} fill={GOLD_DUST} opacity={0.7} />
-          <Circle cx={7} cy={79} r={1.9} fill={GOLD_DUST} opacity={0.9} />
-          <Circle cx={15} cy={91} r={1.2} fill={GOLD_DUST} opacity={0.75} />
-          <Circle cx={4} cy={67} r={1} fill={GOLD_DUST} opacity={0.6} />
-          <Circle cx={92} cy={84} r={1.5} fill={GOLD_DUST} opacity={0.8} />
-        </G>
-      )}
+      {size >= PARTICLE_MIN_SIZE &&
+        beads.map((bead, index) => (
+          <G key={index}>
+            <Circle cx={bead.x + r * 0.35} cy={bead.y + r * 0.35} r={r} fill="#7A4A12" opacity={0.6} />
+            <Circle cx={bead.x} cy={bead.y} r={r} fill="#FFE2A6" />
+          </G>
+        ))}
     </>
   );
 }
