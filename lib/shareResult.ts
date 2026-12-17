@@ -1,6 +1,8 @@
+import * as Clipboard from 'expo-clipboard';
 import { Alert, Linking, Share, type View } from 'react-native';
 
 import { META_APP_ID, SHARE_PAGE_URL } from '../constants/links';
+import { STICKER_HEIGHT, STICKER_WIDTH } from '../components/ShareFrames';
 import { storyBackground } from './shareColors';
 
 // Sharing a result: capturing the share card as an image, then handing it
@@ -42,54 +44,77 @@ export function sharePageLink(hex: string, score: number): string {
   return `${SHARE_PAGE_URL}?c=${hex.replace('#', '').toUpperCase()}&s=${score}`;
 }
 
-// The share card as a 1080 x 1920 PNG (an Instagram Story's size).
-async function captureCard(card: View, result: 'tmpfile' | 'base64'): Promise<string | null> {
+// A drawn view (components/ShareFrames.tsx) as a PNG of the given size in
+// pixels. PNG keeps the sticker's see-through margin around the card.
+async function captureView(
+  view: View,
+  result: 'tmpfile' | 'base64',
+  width: number,
+  height: number
+): Promise<string | null> {
   const viewShot = loadViewShot();
   if (!viewShot) return null;
-  return viewShot.captureRef(card, { format: 'png', width: 1080, height: 1920, result });
+  return viewShot.captureRef(view, { format: 'png', width, height, result });
 }
 
-export async function shareToInstagramStory(card: View, hex: string, score: number): Promise<void> {
+// Copies the link to this day's share page, for a Link sticker on the Story.
+export async function copyShareLink(hex: string, score: number): Promise<void> {
+  await Clipboard.setStringAsync(sharePageLink(hex, score));
+}
+
+// Opens Instagram with the card as a sticker on a new Story, over a
+// gradient of the day's color. Resolves true only when Instagram opened,
+// so the caller knows to copy the link when the player comes back.
+export async function shareToInstagramStory(sticker: View, hex: string, score: number): Promise<boolean> {
   const share = loadShare();
   if (!share || !loadViewShot()) {
     needsNewBuild();
-    return;
+    return false;
   }
   if (!META_APP_ID) {
     Alert.alert('Instagram is not set up yet', 'The app needs its Meta app ID before it can post Stories.');
-    return;
+    return false;
   }
   const hasInstagram = await Linking.canOpenURL('instagram-stories://share').catch(() => false);
   if (!hasInstagram) {
     Alert.alert('Instagram is not installed', 'Install Instagram to share your result as a Story.');
-    return;
+    return false;
   }
-  const image = await captureCard(card, 'base64');
-  if (!image) return;
+  // 3 pixels per point, like an iPhone screen, so the card stays sharp
+  // when players enlarge the sticker.
+  const image = await captureView(sticker, 'base64', STICKER_WIDTH * 3, STICKER_HEIGHT * 3);
+  if (!image) return false;
 
   const link = sharePageLink(hex, score);
+  const background = storyBackground(hex);
 
-  // Instagram gives no way for other apps to add a Link sticker or put
-  // a link on the clipboard for one (tested: it ignores linkUrl, and a
-  // link on the clipboard is gone by the time you paste). So the card prints the page address, and the
-  // player can type it into a Link sticker.
+  // Instagram gives no way for other apps to add a Link sticker (tested: it
+  // ignores linkUrl). The sticker itself travels to Instagram through the
+  // iPhone clipboard, which replaces anything copied before. So the card
+  // shows the App Store badge, and the app copies the link when the player
+  // comes back from Instagram (components/ShareActions.tsx), ready to paste
+  // into a Link sticker.
   await share.default.shareSingle({
     social: share.Social.InstagramStories,
     appId: META_APP_ID,
-    backgroundImage: `data:image/png;base64,${image}`,
-    backgroundTopColor: storyBackground(hex).top,
-    backgroundBottomColor: storyBackground(hex).bottom,
+    stickerImage: `data:image/png;base64,${image}`,
+    backgroundTopColor: background.top,
+    backgroundBottomColor: background.bottom,
     // Only honored for apps Instagram has approved; harmless otherwise.
     attributionURL: link,
   });
+  return true;
 }
 
-// The iPhone share sheet (Messages, Save Image, and so on) with the card.
-export async function shareMore(card: View): Promise<void> {
-  const file = await captureCard(card, 'tmpfile').catch(() => null);
+// The iPhone share sheet (Messages, Save Image, and so on) with the card
+// on its 4:5 background, 1080 x 1350 pixels.
+export async function shareMore(sheet: View): Promise<void> {
+  const file = await captureView(sheet, 'tmpfile', 1080, 1350).catch(() => null);
   if (!file) {
     needsNewBuild();
     return;
   }
-  await Share.share({ url: file.startsWith('file://') ? file : `file://${file}` });
+  await Share.share({
+    url: file.startsWith('file://') ? file : `file://${file}`,
+  });
 }
