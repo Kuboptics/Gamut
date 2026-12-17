@@ -148,7 +148,9 @@ function Halo({ size, box }: PartProps) {
           glowStyle,
           {
             experimental_backgroundImage:
-              'radial-gradient(circle closest-side, rgba(217, 190, 126, 0.55) 62%, rgba(179, 148, 79, 0.18) 78%, rgba(179, 148, 79, 0) 100%)',
+              // Clear over the photo (which can be see-through when it shows
+              // initials), then gold just outside it, fading away.
+              'radial-gradient(circle closest-side, rgba(217, 190, 126, 0) 58%, rgba(217, 190, 126, 0.55) 63%, rgba(179, 148, 79, 0.18) 78%, rgba(179, 148, 79, 0) 100%)',
           },
         ]}
       />

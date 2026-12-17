@@ -6,11 +6,18 @@ import { motionDuration, motionEasing } from '../constants/motion';
 import { fonts, type ThemeColors } from '../constants/theme';
 import { useThemedStyles } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
+import type { WinnerBorderId } from '../lib/winnerBorders';
+import { CrownBadge, WinnerBorder } from './WinnerBorder';
 
 // The first letter of each of the first two words of a name.
 export function initialsOf(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);
-  return words.slice(0, 2).map((word) => word[0]?.toUpperCase() ?? '').join('') || '?';
+  return (
+    words
+      .slice(0, 2)
+      .map((word) => word[0]?.toUpperCase() ?? '')
+      .join('') || '?'
+  );
 }
 
 type AvatarProps = {
@@ -20,13 +27,19 @@ type AvatarProps = {
   url?: string | null;
   // A colored ring, used for your own avatar (the day's color).
   ringColor?: string;
+  // A cycle winner's victory border (components/WinnerBorder.tsx), worn
+  // for the cycle after the one they won. Replaces ringColor.
+  border?: { id: WinnerBorderId; wonCycle: number } | null;
+  // Shows the small gold crown on top of the avatar. A border always
+  // brings its crown.
+  crowned?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 // A player's round avatar: their profile photo when they have one,
 // otherwise their initials. The initials stay underneath and the photo
 // fades in over them once it has loaded, so nothing jumps.
-export function Avatar({ name, size, url, ringColor, style }: AvatarProps) {
+export function Avatar({ name, size, url, ringColor, border, crowned, style }: AvatarProps) {
   const styles = useThemedStyles(makeStyles);
   const reducedMotion = useReducedMotion();
   const photoOpacity = useSharedValue(0);
@@ -37,33 +50,38 @@ export function Avatar({ name, size, url, ringColor, style }: AvatarProps) {
     photoOpacity.value = 0;
   }, [url, photoOpacity]);
 
+  // The outer view keeps the avatar's size, so a border (drawn behind,
+  // slightly bigger) and the crown (on top) never move anything around it.
   return (
-    <View
-      style={[
-        styles.circle,
-        { width: size, height: size, borderRadius: size / 2 },
-        ringColor ? { borderColor: ringColor, borderWidth: 1.5 } : null,
-        style,
-      ]}
-    >
-      <Text style={[styles.initials, { fontSize: Math.round(size * 0.34) }]} allowFontScaling={false}>
-        {initialsOf(name)}
-      </Text>
-      {url ? (
-        <Animated.View style={[StyleSheet.absoluteFill, photoStyle]}>
-          <Image
-            key={url}
-            source={{ uri: url }}
-            style={styles.photo}
-            onLoad={() => {
-              photoOpacity.value = reducedMotion
-                ? 1
-                : withTiming(1, { duration: motionDuration.base, easing: motionEasing });
-            }}
-            accessibilityIgnoresInvertColors
-          />
-        </Animated.View>
-      ) : null}
+    <View style={[{ width: size, height: size }, style]}>
+      {border && <WinnerBorder border={border.id} size={size} wonCycle={border.wonCycle} />}
+      <View
+        style={[
+          styles.circle,
+          { width: size, height: size, borderRadius: size / 2 },
+          ringColor && !border ? { borderColor: ringColor, borderWidth: 1.5 } : null,
+        ]}
+      >
+        <Text style={[styles.initials, { fontSize: Math.round(size * 0.34) }]} allowFontScaling={false}>
+          {initialsOf(name)}
+        </Text>
+        {url ? (
+          <Animated.View style={[StyleSheet.absoluteFill, photoStyle]}>
+            <Image
+              key={url}
+              source={{ uri: url }}
+              style={styles.photo}
+              onLoad={() => {
+                photoOpacity.value = reducedMotion
+                  ? 1
+                  : withTiming(1, { duration: motionDuration.base, easing: motionEasing });
+              }}
+              accessibilityIgnoresInvertColors
+            />
+          </Animated.View>
+        ) : null}
+      </View>
+      {(crowned || border) && <CrownBadge size={Math.round(size * 0.28)} />}
     </View>
   );
 }
