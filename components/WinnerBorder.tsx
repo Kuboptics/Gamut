@@ -1,0 +1,367 @@
+import { useEffect } from 'react';
+import { StyleSheet, View } from 'react-native';
+import Animated, {
+  Easing,
+  cancelAnimation,
+  interpolate,
+  useAnimatedProps,
+  useAnimatedStyle,
+  useSharedValue,
+  withRepeat,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
+
+import { darkColors } from '../constants/theme';
+import { useReducedMotion } from '../hooks/useReducedMotion';
+import { cycleColors, type WinnerBorderId } from '../lib/winnerBorders';
+
+// The cycle winner's victory borders and crown (see
+// docs/superpowers/specs/2026-12-17-cycle-winner-crown-design.md).
+//
+// A border is drawn on a layer BEHIND the avatar's round photo, a little
+// bigger than it, so rings sit just outside the photo and glows spread
+// around it, without changing the avatar's own size: rows never shift.
+// Every measurement is designed at an 84 pt avatar and scaled to `size`.
+
+const GOLD = darkColors.medalGold; // #B3944F, the medals' gold
+const GOLD_LIGHT = '#D9BE7E'; // its lit highlight
+
+// Room around the photo for the laurel branches and the glows, as a share
+// of the avatar's size.
+const PAD_RATIO = 0.32;
+
+// The 7-point crown outline used everywhere (same as the mockup), in a
+// 74 x 56 box.
+export const CROWN_PATH = 'M6 46 L4 14 L22 28 L37 6 L52 28 L70 14 L68 46 Z';
+const CROWN_BASE_PATH = 'M8 52 H66';
+
+const AnimatedView = Animated.View;
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+type WinnerBorderProps = {
+  border: WinnerBorderId;
+  // The avatar's diameter in points.
+  size: number;
+  // The cycle that was won, for Spectrum's colors.
+  wonCycle: number;
+};
+
+export function WinnerBorder({ border, size, wonCycle }: WinnerBorderProps) {
+  const pad = Math.round(size * PAD_RATIO);
+  const box = size + pad * 2;
+  return (
+    <View pointerEvents="none" style={[styles.layer, { width: box, height: box, left: -pad, top: -pad }]}>
+      {border === 'gilded' && <Gilded size={size} box={box} />}
+      {border === 'halo' && <Halo size={size} box={box} />}
+      {border === 'spectrum' && <Spectrum size={size} box={box} wonCycle={wonCycle} />}
+      {border === 'laurel' && <Laurel size={size} box={box} />}
+      {border === 'prism' && <Prism size={size} box={box} />}
+    </View>
+  );
+}
+
+type PartProps = { size: number; box: number };
+
+// A looping 0 to 1 clock for the moving borders, still at `still` when the
+// iPhone's Reduce Motion setting is on.
+function useLoop(durationMs: number, still: number, easing = Easing.linear): SharedValue<number> {
+  const reducedMotion = useReducedMotion();
+  const progress = useSharedValue(still);
+  useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(progress);
+      progress.value = still;
+      return;
+    }
+    progress.value = 0;
+    progress.value = withRepeat(withTiming(1, { duration: durationMs, easing }), -1, false);
+    return () => cancelAnimation(progress);
+  }, [reducedMotion, durationMs, still, easing, progress]);
+  return progress;
+}
+
+// Gilded: a solid gold ring with a lit outer edge. Every 4 seconds a
+// glint of light runs once around it, then rests.
+function Gilded({ size, box }: PartProps) {
+  const k = size / 84;
+  const c = box / 2;
+  const r = size / 2 + 1.5 * k;
+  const glintLength = 2 * Math.PI * r * 0.12;
+  // The glint runs during the first 45% of each 4 s loop, then hides.
+  const progress = useLoop(4000, 0.6);
+  const glintStyle = useAnimatedStyle(() => {
+    const p = progress.value;
+    return {
+      opacity: interpolate(p, [0, 0.05, 0.4, 0.45, 1], [0, 1, 1, 0, 0]),
+      transform: [{ rotate: `${interpolate(p, [0, 0.45, 1], [0, 360, 360])}deg` }],
+    };
+  });
+  return (
+    <>
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        <Circle
+          cx={c}
+          cy={c}
+          r={size / 2 + 3.5 * k}
+          stroke="rgba(217, 190, 126, 0.35)"
+          strokeWidth={1 * k}
+          fill="none"
+        />
+        <Circle cx={c} cy={c} r={r} stroke={GOLD} strokeWidth={3 * k} fill="none" />
+      </Svg>
+      <AnimatedView style={[StyleSheet.absoluteFill, glintStyle]}>
+        <Svg width={box} height={box}>
+          <Circle
+            cx={c}
+            cy={c}
+            r={r}
+            stroke="#FFF4D6"
+            strokeWidth={3 * k}
+            strokeLinecap="round"
+            strokeDasharray={[glintLength, 2 * Math.PI * r]}
+            fill="none"
+            transform={`rotate(-90 ${c} ${c})`}
+          />
+        </Svg>
+      </AnimatedView>
+    </>
+  );
+}
+
+// Halo: a thin light-gold ring and a gold glow that slowly breathes in
+// and out, one breath every 3.2 seconds.
+function Halo({ size, box }: PartProps) {
+  const k = size / 84;
+  const c = box / 2;
+  const progress = useLoop(3200, 0.5, Easing.inOut(Easing.sin));
+  const glowStyle = useAnimatedStyle(() => ({
+    // Up and back down within one loop: 0.5, 1, 0.5.
+    opacity: 0.5 + 0.5 * Math.sin(progress.value * Math.PI),
+  }));
+  return (
+    <>
+      <AnimatedView
+        style={[
+          StyleSheet.absoluteFill,
+          glowStyle,
+          {
+            experimental_backgroundImage:
+              'radial-gradient(circle closest-side, rgba(217, 190, 126, 0.55) 62%, rgba(179, 148, 79, 0.18) 78%, rgba(179, 148, 79, 0) 100%)',
+          },
+        ]}
+      />
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        <Circle cx={c} cy={c} r={size / 2 + 0.75 * k} stroke={GOLD_LIGHT} strokeWidth={1.5 * k} fill="none" />
+      </Svg>
+    </>
+  );
+}
+
+// Spectrum: a ring of the ten day colors of the cycle that was won,
+// slowly turning (one turn every 14 seconds), over a soft glow of the
+// same colors.
+function Spectrum({ size, box, wonCycle }: PartProps & { wonCycle: number }) {
+  const k = size / 84;
+  const c = box / 2;
+  const colors = cycleColors(wonCycle);
+  const progress = useLoop(14000, 0);
+  const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.value * 360}deg` }] }));
+  const ring = (r: number, width: number, opacity: number) => {
+    const circumference = 2 * Math.PI * r;
+    const segment = circumference / colors.length;
+    // Each color is one arc of the circle, drawn by showing only a
+    // segment-long dash of a full circle and shifting where it starts.
+    return colors.map((hex, index) => (
+      <Circle
+        key={`${r}-${index}`}
+        cx={c}
+        cy={c}
+        r={r}
+        stroke={hex}
+        strokeOpacity={opacity}
+        strokeWidth={width}
+        strokeDasharray={[segment + 0.5, circumference]}
+        strokeDashoffset={-segment * index}
+        fill="none"
+        transform={`rotate(-90 ${c} ${c})`}
+      />
+    ));
+  };
+  return (
+    <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
+      <Svg width={box} height={box}>
+        {ring(size / 2 + 5 * k, 10 * k, 0.18)}
+        {ring(size / 2 + 2 * k, 4 * k, 1)}
+      </Svg>
+    </AnimatedView>
+  );
+}
+
+// Laurel: fine gold laurel branches rising up both sides from beneath
+// the photo, and a faint gold hairline ring. Still.
+function Laurel({ size, box }: PartProps) {
+  const k = size / 84;
+  const c = box / 2;
+  const r = size / 2 + 7 * k; // the branches' stem, just outside the photo
+  const parts: React.ReactNode[] = [];
+  for (const side of [-1, 1]) {
+    // Angles in degrees from the bottom of the circle, going up each side.
+    const toPoint = (fromBottom: number) => {
+      // 90 degrees is straight down on screen; one side goes clockwise, the
+      // other counterclockwise.
+      const radians = ((90 + side * fromBottom) * Math.PI) / 180;
+      return { x: c + r * Math.cos(radians), y: c + r * Math.sin(radians) };
+    };
+    let stem = '';
+    for (let a = 10; a <= 160; a += 5) {
+      const point = toPoint(a);
+      stem += `${a === 10 ? 'M' : 'L'}${point.x.toFixed(2)} ${point.y.toFixed(2)} `;
+    }
+    parts.push(<Path key={`stem${side}`} d={stem} stroke={GOLD} strokeWidth={1.2 * k} fill="none" />);
+    for (let leaf = 0; leaf < 9; leaf++) {
+      const a = 18 + leaf * 16;
+      const point = toPoint(a);
+      // The direction the stem runs at this point (pointing up the
+      // branch), in degrees, so leaves can grow out on both sides of it.
+      const along = 90 + side * a + side * 90;
+      const scale = 1 - leaf * 0.06;
+      for (const out of [1, -1]) {
+        const angle = along + out * 35 * side + 90;
+        parts.push(
+          <Ellipse
+            key={`leaf${side}-${leaf}-${out}`}
+            cx={0}
+            cy={-5 * k}
+            rx={2.6 * k * scale}
+            ry={6.5 * k * scale}
+            fill="url(#laurelGold)"
+            transform={`translate(${point.x.toFixed(2)} ${point.y.toFixed(2)}) rotate(${angle.toFixed(1)})`}
+          />
+        );
+      }
+    }
+  }
+  return (
+    <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+      <Defs>
+        <LinearGradient id="laurelGold" x1="0" y1="0" x2="0" y2="1">
+          <Stop offset="0" stopColor="#E9D399" />
+          <Stop offset="1" stopColor="#9C7E3E" />
+        </LinearGradient>
+      </Defs>
+      <Circle
+        cx={c}
+        cy={c}
+        r={size / 2 + 0.5 * k}
+        stroke={GOLD_LIGHT}
+        strokeOpacity={0.5}
+        strokeWidth={1 * k}
+        fill="none"
+      />
+      {parts}
+    </Svg>
+  );
+}
+
+// Prism: a white ring with red and blue fringes slipping out on opposite
+// sides, like light split by a camera lens. Still.
+function Prism({ size, box }: PartProps) {
+  const k = size / 84;
+  const c = box / 2;
+  const r = size / 2 + 1.5 * k;
+  return (
+    <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+      <Circle
+        cx={c - 1 * k}
+        cy={c - 0.5 * k}
+        r={r + 1 * k}
+        stroke="rgba(255, 70, 90, 0.55)"
+        strokeWidth={2.5 * k}
+        fill="none"
+      />
+      <Circle
+        cx={c + 1 * k}
+        cy={c + 0.5 * k}
+        r={r + 1 * k}
+        stroke="rgba(60, 170, 255, 0.55)"
+        strokeWidth={2.5 * k}
+        fill="none"
+      />
+      <Circle cx={c} cy={c} r={r} stroke="rgba(255, 255, 255, 0.92)" strokeWidth={2 * k} fill="none" />
+    </Svg>
+  );
+}
+
+// The small gold crown that sits on a winner's avatar, centered on its
+// top edge. `size` is the crown's width.
+export function CrownBadge({ size }: { size: number }) {
+  const height = (size * 56) / 74;
+  return (
+    <View
+      pointerEvents="none"
+      style={[styles.crownBadge, { width: size, height, top: -height * 0.62, marginLeft: -size / 2 }]}
+    >
+      <Svg width={size} height={height} viewBox="0 0 74 56">
+        <Path d={CROWN_PATH} fill={GOLD_LIGHT} stroke={darkColors.background} strokeWidth={4} strokeLinejoin="round" />
+      </Svg>
+    </View>
+  );
+}
+
+// The big crown of the winner moment. `draw` goes 0 to 1 as its outline
+// draws itself; `fill` goes 0 to 1 as the gold fills it in.
+export function GoldCrown({
+  width,
+  draw,
+  fill,
+}: {
+  width: number;
+  draw: SharedValue<number>;
+  fill: SharedValue<number>;
+}) {
+  const height = (width * 56) / 74;
+  // The outline's length in the 74 x 56 box (about 225 for the crown and
+  // 58 for the base line), rounded up so one dash covers all of it.
+  const outlineLength = 290;
+  const outlineProps = useAnimatedProps(() => ({ strokeDashoffset: outlineLength * (1 - draw.value) }));
+  const fillStyle = useAnimatedStyle(() => ({ opacity: fill.value }));
+  return (
+    <View style={{ width, height }}>
+      <AnimatedView style={[StyleSheet.absoluteFill, fillStyle]}>
+        <Svg width={width} height={height} viewBox="0 0 74 56">
+          <Defs>
+            <LinearGradient id="crownGold" x1="0" y1="0" x2="0" y2="1">
+              <Stop offset="0" stopColor="#E4CC92" />
+              <Stop offset="1" stopColor="#9C7E3E" />
+            </LinearGradient>
+          </Defs>
+          <Path d={CROWN_PATH} fill="url(#crownGold)" />
+        </Svg>
+      </AnimatedView>
+      <Svg width={width} height={height} viewBox="0 0 74 56" style={StyleSheet.absoluteFill}>
+        <AnimatedPath
+          d={`${CROWN_PATH} ${CROWN_BASE_PATH}`}
+          stroke={GOLD_LIGHT}
+          strokeWidth={2.2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+          fill="none"
+          strokeDasharray={[outlineLength, outlineLength]}
+          animatedProps={outlineProps}
+        />
+      </Svg>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  layer: {
+    position: 'absolute',
+  },
+  crownBadge: {
+    position: 'absolute',
+    left: '50%',
+  },
+});
