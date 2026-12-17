@@ -85,19 +85,27 @@ export function ShareCard({ hex, colorName, dateKey, scores, photoUris, average,
   return (
     <View style={[styles.card, { experimental_backgroundImage: `${CARD_SHEEN}, ${ambientGlow(hex)}` }]}>
       <View style={styles.header}>
-        <Text style={styles.wordmark}>GAMUT</Text>
-        <Text style={styles.mono}>{shortDate(dateKey)}</Text>
+        <Text allowFontScaling={false} style={styles.wordmark}>
+          GAMUT
+        </Text>
+        <Text allowFontScaling={false} style={styles.mono}>
+          {shortDate(dateKey)}
+        </Text>
       </View>
-      <Text style={styles.slogan}>{SHARE_SLOGAN}</Text>
+      <Text allowFontScaling={false} style={styles.slogan}>
+        {SHARE_SLOGAN}
+      </Text>
 
       {/* Without photos, the color panel takes the photos' space too. */}
       <View style={[styles.glass, !hasPhotos && styles.grow, { experimental_backgroundImage: glassImage(hex) }]}>
         <View style={[styles.swatch, hasPhotos ? styles.swatchWithPhotos : styles.grow, { backgroundColor: hex }]} />
         <View style={styles.caption}>
-          <Text style={styles.colorName} numberOfLines={1}>
+          <Text allowFontScaling={false} style={styles.colorName} numberOfLines={1}>
             {colorName}
           </Text>
-          <Text style={styles.mono}>{hex.toUpperCase()}</Text>
+          <Text allowFontScaling={false} style={styles.mono}>
+            {hex.toUpperCase()}
+          </Text>
         </View>
       </View>
 
@@ -106,7 +114,9 @@ export function ShareCard({ hex, colorName, dateKey, scores, photoUris, average,
           {photoUris.map((uri, index) => (
             <View key={index} style={styles.photoCell}>
               <Image source={{ uri }} style={styles.photo} />
-              <Text style={[styles.mono, styles.photoScore]}>{scores[index] ?? 0}</Text>
+              <Text allowFontScaling={false} style={[styles.mono, styles.photoScore]}>
+                {scores[index] ?? 0}
+              </Text>
               {/* A thin meter as long as the score, in the day's color when
                   the photo passes: the same meter as the day screen's. */}
               <View style={styles.meterTrack}>
@@ -127,19 +137,29 @@ export function ShareCard({ hex, colorName, dateKey, scores, photoUris, average,
 
       <View style={styles.footer}>
         <View style={styles.scoreLine}>
-          <Text style={styles.score}>{average}</Text>
-          <Text style={styles.scoreOutOf}>/100</Text>
+          <Text allowFontScaling={false} style={styles.score}>
+            {average}
+          </Text>
+          <Text allowFontScaling={false} style={styles.scoreOutOf}>
+            /100
+          </Text>
         </View>
         <View style={styles.footerRight}>
           <View style={[styles.pill, passed ? styles.pillPass : styles.pillFail]}>
             <Ionicons name={passed ? 'checkmark' : 'close'} size={12} color={C.textPrimary} />
-            <Text style={styles.pillText}>{passed ? 'Pass' : 'Fail'}</Text>
+            <Text allowFontScaling={false} style={styles.pillText}>
+              {passed ? 'Pass' : 'Fail'}
+            </Text>
           </View>
-          <Text style={styles.mono}>+{points} PTS</Text>
+          <Text allowFontScaling={false} style={styles.mono}>
+            +{points} PTS
+          </Text>
         </View>
       </View>
       <View style={styles.brand}>
-        <Text style={styles.tagline}>{SHARE_TAGLINE}</Text>
+        <Text allowFontScaling={false} style={styles.tagline}>
+          {SHARE_TAGLINE}
+        </Text>
         <AppStoreBadge height={26} />
       </View>
     </View>

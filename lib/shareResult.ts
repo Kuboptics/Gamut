@@ -2,7 +2,6 @@ import * as Clipboard from 'expo-clipboard';
 import { Alert, Linking, Share, type View } from 'react-native';
 
 import { META_APP_ID, SHARE_PAGE_URL } from '../constants/links';
-import { STICKER_HEIGHT, STICKER_WIDTH } from '../components/ShareFrames';
 import { storyBackground } from './shareColors';
 
 // Sharing a result: capturing the share card as an image, then handing it
@@ -44,17 +43,15 @@ export function sharePageLink(hex: string, score: number): string {
   return `${SHARE_PAGE_URL}?c=${hex.replace('#', '').toUpperCase()}&s=${score}`;
 }
 
-// A drawn view (components/ShareFrames.tsx) as a PNG of the given size in
-// pixels. PNG keeps the sticker's see-through margin around the card.
-async function captureView(
-  view: View,
-  result: 'tmpfile' | 'base64',
-  width: number,
-  height: number
-): Promise<string | null> {
+// A drawn view (components/ShareFrames.tsx) as a PNG. With no size
+// given, the picture is the view's own size at the screen's sharpness
+// (3 pixels per point on most iPhones), which keeps the card sharp when
+// players enlarge the sticker. PNG keeps the sticker's see-through room
+// around the card.
+async function captureView(view: View, result: 'tmpfile' | 'base64'): Promise<string | null> {
   const viewShot = loadViewShot();
   if (!viewShot) return null;
-  return viewShot.captureRef(view, { format: 'png', width, height, result });
+  return viewShot.captureRef(view, { format: 'png', result });
 }
 
 // Copies the link to this day's share page, for a Link sticker on the Story.
@@ -80,9 +77,7 @@ export async function shareToInstagramStory(sticker: View, hex: string, score: n
     Alert.alert('Instagram is not installed', 'Install Instagram to share your result as a Story.');
     return false;
   }
-  // 3 pixels per point, like an iPhone screen, so the card stays sharp
-  // when players enlarge the sticker.
-  const image = await captureView(sticker, 'base64', STICKER_WIDTH * 3, STICKER_HEIGHT * 3);
+  const image = await captureView(sticker, 'base64');
   if (!image) return false;
 
   const link = sharePageLink(hex, score);
@@ -107,9 +102,9 @@ export async function shareToInstagramStory(sticker: View, hex: string, score: n
 }
 
 // The iPhone share sheet (Messages, Save Image, and so on) with the card
-// on its 4:5 background, 1080 x 1350 pixels.
+// on its 4:5 background.
 export async function shareMore(sheet: View): Promise<void> {
-  const file = await captureView(sheet, 'tmpfile', 1080, 1350).catch(() => null);
+  const file = await captureView(sheet, 'tmpfile').catch(() => null);
   if (!file) {
     needsNewBuild();
     return;

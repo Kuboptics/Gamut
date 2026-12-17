@@ -2,21 +2,22 @@ import { forwardRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { darkColors } from '../constants/theme';
+import { CARD_SHADOW, STICKER_PADDING } from '../lib/shareLayout';
 import { SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH, ShareCard, ambientGlow, type ShareCardProps } from './ShareCard';
 
 // The two pictures made from the share card (components/ShareCard.tsx).
 // Both are drawn out of sight by components/ShareActions.tsx and captured
 // as images by lib/shareResult.ts.
 
-// Room around the card for its shadow, in points. Instagram sticker
-// images keep their transparency, so this margin is see-through and only
-// the shadow shows in it.
-export const STICKER_MARGIN = 24;
-export const STICKER_WIDTH = SHARE_CARD_WIDTH + 2 * STICKER_MARGIN; // 368
-export const STICKER_HEIGHT = SHARE_CARD_HEIGHT + 2 * STICKER_MARGIN; // 528
+// The sticker picture: the card plus see-through room for its shadow
+// (STICKER_PADDING in lib/shareLayout.ts, which a test checks is enough).
+// Instagram sticker images keep their transparency, so only the shadow
+// shows in that room.
+export const STICKER_WIDTH = SHARE_CARD_WIDTH + 2 * STICKER_PADDING.side; // 384
+export const STICKER_HEIGHT = SHARE_CARD_HEIGHT + STICKER_PADDING.top + STICKER_PADDING.bottom; // 548
 
 // The share sheet picture (Messages, Save Image): 4:5, the shape photo
-// apps show best. Captured at 1080 x 1350.
+// apps show best.
 export const SHEET_WIDTH = 432;
 export const SHEET_HEIGHT = 540;
 
@@ -61,12 +62,14 @@ const styles = StyleSheet.create({
     borderRadius: 28,
     borderCurve: 'continuous',
     // A wide soft shadow below the card plus a tighter one close to it.
-    boxShadow: '0px 18px 36px rgba(0, 0, 0, 0.5), 0px 4px 10px rgba(0, 0, 0, 0.35)',
+    boxShadow: `0px ${CARD_SHADOW.offsetY}px ${CARD_SHADOW.blur}px rgba(0, 0, 0, 0.45), 0px 3px 8px rgba(0, 0, 0, 0.3)`,
   },
   sticker: {
     width: STICKER_WIDTH,
     height: STICKER_HEIGHT,
-    padding: STICKER_MARGIN,
+    paddingTop: STICKER_PADDING.top,
+    paddingHorizontal: STICKER_PADDING.side,
+    paddingBottom: STICKER_PADDING.bottom,
     backgroundColor: 'transparent',
   },
   sheet: {
