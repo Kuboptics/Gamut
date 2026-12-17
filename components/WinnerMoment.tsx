@@ -48,7 +48,7 @@ const CROWN_WIDTH = 168;
 const DRAW_MS = 1000;
 const FILL_AT = 1000;
 const BURST_AT = 1250;
-const BURST_MS = 2600;
+const BURST_MS = 3400;
 const GLINTS_AT = 1400;
 const GLINTS_MS = 1400;
 const COUNT_AT = 1500;
@@ -251,10 +251,7 @@ function MomentContent({
 
 // The points, counting up from 0 and easing out so the last numbers land
 // slowly. Its own small component, so each new number redraws only this
-// line and not the whole moment, and only 20 times a second (plenty for
-// numbers flying past) so it leaves the phone free for the confetti.
-const COUNT_STEP_MS = 50;
-
+// line and not the whole moment.
 function CountUp({ points, startAfterMs, instant }: { points: number; startAfterMs: number; instant: boolean }) {
   const [shown, setShown] = useState(instant ? points : 0);
   useEffect(() => {
@@ -262,18 +259,19 @@ function CountUp({ points, startAfterMs, instant }: { points: number; startAfter
       setShown(points);
       return;
     }
-    let interval: ReturnType<typeof setInterval> | undefined;
+    let frame = 0;
     const timer = setTimeout(() => {
       const start = Date.now();
-      interval = setInterval(() => {
+      const tick = () => {
         const t = Math.min(1, (Date.now() - start) / COUNT_MS);
         setShown(Math.round(points * (1 - Math.pow(1 - t, 3))));
-        if (t >= 1) clearInterval(interval);
-      }, COUNT_STEP_MS);
+        if (t < 1) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
     }, startAfterMs);
     return () => {
       clearTimeout(timer);
-      clearInterval(interval);
+      cancelAnimationFrame(frame);
     };
   }, [points, startAfterMs, instant]);
   return (
@@ -349,16 +347,20 @@ const CONFETTI_COLORS = [CROWN_GOLD.shine, CROWN_GOLD.light, CROWN_GOLD.base, CR
 // Kept modest, and every piece a plain view (no drawing inside), so the
 // burst stays smooth.
 const CONFETTI_COUNT = 24;
-const GRAVITY = 900; // points per second per second
+// Air drag (per second): how fast a piece loses its launch speed. High,
+// like paper, so pieces shoot up, slow almost at once, then float.
+const DRAG = 2.2;
 const BURST_SECONDS = BURST_MS / 1000;
 
 type Piece = {
   kind: 'strip' | 'dot' | 'diamond';
   color: string;
   size: number;
-  // Launch speed in points per second (negative vy is upward).
+  // Launch speed in points per second (negative vy is upward), and the
+  // slow speed it settles into falling at, like paper in air.
   vx: number;
   vy: number;
+  fall: number;
   // Turns per second, and a gentle side-to-side flutter.
   spin: number;
   sway: number;
@@ -375,11 +377,12 @@ function makePieces(): Piece[] {
       kind: kinds[index % kinds.length],
       color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
       size: random(5, 9),
-      vx: random(-220, 220),
-      vy: random(-720, -420),
-      spin: random(-1.5, 1.5),
-      sway: random(4, 14),
-      swaySpeed: random(4, 8),
+      vx: random(-340, 340),
+      vy: random(-880, -520),
+      fall: random(90, 150),
+      spin: random(-0.8, 0.8),
+      sway: random(8, 22),
+      swaySpeed: random(3, 6),
       delay: random(0, 0.12),
     };
   });
@@ -403,14 +406,16 @@ function ConfettiPiece({ piece, burst }: { piece: Piece; burst: SharedValue<numb
   const style = useAnimatedStyle(() => {
     const t = burst.value * BURST_SECONDS - piece.delay;
     if (burst.value <= 0 || t <= 0) return { opacity: 0 };
-    // Thrown up and out, then falling back under gravity, slowed a little
-    // by the air so it drifts rather than drops.
-    const drag = 1 / (1 + t * 0.9);
-    const x = piece.vx * t * drag + Math.sin(t * piece.swaySpeed) * piece.sway;
-    const y = piece.vy * t * drag + 0.5 * GRAVITY * t * t;
+    // Paper in air: the launch speed fades away quickly (`slowed` goes 0
+    // to 1), and the piece settles into a gentle fall while swaying side
+    // to side. Nothing ever moves fast for long, so the eye can follow
+    // every piece instead of seeing it jump between frames.
+    const slowed = 1 - Math.exp(-DRAG * t);
+    const x = (piece.vx * slowed) / DRAG + Math.sin(t * piece.swaySpeed) * piece.sway * slowed;
+    const y = piece.fall * t + ((piece.vy - piece.fall) * slowed) / DRAG;
     const life = t / (BURST_SECONDS - piece.delay);
     return {
-      opacity: life < 0.6 ? 1 : Math.max(0, 1 - (life - 0.6) / 0.4),
+      opacity: life < 0.65 ? 1 : Math.max(0, 1 - (life - 0.65) / 0.35),
       transform: [
         { translateX: x - width / 2 },
         { translateY: y - height / 2 },
