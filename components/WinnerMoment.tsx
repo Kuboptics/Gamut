@@ -21,7 +21,7 @@ import { BorderPickerPage } from './BorderPicker';
 import { FpsMeter } from './FpsMeter';
 import { PressableOpacity } from './PressableOpacity';
 import { PrimaryButton } from './PrimaryButton';
-import { RollingNumber } from './RollingNumber';
+import { CountUpNumber } from './CountUpNumber';
 import { LIQUID_GLASS_AVAILABLE } from './GlassSurface';
 import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
 
@@ -218,9 +218,9 @@ function MomentContent({
           <Text style={styles.kicker} allowFontScaling={false}>
             WINNER · CYCLE {wonCycle}
           </Text>
-          {/* The points roll in like a counter's wheels (no redraws). */}
+          {/* The points count up, counted on the animation thread. */}
           <View style={styles.pointsRow}>
-            <RollingNumber
+            <CountUpNumber
               value={points}
               style={styles.points}
               delayMs={COUNT_AT}
@@ -509,7 +509,7 @@ const styles = StyleSheet.create({
     ...fonts.light,
     fontSize: 56,
     lineHeight: 64,
-    letterSpacing: -1,
+    letterSpacing: -2,
     color: darkColors.textPrimary,
   },
   pointsUnit: {
