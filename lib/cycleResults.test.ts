@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { lastCycleResult, shouldShowCycleResults } from './cycleResults';
+import { lastCycleResult, shouldShowCycleResults, wonLastCycle } from './cycleResults';
 
 // Cycle 4 is 2026-12-06 to 2026-12-15. A played day is worth 50 + its
 // average, so these averages give exact totals.
@@ -33,4 +33,29 @@ test('shouldShowCycleResults: a medal or a crown, once per cycle', () => {
   assert.equal(shouldShowCycleResults(null, false, null, 5), false);
   assert.equal(shouldShowCycleResults('gold', true, 5, 5), false);
   assert.equal(shouldShowCycleResults('gold', false, 4, 5), true);
+});
+
+// Cycle 4 ended on 2026-12-15, so 2026-12-16 is the first day of cycle 5.
+const CYCLE_5_DAY = '2026-12-16';
+function playerRows(userId: string, total: number) {
+  return rowsWorth(total).map((row) => ({ ...row, user_id: userId }));
+}
+
+test('wonLastCycle: the top scorer among you and your friends', () => {
+  const rows = [...playerRows('me', 950), ...playerRows('ana', 600)];
+  assert.equal(wonLastCycle('me', ['ana'], rows, CYCLE_5_DAY), true);
+  assert.equal(wonLastCycle('ana', ['me'], rows, CYCLE_5_DAY), false);
+});
+
+test('wonLastCycle: a tie at the top is a win for each', () => {
+  const rows = [...playerRows('me', 600), ...playerRows('ana', 600)];
+  assert.equal(wonLastCycle('me', ['ana'], rows, CYCLE_5_DAY), true);
+});
+
+test('wonLastCycle: no friends, no win (nobody to top)', () => {
+  assert.equal(wonLastCycle('me', [], playerRows('me', 950), CYCLE_5_DAY), false);
+});
+
+test('wonLastCycle: nobody wins a cycle nobody played', () => {
+  assert.equal(wonLastCycle('me', ['ana'], [], CYCLE_5_DAY), false);
 });

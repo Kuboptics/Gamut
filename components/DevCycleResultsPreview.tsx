@@ -1,8 +1,11 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { darkColors, fonts, spacing, type ThemeColors } from '../constants/theme';
+import { useAuth } from '../context/AuthContext';
 import { useHistory } from '../context/HistoryContext';
+import { cycleResultsSeenKey, historyRows } from '../hooks/useCycleResults';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { BADGE_THRESHOLDS, cycleInfo, type Badge } from '../lib/cycle';
 import { lastCycleResult } from '../lib/cycleResults';
@@ -32,6 +35,8 @@ export function DevCycleResultsPreview() {
   const [medal, setMedal] = useState<Badge | null>('gold');
   const [won, setWon] = useState(true);
   const [momentOpen, setMomentOpen] = useState(false);
+  const { user } = useAuth();
+  const [realReset, setRealReset] = useState(false);
 
   if (!isServedFromDevServer()) return null;
 
@@ -41,13 +46,7 @@ export function DevCycleResultsPreview() {
     ios_backgroundColor: colors.textPrimary + '26',
   };
   // Your real points for last cycle, from the rounds saved on this phone.
-  const rows = Object.entries(history).map(([dateKey, record]) => ({
-    date_key: dateKey,
-    average: record.scores.length
-      ? Math.round(record.scores.reduce((sum, score) => sum + score, 0) / record.scores.length)
-      : 0,
-  }));
-  const real = lastCycleResult(rows, cycleInfo(todayKey()).cycleNumber);
+  const real = lastCycleResult(historyRows(history), cycleInfo(todayKey()).cycleNumber);
   // Points that fit the chosen medal: your real ones if they earn it,
   // otherwise a little over that medal's threshold.
   const threshold = medal ? (BADGE_THRESHOLDS.find((item) => item.badge === medal)?.minPoints ?? 0) : 180;
@@ -79,6 +78,21 @@ export function DevCycleResultsPreview() {
       >
         <Text style={[styles.label, !medal && !won && styles.disabled]}>Play cycle results</Text>
         <Text style={styles.value}>Cycle {real.cycle}</Text>
+      </PressableOpacity>
+
+      {/* The real moment on Today plays once per cycle; this lets it play
+          again (on the next launch), with your real medal and win. */}
+      <PressableOpacity
+        onPress={() => {
+          AsyncStorage.removeItem(cycleResultsSeenKey(user?.id ?? null))
+            .then(() => setRealReset(true))
+            .catch(() => {});
+        }}
+        accessibilityRole="button"
+        style={styles.row}
+      >
+        <Text style={styles.label}>Replay real results</Text>
+        <Text style={styles.value}>{realReset ? 'On next launch' : 'Reset'}</Text>
       </PressableOpacity>
 
       <PressableOpacity

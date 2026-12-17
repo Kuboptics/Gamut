@@ -9,6 +9,7 @@ import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'reac
 
 import { AmbientBackground } from '../../components/AmbientBackground';
 import { AppHeader } from '../../components/AppHeader';
+import { CycleResultsMoment } from '../../components/CycleResultsMoment';
 import { GlassSurface, LIQUID_GLASS_AVAILABLE } from '../../components/GlassSurface';
 import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
@@ -19,6 +20,7 @@ import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../const
 import { useHistory, type DayRecord } from '../../context/HistoryContext';
 import { PASS_THRESHOLD, PHOTOS_PER_ROUND, useRound, type RoundSlots } from '../../context/RoundContext';
 import { useTheme, useThemedStyles } from '../../context/ThemeContext';
+import { useCycleResults } from '../../hooks/useCycleResults';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { useCountdown } from '../../lib/CountdownContext';
 import { formatCountdown } from '../../lib/countdown';
@@ -74,6 +76,9 @@ export default function TodayScreen() {
   // The glow follows the day being shown: today's target, or the
   // submitted record's color (the same color, read from storage).
   const ambientHex = todayRecord ? todayRecord.hex : getDailyTarget().hex;
+  // Once a new cycle starts: your medal for the one that ended, and the
+  // crown if you won it, played once (hooks/useCycleResults.ts).
+  const cycleResults = useCycleResults();
 
   return (
     <View style={styles.screen} {...swipeHandlers}>
@@ -81,6 +86,9 @@ export default function TodayScreen() {
       <AppHeader />
       <UpdateBanner />
       <TabFade>{todayRecord ? <CompletedToday record={todayRecord} /> : <CaptureToday />}</TabFade>
+      {cycleResults.results && (
+        <CycleResultsMoment visible={cycleResults.visible} {...cycleResults.results} onClose={cycleResults.close} />
+      )}
     </View>
   );
 }
@@ -197,14 +205,10 @@ function CaptureToday() {
     if (isRoundComplete) {
       // Submitting is final — there's no more retaking after this, so a
       // brief confirmation gates the one irreversible step in the app.
-      Alert.alert(
-        'Submit round?',
-        "You won't be able to retake any photos after this. Today's result will be final.",
-        [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Submit', style: 'destructive', onPress: () => router.push('/summary') },
-        ]
-      );
+      Alert.alert('Submit round?', "You won't be able to retake any photos after this. Today's result will be final.", [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Submit', style: 'destructive', onPress: () => router.push('/summary') },
+      ]);
       return;
     }
     // The linear shortcut: jump straight to the first slot that isn't
@@ -289,7 +293,9 @@ function CompletedToday({ record }: { record: DayRecord }) {
   }
 
   return (
-    <View style={[styles.body, styles.bodyCompleted, { paddingBottom: spacing.lg + insets.bottom + TAB_BAR_CLEARANCE }]}>
+    <View
+      style={[styles.body, styles.bodyCompleted, { paddingBottom: spacing.lg + insets.bottom + TAB_BAR_CLEARANCE }]}
+    >
       <Animated.View entering={enterFade(EXPOSURE.plate)}>
         <GlassSurface radius={24} style={styles.heroCard}>
           {/* The day's color as a flat swatch, so each photo appears only
@@ -371,273 +377,274 @@ function CompletedToday({ record }: { record: DayRecord }) {
 
 const PLATE_RADIUS = 20;
 
-const makeStyles = (colors: ThemeColors) => StyleSheet.create({
-  // The theme background, with the day's ambient glow drawn on top of it
-  // (AmbientBackground) and everything else above that.
-  screen: {
-    flex: 1,
-    backgroundColor: colors.background,
-  },
-  body: {
-    flex: 1,
-    paddingHorizontal: MARGIN,
-    gap: spacing.xl,
-  },
-  // After the round there's less to show than before it, so the content
-  // sits in the vertical middle instead of leaving an empty band above
-  // the tab bar.
-  bodyCompleted: {
-    gap: 20,
-    justifyContent: 'center',
-  },
-  // The plate and its name: a tighter gap inside the group than the 24
-  // between groups, so they read as one thing.
-  colorGroup: {
-    gap: spacing.lg,
-    marginTop: spacing.sm,
-  },
-  // Wider than tall, like a printed color sample, with soft corners.
-  plate: {
-    aspectRatio: 2.25,
-    borderRadius: PLATE_RADIUS,
-    borderCurve: 'continuous',
-  },
-  nameBlock: {
-    gap: spacing.xs,
-  },
-  colorName: {
-    ...fonts.primary,
-    fontSize: 34,
-    lineHeight: 40,
-    letterSpacing: -0.4,
-    color: colors.textPrimary,
-  },
-  // The hex in Space Mono: the camera-readout detail, the same voice a
-  // camera uses for its exposure numbers.
-  hex: {
-    ...fonts.mono,
-    fontSize: 14,
-    color: colors.textMuted,
-  },
-  countdownRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: spacing.lg,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderColor: colors.textPrimary + '24',
-  },
-  countdownLabelGroup: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.md,
-  },
-  countdownLabel: {
-    ...fonts.primary,
-    fontSize: 15,
-    color: colors.textMuted,
-  },
-  countdownValue: {
-    ...fonts.light,
-    fontSize: 26,
-    letterSpacing: 2,
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  // The slots take whatever height is left between the countdown and the
-  // button, up to a tall portrait pane, and never less than a usable
-  // square-ish tile on short phones. The row owns the height (flex: 1)
-  // and every level inside it stretches to fill it, so the button below
-  // always starts where the slots end. (Sizing each slot from its own
-  // width instead made iOS measure the row as nearly zero high, and the
-  // button drew on top of the slots.)
-  slotRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-    flex: 1,
-    minHeight: 120,
-    // High enough that the slots take the leftover height on big iPhones,
-    // so Start round sits as far from the slots as from the tab bar.
-    maxHeight: 300,
-  },
-  // The after-round frames size themselves from their photos instead.
-  resultRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  slotCell: {
-    flex: 1,
-  },
-  slotPress: {
-    flex: 1,
-  },
-  // The bottom padding lifts the "+" a little above the true middle, into
-  // the space left above the frame number, which reads as centered.
-  slot: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingBottom: spacing.xxl,
-  },
-  slotPhoto: {
-    ...StyleSheet.absoluteFillObject,
-  },
-  photoShade: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: '50%',
-  },
-  slotNumber: {
-    ...fonts.primary,
-    fontSize: 17,
-    color: colors.textPrimary,
-  },
-  slotNumberEmpty: {
-    position: 'absolute',
-    bottom: spacing.lg,
-  },
-  slotNumberOnPhoto: {
-    position: 'absolute',
-    bottom: spacing.md,
-    color: '#F2F0E8',
-    textShadowColor: 'rgba(0, 0, 0, 0.6)',
-    textShadowRadius: 3,
-  },
-  // Nested corners: the photo's radius (12) is the card's (24) minus the
-  // padding between them (12), so the two curves run parallel.
-  heroCard: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-    padding: spacing.md,
-  },
-  heroColor: {
-    width: 128,
-    gap: spacing.xs,
-  },
-  heroSwatch: {
-    width: 128,
-    height: 88,
-    borderRadius: 12,
-    borderCurve: 'continuous',
-    marginBottom: spacing.xs,
-  },
-  heroColorName: {
-    ...fonts.primary,
-    fontSize: 17,
-    color: colors.textPrimary,
-  },
-  heroHex: {
-    ...fonts.mono,
-    fontSize: 12,
-    color: colors.textMuted,
-  },
-  heroScore: {
-    flex: 1,
-    gap: spacing.md,
-  },
-  scoreLine: {
-    flexDirection: 'row',
-    alignItems: 'baseline',
-  },
-  score: {
-    ...fonts.light,
-    fontSize: 60,
-    lineHeight: 66,
-    letterSpacing: -1.5,
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-  scoreOutOf: {
-    ...fonts.light,
-    fontSize: 26,
-    color: colors.textMuted,
-    marginLeft: spacing.xs,
-  },
-  verdictPill: {
-    alignSelf: 'flex-start',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: 999,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
-  },
-  verdictPillPass: {
-    borderColor: colors.positive,
-    backgroundColor: colors.positive + '2E',
-  },
-  verdictPillFail: {
-    borderColor: colors.signal,
-    backgroundColor: colors.signal + '2E',
-  },
-  verdictText: {
-    ...fonts.primaryMedium,
-    fontSize: 17,
-    color: colors.textPrimary,
-  },
-  rule: {
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colors.textPrimary + '24',
-  },
-  resultTile: {
-    padding: spacing.xs,
-    paddingBottom: spacing.md,
-    gap: spacing.sm,
-  },
-  resultPhoto: {
-    width: '100%',
-    aspectRatio: 1.05,
-    borderRadius: 12,
-    borderCurve: 'continuous',
-  },
-  photoScore: {
-    ...fonts.primary,
-    fontSize: 20,
-    color: colors.textPrimary,
-    textAlign: 'center',
-  },
-  meterTrack: {
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: colors.textPrimary + '1F',
-    marginHorizontal: spacing.md,
-    overflow: 'hidden',
-  },
-  meterFill: {
-    height: '100%',
-    borderRadius: 2,
-  },
-  infoBar: {
-    height: 60,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-  },
-  infoBarSplit: {
-    justifyContent: 'space-between',
-  },
-  infoText: {
-    ...fonts.primary,
-    fontSize: 16,
-    color: colors.textPrimary,
-  },
-  infoMuted: {
-    ...fonts.primary,
-    fontSize: 16,
-    color: colors.textMuted,
-  },
-  infoValue: {
-    ...fonts.primary,
-    fontSize: 20,
-    letterSpacing: 1.5,
-    color: colors.textPrimary,
-    fontVariant: ['tabular-nums'],
-  },
-});
+const makeStyles = (colors: ThemeColors) =>
+  StyleSheet.create({
+    // The theme background, with the day's ambient glow drawn on top of it
+    // (AmbientBackground) and everything else above that.
+    screen: {
+      flex: 1,
+      backgroundColor: colors.background,
+    },
+    body: {
+      flex: 1,
+      paddingHorizontal: MARGIN,
+      gap: spacing.xl,
+    },
+    // After the round there's less to show than before it, so the content
+    // sits in the vertical middle instead of leaving an empty band above
+    // the tab bar.
+    bodyCompleted: {
+      gap: 20,
+      justifyContent: 'center',
+    },
+    // The plate and its name: a tighter gap inside the group than the 24
+    // between groups, so they read as one thing.
+    colorGroup: {
+      gap: spacing.lg,
+      marginTop: spacing.sm,
+    },
+    // Wider than tall, like a printed color sample, with soft corners.
+    plate: {
+      aspectRatio: 2.25,
+      borderRadius: PLATE_RADIUS,
+      borderCurve: 'continuous',
+    },
+    nameBlock: {
+      gap: spacing.xs,
+    },
+    colorName: {
+      ...fonts.primary,
+      fontSize: 34,
+      lineHeight: 40,
+      letterSpacing: -0.4,
+      color: colors.textPrimary,
+    },
+    // The hex in Space Mono: the camera-readout detail, the same voice a
+    // camera uses for its exposure numbers.
+    hex: {
+      ...fonts.mono,
+      fontSize: 14,
+      color: colors.textMuted,
+    },
+    countdownRow: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      paddingVertical: spacing.lg,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.textPrimary + '24',
+    },
+    countdownLabelGroup: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.md,
+    },
+    countdownLabel: {
+      ...fonts.primary,
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    countdownValue: {
+      ...fonts.light,
+      fontSize: 26,
+      letterSpacing: 2,
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    // The slots take whatever height is left between the countdown and the
+    // button, up to a tall portrait pane, and never less than a usable
+    // square-ish tile on short phones. The row owns the height (flex: 1)
+    // and every level inside it stretches to fill it, so the button below
+    // always starts where the slots end. (Sizing each slot from its own
+    // width instead made iOS measure the row as nearly zero high, and the
+    // button drew on top of the slots.)
+    slotRow: {
+      flexDirection: 'row',
+      gap: spacing.md,
+      flex: 1,
+      minHeight: 120,
+      // High enough that the slots take the leftover height on big iPhones,
+      // so Start round sits as far from the slots as from the tab bar.
+      maxHeight: 300,
+    },
+    // The after-round frames size themselves from their photos instead.
+    resultRow: {
+      flexDirection: 'row',
+      gap: spacing.md,
+    },
+    slotCell: {
+      flex: 1,
+    },
+    slotPress: {
+      flex: 1,
+    },
+    // The bottom padding lifts the "+" a little above the true middle, into
+    // the space left above the frame number, which reads as centered.
+    slot: {
+      flex: 1,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingBottom: spacing.xxl,
+    },
+    slotPhoto: {
+      ...StyleSheet.absoluteFillObject,
+    },
+    photoShade: {
+      position: 'absolute',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      height: '50%',
+    },
+    slotNumber: {
+      ...fonts.primary,
+      fontSize: 17,
+      color: colors.textPrimary,
+    },
+    slotNumberEmpty: {
+      position: 'absolute',
+      bottom: spacing.lg,
+    },
+    slotNumberOnPhoto: {
+      position: 'absolute',
+      bottom: spacing.md,
+      color: '#F2F0E8',
+      textShadowColor: 'rgba(0, 0, 0, 0.6)',
+      textShadowRadius: 3,
+    },
+    // Nested corners: the photo's radius (12) is the card's (24) minus the
+    // padding between them (12), so the two curves run parallel.
+    heroCard: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.lg,
+      padding: spacing.md,
+    },
+    heroColor: {
+      width: 128,
+      gap: spacing.xs,
+    },
+    heroSwatch: {
+      width: 128,
+      height: 88,
+      borderRadius: 12,
+      borderCurve: 'continuous',
+      marginBottom: spacing.xs,
+    },
+    heroColorName: {
+      ...fonts.primary,
+      fontSize: 17,
+      color: colors.textPrimary,
+    },
+    heroHex: {
+      ...fonts.mono,
+      fontSize: 12,
+      color: colors.textMuted,
+    },
+    heroScore: {
+      flex: 1,
+      gap: spacing.md,
+    },
+    scoreLine: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+    },
+    score: {
+      ...fonts.light,
+      fontSize: 60,
+      lineHeight: 66,
+      letterSpacing: -1.5,
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+    scoreOutOf: {
+      ...fonts.light,
+      fontSize: 26,
+      color: colors.textMuted,
+      marginLeft: spacing.xs,
+    },
+    verdictPill: {
+      alignSelf: 'flex-start',
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: spacing.sm,
+      borderWidth: 1,
+      borderRadius: 999,
+      paddingHorizontal: spacing.lg,
+      paddingVertical: spacing.sm,
+    },
+    verdictPillPass: {
+      borderColor: colors.positive,
+      backgroundColor: colors.positive + '2E',
+    },
+    verdictPillFail: {
+      borderColor: colors.signal,
+      backgroundColor: colors.signal + '2E',
+    },
+    verdictText: {
+      ...fonts.primaryMedium,
+      fontSize: 17,
+      color: colors.textPrimary,
+    },
+    rule: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: colors.textPrimary + '24',
+    },
+    resultTile: {
+      padding: spacing.xs,
+      paddingBottom: spacing.md,
+      gap: spacing.sm,
+    },
+    resultPhoto: {
+      width: '100%',
+      aspectRatio: 1.05,
+      borderRadius: 12,
+      borderCurve: 'continuous',
+    },
+    photoScore: {
+      ...fonts.primary,
+      fontSize: 20,
+      color: colors.textPrimary,
+      textAlign: 'center',
+    },
+    meterTrack: {
+      height: 4,
+      borderRadius: 2,
+      backgroundColor: colors.textPrimary + '1F',
+      marginHorizontal: spacing.md,
+      overflow: 'hidden',
+    },
+    meterFill: {
+      height: '100%',
+      borderRadius: 2,
+    },
+    infoBar: {
+      height: 60,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: spacing.md,
+      paddingHorizontal: spacing.lg,
+    },
+    infoBarSplit: {
+      justifyContent: 'space-between',
+    },
+    infoText: {
+      ...fonts.primary,
+      fontSize: 16,
+      color: colors.textPrimary,
+    },
+    infoMuted: {
+      ...fonts.primary,
+      fontSize: 16,
+      color: colors.textMuted,
+    },
+    infoValue: {
+      ...fonts.primary,
+      fontSize: 20,
+      letterSpacing: 1.5,
+      color: colors.textPrimary,
+      fontVariant: ['tabular-nums'],
+    },
+  });

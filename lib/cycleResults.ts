@@ -4,6 +4,7 @@
 // Kept free of React so they can be unit-tested.
 
 import { badgeForPoints, cyclePoints, type Badge } from './cycle';
+import { crownedUserIds, type PointsRow } from './leaderboardRanking';
 
 // Your points and medal in the cycle before `currentCycle`, from your
 // played days (each row a date and that day's average score).
@@ -26,4 +27,22 @@ export function shouldShowCycleResults(
   currentCycle: number
 ): boolean {
   return (medal !== null || crowned) && seenCycle !== currentCycle;
+}
+
+// Whether you won the cycle before `today`'s: the most points among you
+// and your friends, ties included (the same rule as the leaderboard's
+// crown, crownedUserIds). With no friends there is nobody to top, so no
+// win. `rows` are everyone's played days, each with its player.
+export function wonLastCycle(
+  userId: string,
+  friendIds: string[],
+  rows: (PointsRow & { user_id: string })[],
+  today: string
+): boolean {
+  if (friendIds.length === 0) return false;
+  const rowsByUserId = new Map<string, PointsRow[]>();
+  for (const row of rows) {
+    rowsByUserId.set(row.user_id, [...(rowsByUserId.get(row.user_id) ?? []), row]);
+  }
+  return crownedUserIds([userId, ...friendIds], rowsByUserId, today).has(userId);
 }
