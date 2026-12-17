@@ -7,7 +7,7 @@ import { fonts, type ThemeColors } from '../constants/theme';
 import { useThemedStyles } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { WinnerBorderId } from '../lib/winnerBorders';
-import { CrownBadge, WinnerBorder } from './WinnerBorder';
+import { WinnerBorder } from './WinnerBorder';
 
 // The first letter of each of the first two words of a name.
 export function initialsOf(name: string): string {
@@ -30,16 +30,13 @@ type AvatarProps = {
   // A cycle winner's victory border (components/WinnerBorder.tsx), worn
   // for the cycle after the one they won. Replaces ringColor.
   border?: { id: WinnerBorderId; wonCycle: number } | null;
-  // Shows the small gold crown on top of the avatar. A border always
-  // brings its crown.
-  crowned?: boolean;
   style?: StyleProp<ViewStyle>;
 };
 
 // A player's round avatar: their profile photo when they have one,
 // otherwise their initials. The initials stay underneath and the photo
 // fades in over them once it has loaded, so nothing jumps.
-export function Avatar({ name, size, url, ringColor, border, crowned, style }: AvatarProps) {
+export function Avatar({ name, size, url, ringColor, border, style }: AvatarProps) {
   const styles = useThemedStyles(makeStyles);
   const reducedMotion = useReducedMotion();
   const photoOpacity = useSharedValue(0);
@@ -51,7 +48,7 @@ export function Avatar({ name, size, url, ringColor, border, crowned, style }: A
   }, [url, photoOpacity]);
 
   // The outer view keeps the avatar's size, so a border (drawn behind,
-  // slightly bigger) and the crown (on top) never move anything around it.
+  // slightly bigger) never moves anything around it.
   return (
     <View style={[{ width: size, height: size }, style]}>
       {border && <WinnerBorder border={border.id} size={size} wonCycle={border.wonCycle} />}
@@ -81,7 +78,6 @@ export function Avatar({ name, size, url, ringColor, border, crowned, style }: A
           </Animated.View>
         ) : null}
       </View>
-      {(crowned || border) && <CrownBadge size={Math.round(size * 0.3)} avatarSize={size} />}
     </View>
   );
 }

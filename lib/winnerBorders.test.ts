@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { activeBorder, cycleColors, defaultBorderFor } from './winnerBorders';
+import { activeBorder, borderLegend, cycleColors, defaultBorderFor } from './winnerBorders';
 
 test('activeBorder: only a valid border saved for the current cycle shows', () => {
   assert.equal(activeBorder({ border: 'halo', cycle: 5 }, 5), 'halo');
@@ -29,4 +29,10 @@ test('cycleColors: the ten day colors of a cycle, in order', () => {
     '#C073D0',
     '#CBBA56',
   ]);
+});
+
+test('borderLegend: winner, the cycle, and its dates', () => {
+  assert.deepEqual(borderLegend(4), ['WINNER', 'CYCLE 4', '6-15 DEC']);
+  // A cycle across two months names both.
+  assert.deepEqual(borderLegend(3), ['WINNER', 'CYCLE 3', '26 NOV-5 DEC']);
 });

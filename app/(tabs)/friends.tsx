@@ -451,10 +451,8 @@ function RollCallRow({
   const isCurrent = view === 'current';
   const points = isCurrent ? entry.cyclePoints : entry.lastCyclePoints;
   const medal: Badge | null = isCurrent ? entry.badgeSoFar : badgeForPoints(entry.lastCyclePoints, lastCycle);
-  // The crown marks last cycle's winner, on their avatar: whoever this
-  // board crowns, and anyone wearing a winner's border (it always comes
-  // with its crown). See docs/superpowers/specs/2026-12-17-cycle-winner-crown-design.md.
-  const showCrown = entry.hasCrown || border !== null;
+  // Last cycle's winners wear their winner's border on their avatar (see
+  // docs/superpowers/specs/2026-12-17-cycle-winner-crown-design.md).
 
   return (
     <View
@@ -469,7 +467,7 @@ function RollCallRow({
         style={styles.rowMain}
         onPress={onOpenProfile}
         onLongPress={onLongPress}
-        accessibilityLabel={`${showCrown ? 'Crowned, ' : ''}rank ${rank}, ${name}, ${formatPoints(points)} points${
+        accessibilityLabel={`${border !== null ? 'Winner, ' : ''}rank ${rank}, ${name}, ${formatPoints(points)} points${
           isCurrent ? `, ${entry.streak} day streak` : ''
         }`}
       >
@@ -485,7 +483,6 @@ function RollCallRow({
           url={avatarUrl}
           ringColor={isYou ? dayHex : undefined}
           border={border}
-          crowned={showCrown}
         />
 
         <View style={styles.identity}>

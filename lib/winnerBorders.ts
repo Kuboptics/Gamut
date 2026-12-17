@@ -52,6 +52,23 @@ export function cycleColors(cycleNumber: number): string[] {
   return colors;
 }
 
+// The words engraved around a large avatar's border: WINNER, the cycle
+// that was won, and its dates ("6-15 DEC", or "26 NOV-5 DEC" across two
+// months).
+const MONTHS = ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'];
+
+export function borderLegend(wonCycle: number): string[] {
+  const { startKey, endKey } = cycleRangeFor(wonCycle);
+  // Keys are "YYYY-MM-DD".
+  const [startMonth, startDay] = [Number(startKey.slice(5, 7)), Number(startKey.slice(8, 10))];
+  const [endMonth, endDay] = [Number(endKey.slice(5, 7)), Number(endKey.slice(8, 10))];
+  const dates =
+    startMonth === endMonth
+      ? `${startDay}-${endDay} ${MONTHS[endMonth - 1]}`
+      : `${startDay} ${MONTHS[startMonth - 1]}-${endDay} ${MONTHS[endMonth - 1]}`;
+  return ['WINNER', `CYCLE ${wonCycle}`, dates];
+}
+
 // Moves `day` forward one day and returns its "YYYY-MM-DD" key.
 function nextKey(day: Date): string {
   day.setUTCDate(day.getUTCDate() + 1);

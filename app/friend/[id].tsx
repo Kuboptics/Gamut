@@ -244,7 +244,7 @@ function ProfileBody({
           disabled={!avatarUrl}
           accessibilityRole={avatarUrl ? 'button' : undefined}
           accessibilityLabel={avatarUrl ? 'View profile photo' : undefined}
-          // A winner's border and crown reach above the photo; leave room
+          // A winner's border and its inscription reach above the photo; leave room
           // so the top of the screen doesn't cut them off.
           style={[styles.avatar, border && styles.avatarWithBorder]}
         >

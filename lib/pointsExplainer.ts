@@ -53,7 +53,7 @@ export const SETTINGS_POINTS_AND_BADGES_BODY =
   `Points reset every ${CYCLE_DAYS} days. ` +
   `Reach ${BADGE_LADDER.map((rung) => rung.threshold).join(', ')} points for ` +
   `${BADGE_LADDER.map((rung) => rung.name).join(', ')}. ` +
-  'The friend with the most points wears the crown next cycle.';
+  "The friend with the most points wears a winner's border next cycle.";
 
 // Kept short on purpose: one idea per section, plain words, and every
 // number taken from lib/cycle.ts.
@@ -76,7 +76,7 @@ export const POINTS_EXPLAINER_SECTIONS: readonly { title: string; body: string }
   },
   {
     title: CROWN_SECTION_TITLE,
-    body: 'The friend with the most points wears the crown next cycle.',
+    body: "The friend with the most points wears a winner's border next cycle.",
   },
   {
     title: STREAK_SECTION_TITLE,
