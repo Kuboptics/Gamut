@@ -5,15 +5,30 @@
 import { cycleRangeFor } from './cycle';
 import { getDailyTargetForKey } from './dailyColor';
 
-// Every border, in the order the borders grid in Settings shows them.
+// Every border, in the order the borders list in Settings shows them.
 // Winner is worn by a cycle's winner during the next cycle, never chosen;
-// the other five are unlocked for good by playing (lib/achievements.ts)
-// and chosen by the player. Their exact words are what profiles.border
+// the next five are unlocked for good by playing (lib/achievements.ts);
+// Creator belongs to the two people who made Gamut. All but Winner are
+// chosen by the player, and their exact words are what profiles.border
 // stores.
-export const BORDERS = ['winner', 'halo', 'laurel', 'spectrum', 'gold', 'diamond'] as const;
+export const BORDERS = ['winner', 'halo', 'laurel', 'spectrum', 'gold', 'diamond', 'creator'] as const;
 export type BorderId = (typeof BORDERS)[number];
 export const ACHIEVEMENT_BORDERS = ['halo', 'laurel', 'spectrum', 'gold', 'diamond'] as const;
 export type AchievementBorderId = (typeof ACHIEVEMENT_BORDERS)[number];
+// The borders a player can choose to wear.
+export type ChosenBorderId = AchievementBorderId | 'creator';
+
+// The creators of Gamut, Hadrien and Faith: the only players the Creator
+// border unlocks for. The database refuses it for anyone else
+// (supabase/migrations/20261217130000_creator_border.sql, same ids).
+export const CREATOR_IDS: readonly string[] = [
+  '3415dcd5-d3ff-4310-9fe1-d66ec697963c', // Hadrien
+  'e1b6c177-6fb9-4966-b104-e5fbef6be7a3', // Faith
+];
+
+export function isCreator(userId: string | null | undefined): boolean {
+  return !!userId && CREATOR_IDS.includes(userId);
+}
 
 // The names shown under each border.
 export const BORDER_NAMES: Record<BorderId, string> = {
@@ -23,10 +38,15 @@ export const BORDER_NAMES: Record<BorderId, string> = {
   spectrum: 'Spectrum',
   gold: 'Gold',
   diamond: 'Diamond',
+  creator: 'Creator',
 };
 
 export function isAchievementBorderId(value: unknown): value is AchievementBorderId {
   return typeof value === 'string' && (ACHIEVEMENT_BORDERS as readonly string[]).includes(value);
+}
+
+export function isChosenBorderId(value: unknown): value is ChosenBorderId {
+  return value === 'creator' || isAchievementBorderId(value);
 }
 
 // The two profile columns: the border the player chose (border), and the
@@ -39,7 +59,7 @@ export type SavedBorders = { border: string | null; winnerCycle: number | null }
 // word (say, from a newer app version) is ignored rather than drawn wrong.
 export function wornBorderId(saved: SavedBorders, currentCycle: number): BorderId | null {
   if (saved.winnerCycle === currentCycle) return 'winner';
-  return isAchievementBorderId(saved.border) ? saved.border : null;
+  return isChosenBorderId(saved.border) ? saved.border : null;
 }
 
 // The day colors of a cycle, first day first, for the Spectrum border.

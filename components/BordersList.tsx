@@ -8,7 +8,13 @@ import { motionEasing, motionReduceMotion } from '../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import type { Achievement } from '../lib/achievements';
-import { ACHIEVEMENT_BORDERS, BORDER_NAMES, type AchievementBorderId, type BorderId } from '../lib/borders';
+import {
+  ACHIEVEMENT_BORDERS,
+  BORDER_NAMES,
+  type AchievementBorderId,
+  type BorderId,
+  type ChosenBorderId,
+} from '../lib/borders';
 import { Avatar } from './Avatar';
 import { GlassSurface } from './GlassSurface';
 import { PressableOpacity } from './PressableOpacity';
@@ -22,7 +28,8 @@ import { PressableOpacity } from './PressableOpacity';
 // right a check for the one you wear or a lock. Tapping a row shows that
 // border on the large photo above (components/ProfilePhotoModal.tsx);
 // tapping an unlocked one also wears it. A border unlocked since you last
-// looked says "New", once.
+// looked says "New", once. Creator sits apart in its own card at the end:
+// locked for everyone but the two people who made Gamut.
 
 // A row of the list: a border, or none.
 export type BorderChoice = BorderId | 'none';
@@ -49,7 +56,9 @@ export function borderDetails(
   progress: Record<AchievementBorderId, Achievement>,
   unlockAll: boolean,
   winnerNow: boolean,
-  lastCycle: number
+  lastCycle: number,
+  // Whether you are one of Gamut's creators (lib/borders.ts, isCreator).
+  creator: boolean
 ): BorderDetails {
   if (choice === 'none') {
     return { title: 'None', description: 'Just your photo', locked: false, progress: null };
@@ -59,6 +68,14 @@ export function borderDetails(
       title: BORDER_NAMES.winner,
       description: winnerNow ? `Yours all of Cycle ${lastCycle + 1}` : 'Top your friends in a cycle',
       locked: !winnerNow,
+      progress: null,
+    };
+  }
+  if (choice === 'creator') {
+    return {
+      title: BORDER_NAMES.creator,
+      description: creator ? 'You made Gamut' : "Reserved for Gamut's creators",
+      locked: !creator,
       progress: null,
     };
   }
@@ -80,10 +97,12 @@ type BordersListProps = {
   // Whether you wear the Winner border this cycle.
   winnerNow: boolean;
   // The border you chose (worn whenever Winner isn't), or null for none.
-  chosen: AchievementBorderId | null;
+  chosen: ChosenBorderId | null;
   progress: Record<AchievementBorderId, Achievement>;
-  // Development only: every border shows as unlocked.
+  // Development only: every border shows as unlocked (not Creator).
   unlockAll: boolean;
+  // Whether you are one of Gamut's creators.
+  creator: boolean;
   // The row shown on the large photo.
   focused: BorderChoice;
   onPress: (choice: BorderChoice) => void;
@@ -97,6 +116,7 @@ export function BordersList({
   chosen,
   progress,
   unlockAll,
+  creator,
   focused,
   onPress,
 }: BordersListProps) {
@@ -104,6 +124,20 @@ export function BordersList({
   const fresh = useNewUnlocks(ACHIEVEMENT_BORDERS.filter((id) => progress[id].unlocked));
   const wearing: BorderChoice = winnerNow ? 'winner' : (chosen ?? 'none');
   const rows: BorderChoice[] = ['winner', ...ACHIEVEMENT_BORDERS, 'none'];
+  const row = (choice: BorderChoice) => (
+    <Row
+      name={name}
+      url={url}
+      choice={choice}
+      lastCycle={lastCycle}
+      details={borderDetails(choice, progress, unlockAll, winnerNow, lastCycle, creator)}
+      wearing={wearing === choice}
+      next={winnerNow && chosen !== null && choice === chosen}
+      focused={focused === choice}
+      fresh={choice !== 'winner' && choice !== 'none' && choice !== 'creator' && fresh.has(choice)}
+      onPress={() => onPress(choice)}
+    />
+  );
 
   return (
     <View style={styles.wrap}>
@@ -116,20 +150,13 @@ export function BordersList({
         {rows.map((choice, index) => (
           <View key={choice}>
             {index > 0 && <View style={styles.divider} />}
-            <Row
-              name={name}
-              url={url}
-              choice={choice}
-              lastCycle={lastCycle}
-              details={borderDetails(choice, progress, unlockAll, winnerNow, lastCycle)}
-              wearing={wearing === choice}
-              next={winnerNow && chosen !== null && choice === chosen}
-              focused={focused === choice}
-              fresh={choice !== 'winner' && choice !== 'none' && fresh.has(choice)}
-              onPress={() => onPress(choice)}
-            />
+            {row(choice)}
           </View>
         ))}
+      </GlassSurface>
+      {/* Apart from the rest: not earned by playing. */}
+      <GlassSurface radius={20} style={styles.card}>
+        {row('creator')}
       </GlassSurface>
     </View>
   );
@@ -277,7 +304,7 @@ function useNewUnlocks(unlocked: AchievementBorderId[]): Set<string> {
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
     wrap: {
-      gap: spacing.sm,
+      gap: spacing.md,
     },
     note: {
       ...fonts.primary,

@@ -12,7 +12,7 @@ import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { useModalContent } from '../hooks/useModalContent';
 import type { Achievement } from '../lib/achievements';
 import type { WornBorder } from '../lib/borderData';
-import { ACHIEVEMENT_BORDERS, type AchievementBorderId } from '../lib/borders';
+import { ACHIEVEMENT_BORDERS, type AchievementBorderId, type ChosenBorderId } from '../lib/borders';
 import { getDailyTarget } from '../lib/dailyColor';
 import { AmbientBackground } from './AmbientBackground';
 import { Avatar } from './Avatar';
@@ -47,12 +47,14 @@ type ProfilePhotoModalProps = {
     // Whether you wear the Winner border this cycle.
     winnerNow: boolean;
     // The border you chose, as saved on your profile, or null for none.
-    chosen: AchievementBorderId | null;
+    chosen: ChosenBorderId | null;
     progress: Record<AchievementBorderId, Achievement>;
-    // Development only: every border shows as unlocked.
+    // Development only: every border shows as unlocked (not Creator).
     unlockAll: boolean;
+    // Whether you are one of Gamut's creators (the Creator border).
+    creator: boolean;
     // Saves a new choice; throws if it couldn't.
-    onChoose: (border: AchievementBorderId | null) => Promise<void>;
+    onChoose: (border: ChosenBorderId | null) => Promise<void>;
   };
 };
 
@@ -122,12 +124,12 @@ function ProfilePage({
   const { setOverlayOpen } = useOverlay();
   const [todayHex] = useState(() => getDailyTarget().hex);
   const photoRoom = Math.round(PHOTO_SIZE * BORDER_PAD_RATIO);
-  const { lastCycle, winnerNow, progress, unlockAll, onChoose } = borders;
+  const { lastCycle, winnerNow, progress, unlockAll, creator, onChoose } = borders;
 
   // The row shown on the large photo: the border you wear, to start with.
   const [focused, setFocused] = useState<BorderChoice>(() => border?.id ?? 'none');
   // A choice just tapped, shown as worn before the save comes back.
-  const [optimistic, setOptimistic] = useState<{ value: AchievementBorderId | null } | null>(null);
+  const [optimistic, setOptimistic] = useState<{ value: ChosenBorderId | null } | null>(null);
   const chosen = optimistic ? optimistic.value : borders.chosen;
   const [borderError, setBorderError] = useState<string | null>(null);
   // Saves run one after another, so quick taps land in the order made.
@@ -144,7 +146,7 @@ function ProfilePage({
     Haptics.selectionAsync().catch(() => {});
     setFocused(choice);
     if (choice === 'winner') return;
-    if (borderDetails(choice, progress, unlockAll, winnerNow, lastCycle).locked) return;
+    if (borderDetails(choice, progress, unlockAll, winnerNow, lastCycle, creator).locked) return;
     const value = choice === 'none' ? null : choice;
     if (value === chosen) return;
     setOptimistic({ value });
@@ -270,6 +272,7 @@ function ProfilePage({
           chosen={chosen}
           progress={progress}
           unlockAll={unlockAll}
+          creator={creator}
           focused={focused}
           onPress={pressBorder}
         />

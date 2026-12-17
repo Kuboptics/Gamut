@@ -45,7 +45,7 @@ import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
 import { achievements, playedDays } from '../../lib/achievements';
 import { saveChosenBorder, useBorderState } from '../../lib/borderData';
 import { useBorderPreview } from '../../lib/borderPreview';
-import { isAchievementBorderId } from '../../lib/borders';
+import { isChosenBorderId, isCreator } from '../../lib/borders';
 import { cycleInfo } from '../../lib/cycle';
 import { todayKey } from '../../lib/streak';
 import { getSaveToLibrary, setSaveToLibrary } from '../../lib/cameraPrefs';
@@ -199,7 +199,7 @@ export default function SettingsScreen() {
   const borderPreview = useBorderPreview();
   const currentCycle = cycleInfo(todayKey()).cycleNumber;
   const mySaved = userId ? mySavedBorders[userId] : undefined;
-  const chosenBorder = isAchievementBorderId(mySaved?.border) ? mySaved.border : null;
+  const chosenBorder = isChosenBorderId(mySaved?.border) ? mySaved.border : null;
 
   // Seeds the field with the current name (creating a profile with a
   // sensible default if this account somehow doesn't have one yet — e.g.
@@ -837,6 +837,7 @@ export default function SettingsScreen() {
           chosen: chosenBorder,
           progress: borderProgress,
           unlockAll: borderPreview.unlockAll,
+          creator: isCreator(userId),
           onChoose: (border) => (userId ? saveChosenBorder(userId, border) : Promise.resolve()),
         }}
       />

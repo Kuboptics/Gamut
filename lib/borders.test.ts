@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { borderLegend, cycleColors, isAchievementBorderId, wornBorderId } from './borders';
+import { borderLegend, cycleColors, isAchievementBorderId, isChosenBorderId, isCreator, wornBorderId } from './borders';
 
 test('wornBorderId: Winner during the cycle after the win, else the chosen border', () => {
   // Won cycle 4, so wears Winner all of cycle 5, over their chosen border.
@@ -14,6 +14,24 @@ test('wornBorderId: Winner during the cycle after the win, else the chosen borde
   assert.equal(wornBorderId({ border: 'bezel', winnerCycle: null }, 5), null);
   // Winner can never be chosen as a lasting border.
   assert.equal(wornBorderId({ border: 'winner', winnerCycle: null }, 5), null);
+});
+
+test('Creator: worn like a chosen border, but never an achievement', () => {
+  assert.equal(wornBorderId({ border: 'creator', winnerCycle: null }, 5), 'creator');
+  // Winning still shows Winner over it for a cycle.
+  assert.equal(wornBorderId({ border: 'creator', winnerCycle: 5 }, 5), 'winner');
+  assert.equal(isChosenBorderId('creator'), true);
+  assert.equal(isChosenBorderId('winner'), false);
+  assert.equal(isAchievementBorderId('creator'), false);
+});
+
+test('isCreator: only Hadrien and Faith', () => {
+  assert.equal(isCreator('3415dcd5-d3ff-4310-9fe1-d66ec697963c'), true);
+  assert.equal(isCreator('e1b6c177-6fb9-4966-b104-e5fbef6be7a3'), true);
+  // A test account of Hadrien's is not a creator.
+  assert.equal(isCreator('7a646233-68c8-4b73-8680-88bc661360c0'), false);
+  assert.equal(isCreator(null), false);
+  assert.equal(isCreator(''), false);
 });
 
 test('isAchievementBorderId: only the five borders unlocked by playing', () => {

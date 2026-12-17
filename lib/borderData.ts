@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import { useBorderPreview } from './borderPreview';
-import { wornBorderId, type AchievementBorderId, type BorderId, type SavedBorders } from './borders';
+import { wornBorderId, type BorderId, type ChosenBorderId, type SavedBorders } from './borders';
 import { cycleInfo } from './cycle';
 import { todayKey } from './streak';
 import { supabase } from './supabase';
@@ -51,7 +51,7 @@ async function saveMyBorders(userId: string, change: { border?: string | null; w
 }
 
 // The border you chose to wear (null for none).
-export function saveChosenBorder(userId: string, border: AchievementBorderId | null): Promise<void> {
+export function saveChosenBorder(userId: string, border: ChosenBorderId | null): Promise<void> {
   return saveMyBorders(userId, { border });
 }
 

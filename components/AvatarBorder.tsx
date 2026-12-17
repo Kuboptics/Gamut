@@ -142,6 +142,7 @@ export function AvatarBorder({ border, size, lastCycle, still = false }: AvatarB
       {border === 'spectrum' && <Spectrum {...look} />}
       {border === 'gold' && <GoldMedal {...look} />}
       {border === 'diamond' && <Diamond {...look} />}
+      {border === 'creator' && <Creator {...look} />}
     </View>
   );
 }
@@ -905,6 +906,119 @@ function Diamond({ size, box, k, light }: LookProps) {
       ))}
     </>
   );
+}
+
+// ---------- Creator ----------
+
+// For the two people who made Gamut: the bezel of a measuring instrument.
+// A ring of black chrome (the only border with no metal color, like the
+// app's own monochrome frame), fine white calibration ticks around it
+// that light up as the light passes, and one red dot, the app's signal
+// red, riding the ring with the light. Large avatars carry CREATOR along
+// the bottom, where the ticks make way for it.
+const CREATOR_CHROME: Metal = {
+  shine: '#FFFFFF',
+  light: '#A3A3A3',
+  base: '#3A3A3A',
+  deep: '#161616',
+  shadow: '#050505',
+};
+const SIGNAL_RED = '#D71921';
+// The arc the inscription takes at the bottom, in degrees either side.
+const CREATOR_ARC = 34;
+
+function Creator({ size, box, k, light, inscribed }: LookProps) {
+  const c = box / 2;
+  const ringR = size / 2 + 1.6 * k;
+  const tickFrom = size / 2 + 4.6 * k;
+  const legendR = size / 2 + 8.4 * k;
+  const fontSize = legendFontSize(k);
+
+  const { ticks, letters } = useMemo(() => {
+    // Fewer ticks on small avatars, where 60 would blur into a grey band.
+    const count = size >= 60 ? 60 : 36;
+    const major = count / 12;
+    const base: ReactNode[] = [];
+    const lit: LitPart[] = [];
+    for (let index = 0; index < count; index++) {
+      const at = (index * 360) / count;
+      // Room for the inscription at the bottom.
+      if (inscribed && Math.abs(at - 180) < CREATOR_ARC) continue;
+      const long = index % major === 0;
+      const from = pointAt(c, tickFrom, at);
+      const to = pointAt(c, tickFrom + (long ? 5 : 2.6) * k, at);
+      const d = `M${from.x.toFixed(2)} ${from.y.toFixed(2)} L${to.x.toFixed(2)} ${to.y.toFixed(2)}`;
+      const width = Math.max(0.5, (long ? 1 : 0.6) * k);
+      base.push(<Path key={index} d={d} stroke="#FFFFFF" strokeOpacity={long ? 0.55 : 0.3} strokeWidth={width} />);
+      lit.push({ at, node: <Path key={index} d={d} stroke="#FFFFFF" strokeWidth={width} /> });
+    }
+    const glyphs = inscribed ? glyphsOnArc('CREATOR', 180 - CREATOR_ARC + 6, 180 + CREATOR_ARC - 6, true) : [];
+    return {
+      ticks: { base, lit },
+      letters: inscribed
+        ? {
+            base: glyphNodes(glyphs, c, legendR, fontSize, '#B5B5B5', 'b'),
+            lit: glyphNodes(glyphs, c, legendR, fontSize, '#FFFFFF', 'l'),
+          }
+        : null,
+    };
+  }, [size, inscribed, c, tickFrom, legendR, fontSize, k]);
+
+  return (
+    <>
+      <LitRing box={box} r={ringR} width={2.4 * k} light={light} metal={CREATOR_CHROME} />
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        {ticks.base}
+        {letters?.base.map((part) => part.node)}
+      </Svg>
+      <LitSectors box={box} parts={ticks.lit} light={light} sharp={6} max={1} />
+      {letters && <LitSectors box={box} parts={letters.lit} light={light} sharp={4} max={1} />}
+      <SignalDot box={box} r={ringR} k={k} light={light} />
+    </>
+  );
+}
+
+// The red dot riding the ring at the light, with a soft red glow.
+function SignalDot({ box, r, k, light }: { box: number; r: number; k: number; light: Light }) {
+  const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${light.angle.value}deg` }] }));
+  const dot = Math.max(3, 3.4 * k);
+  const glow = dot * 2.6;
+  const c = box / 2;
+  const parts = (
+    <>
+      <View
+        style={[
+          styles.part,
+          {
+            width: glow,
+            height: glow,
+            borderRadius: glow / 2,
+            left: c - glow / 2,
+            top: c - r - glow / 2,
+            backgroundColor: SIGNAL_RED,
+            opacity: 0.22,
+          },
+        ]}
+      />
+      <View
+        style={[
+          styles.part,
+          {
+            width: dot,
+            height: dot,
+            borderRadius: dot / 2,
+            left: c - dot / 2,
+            top: c - r - dot / 2,
+            backgroundColor: SIGNAL_RED,
+          },
+        ]}
+      />
+    </>
+  );
+  if (light.still) {
+    return <View style={[StyleSheet.absoluteFill, { transform: [{ rotate: `${REST_ANGLE}deg` }] }]}>{parts}</View>;
+  }
+  return <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>{parts}</AnimatedView>;
 }
 
 // ---------- The big crown ----------
