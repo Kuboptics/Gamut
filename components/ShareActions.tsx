@@ -9,6 +9,7 @@ import { useHistory } from '../context/HistoryContext';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { nameColor } from '../lib/colorName';
 import { pointsForDay } from '../lib/cycle';
+import { shouldCopyOnReturn } from '../lib/shareAutoCopy';
 import { copyShareLink, shareMore, shareToInstagramStory } from '../lib/shareResult';
 import { GlassSurface } from './GlassSurface';
 import { PressableOpacity } from './PressableOpacity';
@@ -52,7 +53,9 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
   // Set once Instagram opened with the Story: the link is copied when the
   // player comes back to Gamut. It can't be copied before, because
   // handing the sticker to Instagram replaces whatever is on the clipboard.
-  const copyWhenBack = useRef(false);
+  // Holds when that happened (Date.now()), or null when there is nothing
+  // to copy; lib/shareAutoCopy.ts decides whether a return still counts.
+  const storySharedAt = useRef<number | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 0 shows "Link", 1 shows the green "Copied"; in between, the two
   // buttons cross-fade. Reanimated skips the fade when the iPhone's
@@ -95,9 +98,10 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
   const hex = record?.hex;
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || !copyWhenBack.current || !hex) return;
-      copyWhenBack.current = false;
-      copyLink(hex, average);
+      if (state !== 'active' || !hex) return;
+      const copyNow = shouldCopyOnReturn(storySharedAt.current, Date.now());
+      storySharedAt.current = null; // Only the first return counts.
+      if (copyNow) copyLink(hex, average);
     });
     return () => subscription.remove();
   }, [hex, average]);
@@ -137,7 +141,7 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
           onPress={() =>
             run(stickerRef.current, async (sticker) => {
               const opened = await shareToInstagramStory(sticker, record.hex, average);
-              if (opened) copyWhenBack.current = true;
+              if (opened) storySharedAt.current = Date.now();
             })
           }
           accessibilityRole="button"
