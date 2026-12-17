@@ -54,13 +54,7 @@ export function Avatar({ name, size, url, ringColor, border, borderStill, style 
   return (
     <View style={[{ width: size, height: size }, style]}>
       {border && <AvatarBorder border={border.id} size={size} lastCycle={border.lastCycle} still={borderStill} />}
-      <View
-        style={[
-          styles.circle,
-          { width: size, height: size, borderRadius: size / 2 },
-          ringColor && !border ? { borderColor: ringColor, borderWidth: 1.5 } : null,
-        ]}
-      >
+      <View style={[styles.circle, { width: size, height: size, borderRadius: size / 2 }]}>
         <Text style={[styles.initials, { fontSize: Math.round(size * 0.34) }]} allowFontScaling={false}>
           {initialsOf(name)}
         </Text>
@@ -79,6 +73,18 @@ export function Avatar({ name, size, url, ringColor, border, borderStill, style 
             />
           </Animated.View>
         ) : null}
+        {/* The edge, drawn over the photo rather than around it, so the
+            photo fills the circle right to its rim: a hairline that keeps
+            the circle visible where a dark photo meets the black
+            background, or the colored ring when there is one. */}
+        <View
+          pointerEvents="none"
+          style={[
+            StyleSheet.absoluteFill,
+            { borderRadius: size / 2 },
+            ringColor && !border ? { borderColor: ringColor, borderWidth: 1.5 } : styles.edge,
+          ]}
+        />
       </View>
     </View>
   );
@@ -91,11 +97,10 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       overflow: 'hidden',
       backgroundColor: colors.textPrimary + '14',
-      // A hairline edge, a little brighter than the app's dividers, so the
-      // circle still reads where a photo's dark edge meets the black
-      // background.
-      borderWidth: 1,
-      borderColor: colors.textPrimary + '38',
+    },
+    edge: {
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: colors.textPrimary + '33',
     },
     initials: {
       ...fonts.primaryMedium,
