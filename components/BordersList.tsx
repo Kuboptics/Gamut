@@ -10,25 +10,28 @@ import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import type { Achievement } from '../lib/achievements';
 import { ACHIEVEMENT_BORDERS, BORDER_NAMES, type AchievementBorderId, type BorderId } from '../lib/borders';
 import { Avatar } from './Avatar';
-import { BORDER_PAD_RATIO } from './AvatarBorder';
+import { GlassSurface } from './GlassSurface';
 import { PressableOpacity } from './PressableOpacity';
 
-// Every border, one row each, in the profile sheet (Settings, tap your
-// photo). See docs/superpowers/specs/2026-12-17-border-collection-design.md.
+// Every border, one row each, in one glass card like Settings' own lists,
+// in the profile sheet (Settings, tap your photo). See
+// docs/superpowers/specs/2026-12-17-border-collection-design.md.
 //
-// Each row: a small preview on your photo, the border's name, what it
-// takes in a sentence, a progress bar while it is locked, and on the right
-// a check for the one you wear or a lock. Tapping a row shows that border
-// on the large photo above (components/ProfilePhotoModal.tsx); tapping an unlocked
-// one also wears it. A border unlocked since you last looked says "New",
-// once.
+// Each row: a small still preview on your photo, the border's name, what
+// it takes in one line, a progress bar while it is locked, and on the
+// right a check for the one you wear or a lock. Tapping a row shows that
+// border on the large photo above (components/ProfilePhotoModal.tsx);
+// tapping an unlocked one also wears it. A border unlocked since you last
+// looked says "New", once.
 
 // A row of the list: a border, or none.
 export type BorderChoice = BorderId | 'none';
 
-const PREVIEW_SIZE = 36;
-// The preview's box, with room for the border reaching outside the photo.
-const PREVIEW_BOX = PREVIEW_SIZE + Math.round(PREVIEW_SIZE * BORDER_PAD_RATIO) * 2;
+const PREVIEW_SIZE = 40;
+// The preview's column: wide enough for the border reaching outside the
+// photo, so the text lines up the same on every row.
+const PREVIEW_COLUMN = 56;
+const ROW_PADDING = spacing.lg;
 // Which unlocked borders you have already seen here, on this phone.
 const SEEN_KEY = 'gamut.bordersSeen';
 
@@ -54,9 +57,7 @@ export function borderDetails(
   if (choice === 'winner') {
     return {
       title: BORDER_NAMES.winner,
-      description: winnerNow
-        ? `Yours all of Cycle ${lastCycle + 1}`
-        : 'Finish a cycle with the most points among your friends',
+      description: winnerNow ? `Yours all of Cycle ${lastCycle + 1}` : 'Top your friends in a cycle',
       locked: !winnerNow,
       progress: null,
     };
@@ -105,34 +106,36 @@ export function BordersList({
   const rows: BorderChoice[] = ['winner', ...ACHIEVEMENT_BORDERS, 'none'];
 
   return (
-    <View style={styles.list}>
+    <View style={styles.wrap}>
       {winnerNow && chosen && (
         <Text style={styles.note}>
           {BORDER_NAMES[chosen]} comes back when Cycle {lastCycle + 1} ends.
         </Text>
       )}
-      {rows.map((choice, index) => (
-        <Row
-          key={choice}
-          name={name}
-          url={url}
-          choice={choice}
-          lastCycle={lastCycle}
-          details={borderDetails(choice, progress, unlockAll, winnerNow, lastCycle)}
-          wearing={wearing === choice}
-          // Chosen, but waiting for the Winner border to end.
-          next={winnerNow && chosen !== null && choice === chosen}
-          focused={focused === choice}
-          fresh={choice !== 'winner' && choice !== 'none' && fresh.has(choice)}
-          last={index === rows.length - 1}
-          onPress={() => onPress(choice)}
-        />
-      ))}
+      <GlassSurface radius={20} style={styles.card}>
+        {rows.map((choice, index) => (
+          <View key={choice}>
+            {index > 0 && <View style={styles.divider} />}
+            <Row
+              name={name}
+              url={url}
+              choice={choice}
+              lastCycle={lastCycle}
+              details={borderDetails(choice, progress, unlockAll, winnerNow, lastCycle)}
+              wearing={wearing === choice}
+              next={winnerNow && chosen !== null && choice === chosen}
+              focused={focused === choice}
+              fresh={choice !== 'winner' && choice !== 'none' && fresh.has(choice)}
+              onPress={() => onPress(choice)}
+            />
+          </View>
+        ))}
+      </GlassSurface>
     </View>
   );
 }
 
-const fade = (duration: number) => FadeIn.duration(duration).easing(motionEasing).reduceMotion(motionReduceMotion);
+const fadeIn = (duration: number) => FadeIn.duration(duration).easing(motionEasing).reduceMotion(motionReduceMotion);
 const fadeOut = (duration: number) => FadeOut.duration(duration).easing(motionEasing).reduceMotion(motionReduceMotion);
 
 function Row({
@@ -145,7 +148,6 @@ function Row({
   next,
   focused,
   fresh,
-  last,
   onPress,
 }: {
   name: string;
@@ -157,7 +159,6 @@ function Row({
   next: boolean;
   focused: boolean;
   fresh: boolean;
-  last: boolean;
   onPress: () => void;
 }) {
   const styles = useThemedStyles(makeStyles);
@@ -180,7 +181,7 @@ function Row({
     >
       {/* The row shown on the large photo sits on a soft highlight that
           fades in and out as you move between rows. */}
-      {focused && <Animated.View entering={fade(180)} exiting={fadeOut(180)} style={styles.focus} />}
+      {focused && <Animated.View entering={fadeIn(180)} exiting={fadeOut(180)} style={styles.focus} />}
 
       <View style={[styles.preview, locked && styles.locked]}>
         <Avatar
@@ -192,38 +193,56 @@ function Row({
         />
       </View>
 
-      <View style={[styles.text, !last && styles.divider]}>
+      <View style={styles.text}>
         <View style={styles.titleRow}>
-          <Text style={[styles.title, locked && styles.titleLocked]} numberOfLines={1}>
+          <Text style={[styles.title, locked && styles.muted]} numberOfLines={1}>
             {title}
           </Text>
-          {fresh && <Text style={styles.fresh}>New</Text>}
+          {fresh && (
+            <View style={styles.freshPill}>
+              <Text style={styles.freshText}>New</Text>
+            </View>
+          )}
         </View>
-        <Text style={styles.description}>{description}</Text>
+        <Text style={styles.description} numberOfLines={1}>
+          {description}
+        </Text>
         {progress && <ProgressBar current={progress.current} goal={progress.goal} />}
       </View>
 
-      <View style={[styles.state, !last && styles.divider]}>
+      <View style={styles.accessory}>
         {wearing ? (
           // Moves to the row you pick with a short fade and scale.
           <Animated.View
             key="wearing"
             entering={ZoomIn.duration(220).easing(motionEasing).reduceMotion(motionReduceMotion)}
             exiting={fadeOut(120)}
-            style={styles.wearing}
+            style={styles.check}
           >
-            <Ionicons name="checkmark" size={16} color={colors.textPrimary} />
-            <Text style={styles.wearingText}>Wearing</Text>
+            <Ionicons name="checkmark" size={15} color={colors.background} />
           </Animated.View>
         ) : next ? (
-          <Animated.View key="next" entering={fade(180)}>
-            <Text style={styles.nextText}>Next</Text>
-          </Animated.View>
+          <Text style={styles.next}>Next</Text>
         ) : locked ? (
-          <Ionicons name="lock-closed" size={14} color={colors.textMuted} />
+          <Ionicons name="lock-closed" size={15} color={colors.textMuted} />
         ) : null}
       </View>
     </PressableOpacity>
+  );
+}
+
+// A thin bar of how far along a locked border is, with the count.
+function ProgressBar({ current, goal }: { current: number; goal: number }) {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.progressRow}>
+      <View style={styles.track}>
+        <View style={[styles.fill, { width: `${(current / goal) * 100}%` }]} />
+      </View>
+      <Text style={styles.count}>
+        {current}/{goal}
+      </Text>
+    </View>
   );
 }
 
@@ -255,50 +274,45 @@ function useNewUnlocks(unlocked: AchievementBorderId[]): Set<string> {
   return fresh;
 }
 
-// A thin bar of how far along a locked border is. Exported for the large
-// photo's caption.
-export function ProgressBar({ current, goal }: { current: number; goal: number }) {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.progressRow}>
-      <View style={styles.track}>
-        <View style={[styles.fill, { width: `${(current / goal) * 100}%` }]} />
-      </View>
-      <Text style={styles.count}>
-        {current} / {goal}
-      </Text>
-    </View>
-  );
-}
-
 const makeStyles = (colors: ThemeColors) =>
   StyleSheet.create({
-    list: {
-      marginHorizontal: -spacing.sm,
+    wrap: {
+      gap: spacing.sm,
     },
     note: {
       ...fonts.primary,
-      fontSize: 14,
+      fontSize: 13,
       color: colors.textMuted,
-      paddingHorizontal: spacing.sm,
-      marginBottom: spacing.sm,
+      paddingHorizontal: spacing.xs,
+    },
+    card: {
+      paddingVertical: spacing.xs,
     },
     row: {
       flexDirection: 'row',
-      alignItems: 'stretch',
-      paddingLeft: spacing.sm,
+      alignItems: 'center',
+      minHeight: 76,
+      paddingHorizontal: ROW_PADDING,
+      paddingVertical: spacing.md,
+      gap: spacing.md,
     },
     focus: {
       ...StyleSheet.absoluteFillObject,
+      marginHorizontal: spacing.xs,
       borderRadius: 14,
       borderCurve: 'continuous',
       backgroundColor: colors.textPrimary + '12',
     },
+    // The dividers start where the text does, like iOS lists.
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      marginLeft: ROW_PADDING + PREVIEW_COLUMN + spacing.md,
+      backgroundColor: colors.textPrimary + '1F',
+    },
     preview: {
-      width: PREVIEW_BOX,
+      width: PREVIEW_COLUMN,
       alignItems: 'center',
       justifyContent: 'center',
-      marginRight: spacing.xs,
     },
     locked: {
       opacity: 0.4,
@@ -306,12 +320,7 @@ const makeStyles = (colors: ThemeColors) =>
     text: {
       flex: 1,
       justifyContent: 'center',
-      paddingVertical: spacing.md,
-      gap: 2,
-    },
-    divider: {
-      borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: colors.textPrimary + '14',
+      gap: 3,
     },
     titleRow: {
       flexDirection: 'row',
@@ -319,38 +328,38 @@ const makeStyles = (colors: ThemeColors) =>
       gap: spacing.sm,
     },
     title: {
-      ...fonts.primaryMedium,
+      ...fonts.primary,
       fontSize: 16,
       color: colors.textPrimary,
     },
-    titleLocked: {
+    muted: {
       color: colors.textMuted,
     },
-    fresh: {
+    freshPill: {
+      paddingHorizontal: 6,
+      paddingVertical: 1,
+      borderRadius: 6,
+      backgroundColor: colors.textPrimary,
+    },
+    freshText: {
       ...fonts.primaryMedium,
       fontSize: 11,
       color: colors.background,
-      backgroundColor: colors.textPrimary,
-      paddingHorizontal: 6,
-      paddingVertical: 1,
-      borderRadius: 8,
-      overflow: 'hidden',
     },
     description: {
       ...fonts.primary,
       fontSize: 13,
-      lineHeight: 18,
       color: colors.textMuted,
     },
     progressRow: {
       flexDirection: 'row',
       alignItems: 'center',
       gap: spacing.sm,
-      marginTop: spacing.xs,
+      marginTop: 3,
     },
     track: {
       flex: 1,
-      maxWidth: 160,
+      maxWidth: 120,
       height: 3,
       borderRadius: 1.5,
       backgroundColor: colors.textPrimary + '1F',
@@ -366,25 +375,24 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 11,
       color: colors.textMuted,
     },
-    state: {
-      width: 92,
+    // A fixed column on the right, so the text never shifts when the
+    // check moves.
+    accessory: {
+      width: 28,
       alignItems: 'flex-end',
       justifyContent: 'center',
-      paddingRight: spacing.sm,
     },
-    wearing: {
-      flexDirection: 'row',
+    check: {
+      width: 22,
+      height: 22,
+      borderRadius: 11,
       alignItems: 'center',
-      gap: 4,
+      justifyContent: 'center',
+      backgroundColor: colors.textPrimary,
     },
-    wearingText: {
-      ...fonts.primaryMedium,
-      fontSize: 13,
-      color: colors.textPrimary,
-    },
-    nextText: {
+    next: {
       ...fonts.primary,
-      fontSize: 13,
+      fontSize: 12,
       color: colors.textMuted,
     },
   });

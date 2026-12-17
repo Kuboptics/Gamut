@@ -12,12 +12,12 @@ import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { useModalContent } from '../hooks/useModalContent';
 import type { Achievement } from '../lib/achievements';
 import type { WornBorder } from '../lib/borderData';
-import type { AchievementBorderId } from '../lib/borders';
+import { ACHIEVEMENT_BORDERS, type AchievementBorderId } from '../lib/borders';
 import { getDailyTarget } from '../lib/dailyColor';
 import { AmbientBackground } from './AmbientBackground';
 import { Avatar } from './Avatar';
 import { AvatarBorder, BORDER_PAD_RATIO } from './AvatarBorder';
-import { borderDetails, BordersList, ProgressBar, type BorderChoice } from './BordersList';
+import { borderDetails, BordersList, type BorderChoice } from './BordersList';
 import { GlassSurface } from './GlassSurface';
 import { PressableOpacity } from './PressableOpacity';
 
@@ -147,7 +147,7 @@ function ProfilePage({
   // may be the preview border), or the row you tapped.
   const shownBorder: WornBorder | null =
     focused === 'none' ? null : focused === border?.id ? border : { id: focused, lastCycle };
-  const details = borderDetails(focused, progress, unlockAll, winnerNow, lastCycle);
+  const unlockedCount = ACHIEVEMENT_BORDERS.filter((id) => unlockAll || progress[id].unlocked).length;
 
   return (
     <View style={styles.screen}>
@@ -169,7 +169,7 @@ function ProfilePage({
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + spacing.xl }]}
         showsVerticalScrollIndicator={false}
       >
-        <View style={[styles.photoBlock, { paddingTop: photoRoom }]}>
+        <View style={[styles.photoBlock, { paddingVertical: photoRoom }]}>
           <View style={styles.photo}>
             {/* Each border fades out as the next fades in over it. */}
             {shownBorder && (
@@ -190,18 +190,6 @@ function ProfilePage({
               </View>
             )}
           </View>
-
-          {/* The shown border's name and what it takes. */}
-          <Animated.View key={focused} entering={fadeIn} style={[styles.caption, { marginTop: photoRoom }]}>
-            <View style={styles.captionTitleRow}>
-              {details.locked && <Ionicons name="lock-closed" size={13} color={colors.textMuted} />}
-              <Text style={styles.captionTitle}>{details.title}</Text>
-            </View>
-            <Text style={styles.captionText}>
-              {details.locked ? `Locked · ${details.description}` : details.description}
-            </Text>
-            {details.progress && <ProgressBar current={details.progress.current} goal={details.progress.goal} />}
-          </Animated.View>
         </View>
 
         <View style={styles.actionRow}>
@@ -242,8 +230,12 @@ function ProfilePage({
           ) : null}
         </View>
 
-        <View style={styles.divider} />
-        <Text style={styles.sectionTitle}>Borders</Text>
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionLabel}>Borders</Text>
+          <Text style={styles.sectionCount}>
+            {unlockedCount} of {ACHIEVEMENT_BORDERS.length} unlocked
+          </Text>
+        </View>
         {borderError && <Text style={styles.error}>{borderError}</Text>}
         <BordersList
           name={name || 'Player'}
@@ -304,28 +296,6 @@ const makeStyles = (colors: ThemeColors) =>
       width: PHOTO_SIZE,
       height: PHOTO_SIZE,
     },
-    caption: {
-      alignItems: 'center',
-      gap: spacing.xs,
-      minHeight: 72,
-    },
-    captionTitleRow: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      gap: 6,
-    },
-    captionTitle: {
-      ...fonts.primaryMedium,
-      fontSize: 20,
-      color: colors.textPrimary,
-    },
-    captionText: {
-      ...fonts.primary,
-      fontSize: 14,
-      lineHeight: 20,
-      color: colors.textMuted,
-      textAlign: 'center',
-    },
     photoFooter: {
       alignItems: 'center',
       gap: spacing.sm,
@@ -365,14 +335,22 @@ const makeStyles = (colors: ThemeColors) =>
       fontSize: 15,
       color: colors.signal,
     },
-    divider: {
-      height: StyleSheet.hairlineWidth,
-      backgroundColor: colors.textPrimary + '1F',
-      marginTop: spacing.sm,
+    sectionHeader: {
+      flexDirection: 'row',
+      alignItems: 'baseline',
+      justifyContent: 'space-between',
+      marginTop: spacing.lg,
+      paddingHorizontal: spacing.xs,
     },
-    sectionTitle: {
+    // The same section label as Settings' own sections.
+    sectionLabel: {
       ...fonts.primaryMedium,
-      fontSize: 17,
-      color: colors.textPrimary,
+      fontSize: 15,
+      color: colors.textMuted,
+    },
+    sectionCount: {
+      ...fonts.primary,
+      fontSize: 13,
+      color: colors.textMuted,
     },
   });

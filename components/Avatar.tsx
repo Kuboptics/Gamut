@@ -91,8 +91,11 @@ const makeStyles = (colors: ThemeColors) =>
       justifyContent: 'center',
       overflow: 'hidden',
       backgroundColor: colors.textPrimary + '14',
+      // A hairline edge, a little brighter than the app's dividers, so the
+      // circle still reads where a photo's dark edge meets the black
+      // background.
       borderWidth: 1,
-      borderColor: colors.textPrimary + '1F',
+      borderColor: colors.textPrimary + '38',
     },
     initials: {
       ...fonts.primaryMedium,
