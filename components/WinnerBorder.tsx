@@ -75,11 +75,14 @@ type WinnerBorderProps = {
 export function WinnerBorder({ border, size, wonCycle }: WinnerBorderProps) {
   const pad = Math.round(size * PAD_RATIO);
   const box = size + pad * 2;
+  // Glows are softer on small avatars (the leaderboard's rows), where a
+  // full-strength glow would spill onto the rows around it.
+  const glow = size < 60 ? 0.55 : 1;
   return (
     <View pointerEvents="none" style={[styles.layer, { width: box, height: box, left: -pad, top: -pad }]}>
-      {border === 'gilded' && <Gilded size={size} box={box} />}
-      {border === 'halo' && <Halo size={size} box={box} />}
-      {border === 'spectrum' && <Spectrum size={size} box={box} wonCycle={wonCycle} />}
+      {border === 'gilded' && <Gilded size={size} box={box} glow={glow} />}
+      {border === 'halo' && <Halo size={size} box={box} glow={glow} />}
+      {border === 'spectrum' && <Spectrum size={size} box={box} wonCycle={wonCycle} glow={glow} />}
       {border === 'laurel' && <Laurel size={size} box={box} />}
       {border === 'prism' && <Prism size={size} box={box} />}
       {border === 'starlight' && <Starlight size={size} box={box} />}
@@ -88,6 +91,8 @@ export function WinnerBorder({ border, size, wonCycle }: WinnerBorderProps) {
 }
 
 type PartProps = { size: number; box: number };
+// How strong the glow is, 0 to 1 (see `glow` in WinnerBorder).
+type GlowProps = { glow: number };
 
 // A looping 0 to 1 clock for the moving borders, still at `still` when the
 // iPhone's Reduce Motion setting is on.
@@ -116,7 +121,7 @@ function goldGlow(strength: number) {
 // Gilded: a thick ring of polished gold. Its reflections slowly travel
 // around it (one turn every 8 s), a bright glint races around it every
 // 3 s, and a faint gold light sits behind it.
-function Gilded({ size, box }: PartProps) {
+function Gilded({ size, box, glow }: PartProps & GlowProps) {
   const k = size / 84;
   const c = box / 2;
   const r = size / 2 + 1.75 * k;
@@ -134,7 +139,7 @@ function Gilded({ size, box }: PartProps) {
   });
   return (
     <>
-      <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: goldGlow(0.45) }]} />
+      <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: goldGlow(0.45 * glow) }]} />
       <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
         <Svg width={box} height={box}>
           <Defs>
@@ -173,7 +178,7 @@ function Gilded({ size, box }: PartProps) {
 
 // Halo: a bright fine ring inside a gold glow that slowly breathes, with
 // a point of light and its fading trail circling the ring every 5 s.
-function Halo({ size, box }: PartProps) {
+function Halo({ size, box, glow }: PartProps & GlowProps) {
   const k = size / 84;
   const c = box / 2;
   const r = size / 2 + 0.75 * k;
@@ -192,7 +197,7 @@ function Halo({ size, box }: PartProps) {
   });
   return (
     <>
-      <AnimatedView style={[StyleSheet.absoluteFill, glowStyle, { experimental_backgroundImage: goldGlow(1) }]} />
+      <AnimatedView style={[StyleSheet.absoluteFill, glowStyle, { experimental_backgroundImage: goldGlow(glow) }]} />
       <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
         <Circle cx={c} cy={c} r={r} stroke={CROWN_GOLD.shine} strokeWidth={1.5 * k} fill="none" />
       </Svg>
@@ -217,7 +222,7 @@ function Halo({ size, box }: PartProps) {
 // Spectrum: a ring of the ten day colors of the cycle that was won,
 // slowly turning one way (14 s a turn), its colored glow breathing, and a
 // white streak of light running the other way around it every 3.5 s.
-function Spectrum({ size, box, wonCycle }: PartProps & { wonCycle: number }) {
+function Spectrum({ size, box, wonCycle, glow }: PartProps & GlowProps & { wonCycle: number }) {
   const k = size / 84;
   const c = box / 2;
   const colors = cycleColors(wonCycle);
@@ -254,7 +259,7 @@ function Spectrum({ size, box, wonCycle }: PartProps & { wonCycle: number }) {
       <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
         <AnimatedView style={[StyleSheet.absoluteFill, glowStyle]}>
           <Svg width={box} height={box}>
-            {ring(size / 2 + 6 * k, 12 * k, 0.22)}
+            {ring(size / 2 + 6 * k, 12 * k, 0.22 * glow)}
           </Svg>
         </AnimatedView>
         <Svg width={box} height={box} style={StyleSheet.absoluteFill}>

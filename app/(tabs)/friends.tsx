@@ -21,6 +21,7 @@ import { PressableOpacity } from '../../components/PressableOpacity';
 import { PrimaryButton } from '../../components/PrimaryButton';
 import { TabFade } from '../../components/TabFade';
 import { TabBarFade } from '../../components/TabBarFade';
+import { WINNER_BORDER_PAD_RATIO } from '../../components/WinnerBorder';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, TAB_BAR_CLEARANCE, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -456,7 +457,14 @@ function RollCallRow({
   const showCrown = entry.hasCrown || border !== null;
 
   return (
-    <View style={[styles.row, !isLast && !isYou && styles.rowDivider, isYou && styles.rowYou]}>
+    <View
+      style={[
+        styles.row,
+        border !== null && styles.rowBordered,
+        !isLast && !isYou && styles.rowDivider,
+        isYou && styles.rowYou,
+      ]}
+    >
       <PressableOpacity
         style={styles.rowMain}
         onPress={onOpenProfile}
@@ -624,6 +632,11 @@ const makeStyles = (colors: ThemeColors) =>
       borderCurve: 'continuous',
       borderWidth: 1,
       borderColor: 'transparent',
+    },
+    // A row whose avatar wears a winner's border: a little more room above
+    // and below, so the border and its glow stay inside the row.
+    rowBordered: {
+      paddingVertical: Math.round(AVATAR_SIZE * WINNER_BORDER_PAD_RATIO) + spacing.xs,
     },
     rowDivider: {
       borderBottomColor: colors.textPrimary + '14',

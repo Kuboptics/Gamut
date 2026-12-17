@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useState } from 'react';
-import { Modal, StyleSheet, Text, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
   FadeIn,
@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Polygon } from 'react-native-svg';
 
 import { darkColors, fonts, spacing } from '../constants/theme';
+import { ForceDarkTheme } from '../context/ThemeContext';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { Badge } from '../lib/cycle';
 import type { WinnerBorderId } from '../lib/winnerBorders';
@@ -46,17 +47,18 @@ import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
 //   1.1 to 2.2  "GOLD MEDAL · CYCLE N" and the points counting up
 //   then, for a player who didn't win: "Cycle N+1 starts now." and
 //   Continue.
-// Beat 2, the crown (winners): the medal shrinks away and docks as a
-// small "GOLD · 1,117 PTS" line at the top, and the crown takes the stage:
+// Beat 2, the crown (winners): the medal flies up and docks as a small
+// "GOLD · 1,117 PTS" line at the top, and the crown takes the stage:
 // its outline draws itself, gold fills it, then the big gold burst, a ring
 // of light and the success haptic. "WINNER · CYCLE N", "Most points among
-// your friends.", "Show off your new border in Cycle N+1." and Choose your
+// your friends", "Wear your border all of Cycle N+1." and Choose your
 // border / Later. A winner without a medal gets beat 2 alone (no line at
 // the top; the points show under WINNER instead, without counting).
 //
 // The points never count up during the gold burst: the two together cost
 // frames on the phone. With Reduce Motion everything is simply there (no
-// confetti), haptics kept. Always drawn dark, whatever the app's theme.
+// confetti), haptics kept. A tap anywhere (but the buttons) jumps to the
+// final frame. Always drawn dark, whatever the app's theme.
 
 export const MEDAL_NAMES: Record<Badge, string> = {
   bronze: 'Bronze',
@@ -164,26 +166,33 @@ export function CycleResultsMoment(props: CycleResultsMomentProps) {
 function MomentWindow(props: CycleResultsMomentProps) {
   const [page, setPage] = useState<'moment' | 'picker'>('moment');
   return (
-    <View style={styles.window}>
-      {page === 'moment' ? (
-        <Animated.View style={StyleSheet.absoluteFill} exiting={FadeOut.duration(180)}>
-          <MomentContent {...props} onChooseBorder={() => setPage('picker')} />
-        </Animated.View>
-      ) : (
-        <Animated.View style={StyleSheet.absoluteFill} entering={FadeIn.duration(260)}>
-          <BorderPickerPage
-            current={props.currentBorder}
-            wonCycle={props.cycle}
-            name={props.name}
-            url={props.url}
-            onWear={props.onSelect}
-            onClose={props.onClose}
-          />
-        </Animated.View>
-      )}
-    </View>
+    // Dark whatever the app's theme, the picker and buttons included.
+    <ForceDarkTheme>
+      <View style={styles.window}>
+        {page === 'moment' ? (
+          <Animated.View style={StyleSheet.absoluteFill} exiting={FadeOut.duration(180)}>
+            <MomentContent {...props} onChooseBorder={() => setPage('picker')} />
+          </Animated.View>
+        ) : (
+          <Animated.View style={StyleSheet.absoluteFill} entering={FadeIn.duration(260)}>
+            <BorderPickerPage
+              current={props.currentBorder}
+              wonCycle={props.cycle}
+              name={props.name}
+              url={props.url}
+              onWear={props.onSelect}
+              onClose={props.onClose}
+            />
+          </Animated.View>
+        )}
+      </View>
+    </ForceDarkTheme>
   );
 }
+
+// The medal's size in the line at the top, and how much it shrinks to get there.
+const CHIP_MEDAL_SIZE = 18;
+const DOCKED_SCALE = CHIP_MEDAL_SIZE / MEDAL_SIZE;
 
 function MomentContent({
   cycle,
@@ -206,8 +215,11 @@ function MomentContent({
   const medalGlints = useSharedValue(0);
   const medalGlow = useSharedValue(0);
   const medalLabel = useSharedValue(0);
-  // 0 while the medal holds the stage, 1 once it has docked at the top.
+  // 0 while the medal holds the stage, 1 once it has docked at the top,
+  // and how far it travels to get there (measured just before it goes).
   const dock = useSharedValue(0);
+  const flyX = useSharedValue(0);
+  const flyY = useSharedValue(0);
   // Crown parts.
   const crownDraw = useSharedValue(0);
   const crownFill = useSharedValue(0);
@@ -220,32 +232,52 @@ function MomentContent({
   const buttons = useSharedValue(0);
   // Apple's glass on the main button switches on when the buttons appear.
   const [buttonsReady, setButtonsReady] = useState(false);
+  // A tap skips to the end; `reachedEnd` turns on when it plays out.
+  const [skipped, setSkipped] = useState(false);
+  const [reachedEnd, setReachedEnd] = useState(false);
+  const finished = reducedMotion || skipped || reachedEnd;
+
+  // Whether the success haptic has played (a tap before the gold burst
+  // still plays it), and when the moment opened.
+  const successPlayedRef = useRef(false);
+  const openedAtRef = useRef(Date.now());
+  // The big medal and its small copy in the line at the top, measured to
+  // know where the medal flies.
+  const medalSpotRef = useRef<View>(null);
+  const chipMedalRef = useRef<View>(null);
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
     const at = (ms: number, run: () => void) => timers.push(setTimeout(run, ms));
     const t = timeline;
+    const playSuccess = () => {
+      successPlayedRef.current = true;
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    };
 
-    if (reducedMotion) {
-      // The final frame at once; the haptic still says "you did it".
+    if (reducedMotion || skipped) {
+      // Everything in its final place at once (setting a value also stops
+      // its running animation): for Reduce Motion, and after a tap.
       medalOutline.value = 1;
       medalFill.value = 1;
+      medalBurst.value = 1;
+      medalGlints.value = 1;
       medalLabel.value = 1;
-      medalGlow.value = crowned ? 0 : 0.7;
+      medalGlow.value = crowned ? 0 : 0.6;
       dock.value = both ? 1 : 0;
       crownDraw.value = 1;
       crownFill.value = 1;
+      crownBurst.value = 1;
+      crownGlints.value = 1;
       goldGlow.value = crowned ? 0.7 : 0;
       crownLabel.value = 1;
       luck.value = 1;
       buttons.value = 1;
-      at(0, () =>
-        crowned
-          ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {})
-          : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {})
-      );
-      // Just after the window's own fade-in, which would switch the glass off.
-      at(400, () => setButtonsReady(true));
+      // The haptic still says "you did it" (once).
+      if (crowned && !successPlayedRef.current) playSuccess();
+      else if (reducedMotion && !crowned) Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+      // Not during the window's own fade-in, which would switch the glass off.
+      at(Math.max(0, 400 - (Date.now() - openedAtRef.current)), () => setButtonsReady(true));
       return () => timers.forEach(clearTimeout);
     }
 
@@ -258,27 +290,44 @@ function MomentContent({
     if (t.medalBurst >= 0) {
       medalOutline.value = withTiming(1, { duration: 800, easing: Easing.inOut(Easing.quad) });
       medalFill.value = withDelay(800, withTiming(1, { duration: 300, easing: ease }));
-      medalGlow.value = withSequence(
+      const medalLight = [
         withTiming(0.4, { duration: 800 }),
         withTiming(0.9, { duration: 250 }),
-        withTiming(0.6, { duration: 1000 })
-      );
+        withTiming(0.6, { duration: 1000 }),
+      ];
+      // When the crown comes, the medal's colored light gives way to the gold one.
+      medalGlow.value =
+        t.dock >= 0
+          ? withSequence(...medalLight, withDelay(t.dock - 2050, withTiming(0, { duration: DOCK_MS })))
+          : withSequence(...medalLight);
       medalBurst.value = withDelay(t.medalBurst, withTiming(1, { duration: MEDAL_BURST_MS, easing: Easing.linear }));
       medalGlints.value = withDelay(t.medalBurst + 100, withTiming(1, { duration: 1200, easing: Easing.linear }));
       fadeIn(medalLabel, t.count);
       at(t.medalBurst, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {}));
     }
 
-    // The medal makes room for the crown.
+    // The medal flies up into the line at the top, making room for the
+    // crown. Measured first, so it lands exactly on its small copy.
     if (t.dock >= 0) {
-      dock.value = withDelay(t.dock, withTiming(1, { duration: DOCK_MS, easing: Easing.inOut(Easing.cubic) }));
-      // Its colored light gives way to the gold one.
-      medalGlow.value = withSequence(
-        withTiming(0.4, { duration: 800 }),
-        withTiming(0.9, { duration: 250 }),
-        withTiming(0.6, { duration: 1000 }),
-        withDelay(t.dock - 2050, withTiming(0, { duration: DOCK_MS }))
-      );
+      at(t.dock, () => {
+        let started = false;
+        const go = () => {
+          if (started) return;
+          started = true;
+          dock.value = withTiming(1, { duration: DOCK_MS, easing: Easing.inOut(Easing.cubic) });
+        };
+        medalSpotRef.current?.measureInWindow((mx, my, mw, mh) => {
+          chipMedalRef.current?.measureInWindow((cx, cy, cw, ch) => {
+            if (mw > 0 && cw > 0) {
+              flyX.value = cx + cw / 2 - (mx + mw / 2);
+              flyY.value = cy + ch / 2 - (my + mh / 2);
+            }
+            go();
+          });
+        });
+        // If measuring ever fails, the medal still leaves (shrinking in place).
+        timers.push(setTimeout(go, 120));
+      });
     }
 
     // Beat 2: the crown.
@@ -299,16 +348,20 @@ function MomentContent({
       crownGlints.value = withDelay(t.crownBurst + 150, withTiming(1, { duration: 1400, easing: Easing.linear }));
       fadeIn(crownLabel, t.crownLabel);
       // The success haptic lands with the gold burst.
-      at(t.crownBurst, () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {}));
+      at(t.crownBurst, playSuccess);
     }
 
     fadeIn(luck, t.luck);
     fadeIn(buttons, t.buttons);
-    at(t.buttons, () => setButtonsReady(true));
+    at(t.buttons, () => {
+      setButtonsReady(true);
+      setReachedEnd(true);
+    });
 
     return () => timers.forEach(clearTimeout);
   }, [
     reducedMotion,
+    skipped,
     timeline,
     crowned,
     both,
@@ -319,6 +372,8 @@ function MomentContent({
     medalGlow,
     medalLabel,
     dock,
+    flyX,
+    flyY,
     crownDraw,
     crownFill,
     crownBurst,
@@ -334,19 +389,27 @@ function MomentContent({
     'worklet';
     return { opacity: value.value, transform: [{ translateY: (1 - value.value) * 10 }] };
   };
-  const medalLabelStyle = useAnimatedStyle(() => rise(medalLabel));
+  // The medal's words fade away as the medal flies off.
+  const medalLabelStyle = useAnimatedStyle(() => ({
+    opacity: medalLabel.value * (1 - Math.min(1, dock.value * 2)),
+    transform: [{ translateY: (1 - medalLabel.value) * 10 }],
+  }));
   const crownLabelStyle = useAnimatedStyle(() => rise(crownLabel));
   const luckStyle = useAnimatedStyle(() => rise(luck));
-  // The medal's whole stage shrinks, rises and fades as it docks.
-  const medalStageStyle = useAnimatedStyle(() => ({
-    opacity: 1 - dock.value,
-    transform: [{ translateY: -60 * dock.value }, { scale: 1 - 0.3 * dock.value }],
+  // The medal itself travels to the line at the top, shrinking to its
+  // small copy's size, and hands over to that copy as it lands.
+  const flyStyle = useAnimatedStyle(() => ({
+    opacity: dock.value >= 1 ? 0 : 1,
+    transform: [
+      { translateX: flyX.value * dock.value },
+      { translateY: flyY.value * dock.value },
+      { scale: 1 - (1 - DOCKED_SCALE) * dock.value },
+    ],
   }));
-  // The line at the top arrives in the second half of the dock.
-  const chipStyle = useAnimatedStyle(() => {
-    const t = Math.max(0, dock.value * 2 - 1);
-    return { opacity: t, transform: [{ translateY: (1 - t) * 12 }] };
-  });
+  const chipMedalStyle = useAnimatedStyle(() => ({ opacity: dock.value >= 1 ? 1 : 0 }));
+  // The rest of the line fades in as the medal arrives (only a fade, so
+  // the medal's landing spot never moves).
+  const chipStyle = useAnimatedStyle(() => ({ opacity: Math.max(0, dock.value * 2 - 1) }));
   const medalStyle = useAnimatedStyle(() => ({
     opacity: medalFill.value,
     transform: [{ scale: 0.9 + 0.1 * medalFill.value }],
@@ -386,28 +449,44 @@ function MomentContent({
           pointerEvents="none"
         />
       )}
+      {/* A tap anywhere (but the buttons) jumps to the end. */}
+      <Pressable
+        style={StyleSheet.absoluteFill}
+        onPress={() => setSkipped(true)}
+        disabled={finished}
+        accessible={false}
+      />
 
-      {/* The medal, docked as a small line at the top once the crown comes. */}
+      {/* The line the medal docks into when the crown comes. */}
       {both && medal && (
-        <Animated.View style={[styles.chip, { top: insets.top + spacing.lg }, chipStyle]} pointerEvents="none">
-          <Medal badge={medal} size={18} earned onDark />
-          <Text style={styles.chipText} allowFontScaling={false}>
-            {medalName.toUpperCase()} · {withThousands(points)} PTS
-          </Text>
-        </Animated.View>
+        <View style={[styles.chipSpot, { top: insets.top + spacing.lg }]} pointerEvents="none">
+          <Animated.View style={[styles.chip, chipStyle]} />
+          <View style={styles.chipContent}>
+            <Animated.View style={chipMedalStyle}>
+              <View ref={chipMedalRef} collapsable={false}>
+                <Medal badge={medal} size={CHIP_MEDAL_SIZE} earned onDark />
+              </View>
+            </Animated.View>
+            <Animated.Text style={[styles.chipText, chipStyle]} allowFontScaling={false}>
+              {medalName.toUpperCase()} · {withThousands(points)} PTS
+            </Animated.Text>
+          </View>
+        </View>
       )}
 
-      <View style={styles.center}>
+      <View style={styles.center} pointerEvents="none">
         {/* Beat 1: the medal's stage. */}
         {medal && shades && (
-          <Animated.View style={[styles.stage, medalStageStyle]} pointerEvents="none">
-            <View style={styles.medalSpot}>
-              {/* The outline that draws itself, then gives way to the medal. */}
-              <Animated.View style={[StyleSheet.absoluteFill, outlineStyle]}>
-                <MedalOutline color={shades.light} progress={medalOutline} />
-              </Animated.View>
-              <Animated.View style={medalStyle}>
-                <Medal badge={medal} size={MEDAL_SIZE} earned onDark />
+          <View style={styles.stage}>
+            <View style={styles.medalSpot} ref={medalSpotRef} collapsable={false}>
+              <Animated.View style={[StyleSheet.absoluteFill, styles.flyer, flyStyle]}>
+                {/* The outline that draws itself, then gives way to the medal. */}
+                <Animated.View style={[StyleSheet.absoluteFill, outlineStyle]}>
+                  <MedalOutline color={shades.light} progress={medalOutline} />
+                </Animated.View>
+                <Animated.View style={medalStyle}>
+                  <Medal badge={medal} size={MEDAL_SIZE} earned onDark />
+                </Animated.View>
               </Animated.View>
               {!reducedMotion && (
                 <>
@@ -435,9 +514,12 @@ function MomentContent({
                   style={styles.points}
                   delayMs={timeline.count}
                   durationMs={COUNT_MS}
-                  instant={reducedMotion}
+                  instant={reducedMotion || skipped}
                 />
-                <Text style={styles.pointsUnit}> pts</Text>
+                <Text style={styles.pointsUnit} allowFontScaling={false}>
+                  {' '}
+                  pts
+                </Text>
               </View>
             </Animated.View>
             {!crowned && (
@@ -445,12 +527,12 @@ function MomentContent({
                 <Text style={styles.luck}>Cycle {cycle + 1} starts now.</Text>
               </Animated.View>
             )}
-          </Animated.View>
+          </View>
         )}
 
         {/* Beat 2: the crown's stage. */}
         {crowned && (
-          <View style={styles.stage} pointerEvents="none">
+          <View style={styles.stage}>
             <View style={styles.crownSpot}>
               <Animated.View style={[styles.burstRing, ringStyle]} />
               <GoldCrown width={CROWN_WIDTH} draw={crownDraw} fill={crownFill} />
@@ -473,22 +555,24 @@ function MomentContent({
               <Text style={[styles.kicker, { color: CROWN_GOLD.light }]} allowFontScaling={false}>
                 WINNER · CYCLE {cycle}
               </Text>
-              {medal ? (
-                // The points are already in the line at the top.
-                <Text style={styles.subline}>Most points among your friends.</Text>
-              ) : (
-                // No medal, so no line at the top: the points go here,
-                // shown whole (never counted during the gold burst).
+              {/* With a medal, the points are in the line at the top.
+                  Without one, they go here, shown whole (never counted
+                  during the gold burst). */}
+              {!medal && (
                 <View style={styles.pointsRow}>
                   <Text style={styles.points} allowFontScaling={false}>
                     {withThousands(points)}
                   </Text>
-                  <Text style={styles.pointsUnit}> pts</Text>
+                  <Text style={styles.pointsUnit} allowFontScaling={false}>
+                    {' '}
+                    pts
+                  </Text>
                 </View>
               )}
+              <Text style={styles.headline}>Most points among your friends</Text>
             </Animated.View>
             <Animated.View style={luckStyle}>
-              <Text style={styles.luck}>Show off your new border in Cycle {cycle + 1}.</Text>
+              <Text style={styles.luck}>Wear your border all of Cycle {cycle + 1}.</Text>
             </Animated.View>
           </View>
         )}
@@ -773,26 +857,32 @@ const styles = StyleSheet.create({
     flex: 1,
     // Fully opaque, so the phone never has to blend the app underneath
     // into every frame of the animation.
-    backgroundColor: '#080807',
+    backgroundColor: darkColors.background,
     paddingHorizontal: spacing.xl,
   },
   glow: {
     ...StyleSheet.absoluteFillObject,
   },
-  // The small line the medal docks into: its medal, name and points.
-  chip: {
+  // The small line the medal docks into: its medal, name and points, on
+  // a faint pill (drawn as its own layer, so it can fade on its own).
+  chipSpot: {
     position: 'absolute',
     alignSelf: 'center',
+  },
+  chip: {
+    ...StyleSheet.absoluteFillObject,
+    borderRadius: 999,
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: 'rgba(255, 255, 255, 0.14)',
+  },
+  chipContent: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
     paddingVertical: 6,
     paddingLeft: 8,
     paddingRight: 12,
-    borderRadius: 999,
-    backgroundColor: 'rgba(255, 255, 255, 0.06)',
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(255, 255, 255, 0.14)',
   },
   chipText: {
     ...fonts.mono,
@@ -812,6 +902,10 @@ const styles = StyleSheet.create({
   medalSpot: {
     width: MEDAL_SIZE,
     height: MEDAL_SIZE,
+  },
+  // Above everything else while it flies to the top.
+  flyer: {
+    zIndex: 1,
   },
   crownSpot: {
     width: CROWN_WIDTH,
@@ -861,17 +955,18 @@ const styles = StyleSheet.create({
   kicker: {
     ...fonts.mono,
     fontSize: 11,
-    letterSpacing: 2.5,
+    letterSpacing: 2,
   },
-  subline: {
-    ...fonts.primary,
-    fontSize: 13,
-    color: darkColors.textMuted,
+  headline: {
+    ...fonts.primaryMedium,
+    fontSize: 22,
+    color: darkColors.textPrimary,
+    textAlign: 'center',
     marginTop: spacing.sm,
   },
   pointsRow: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'baseline',
     marginTop: spacing.xs,
   },
   points: {
@@ -881,18 +976,19 @@ const styles = StyleSheet.create({
     letterSpacing: -2,
     color: darkColors.textPrimary,
   },
+  // Like the "/100" next to the result screen's score: the same light
+  // font, at 40% of the number's size.
   pointsUnit: {
-    ...fonts.primary,
-    fontSize: 15,
-    marginBottom: 12,
-    letterSpacing: 0,
+    ...fonts.light,
+    fontSize: 22,
     color: darkColors.textMuted,
   },
   luck: {
     ...fonts.primary,
     fontSize: 15,
     color: darkColors.textMuted,
-    marginTop: spacing.md,
+    textAlign: 'center',
+    marginTop: spacing.sm,
   },
   buttons: {
     alignItems: 'stretch',

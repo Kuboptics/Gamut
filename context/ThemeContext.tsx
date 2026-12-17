@@ -199,9 +199,16 @@ export function useTheme(): ThemeContextValue {
 // `makeStyles` should be a plain function declared once at module scope
 // (as above), not created inline inside the component on every render —
 // a fresh function identity each render would defeat the memoization.
-export function useThemedStyles<T extends StyleSheet.NamedStyles<T>>(
-  makeStyles: (colors: ThemeColors) => T
-): T {
+export function useThemedStyles<T extends StyleSheet.NamedStyles<T>>(makeStyles: (colors: ThemeColors) => T): T {
   const { colors } = useTheme();
   return useMemo(() => makeStyles(colors), [colors, makeStyles]);
+}
+
+// Draws everything inside it in the dark theme, whatever the app's theme:
+// for dark stages such as the cycle results moment, so the buttons, the
+// glass and the border picker inside them stay dark too.
+export function ForceDarkTheme({ children }: { children: ReactNode }) {
+  const parent = useTheme();
+  const value = useMemo<ThemeContextValue>(() => ({ ...parent, colors: darkColors, scheme: 'dark' }), [parent]);
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }

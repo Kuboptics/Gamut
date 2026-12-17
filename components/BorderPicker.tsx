@@ -8,13 +8,15 @@ import { WINNER_BORDER_NAMES, WINNER_BORDERS, type WinnerBorderId } from '../lib
 import { Avatar } from './Avatar';
 import { PressableOpacity } from './PressableOpacity';
 import { PrimaryButton } from './PrimaryButton';
-import { CROWN_GOLD } from './WinnerBorder';
+import { WINNER_BORDER_PAD_RATIO } from './WinnerBorder';
 
 // The winner's border picker: your own photo wearing each of the five
 // borders, side by side, so you choose by seeing them on you. Opened from
 // the winner moment and from Settings > Winner's border.
 
 const PREVIEW_SIZE = 84;
+// How far the borders reach outside the photo, plus a little air.
+const BORDER_ROOM = Math.round(PREVIEW_SIZE * WINNER_BORDER_PAD_RATIO) + spacing.xs;
 // Apple's glass switches itself off if it is on screen while its window
 // fades in, so the Select button's glass forms in just after the fade.
 const GLASS_AFTER_FADE_MS = 350;
@@ -83,12 +85,14 @@ export function BorderPickerPage({
               accessibilityLabel={WINNER_BORDER_NAMES[border]}
               style={styles.option}
             >
-              <Avatar name={name} size={PREVIEW_SIZE} url={url} border={{ id: border, wonCycle }} />
-              <Text style={[styles.optionName, isSelected && styles.optionNameSelected]}>
-                {WINNER_BORDER_NAMES[border]}
-              </Text>
-              {/* A small gold bar under the chosen one. */}
-              <View style={[styles.selectedMark, isSelected && styles.selectedMarkOn]} />
+              {/* The chosen one sits on a soft tile, the same highlight as
+                  your own row on the leaderboard. */}
+              <View style={[styles.tile, isSelected && styles.tileSelected]}>
+                <Avatar name={name} size={PREVIEW_SIZE} url={url} border={{ id: border, wonCycle }} />
+                <Text style={[styles.optionName, isSelected && styles.optionNameSelected]}>
+                  {WINNER_BORDER_NAMES[border]}
+                </Text>
+              </View>
             </PressableOpacity>
           );
         })}
@@ -138,15 +142,23 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      rowGap: spacing.lg,
     },
-    // Each option leaves room around the photo for the border's glow and
-    // laurels, which reach outside the avatar.
     option: {
       width: '50%',
+      padding: spacing.xs,
+    },
+    // Each tile leaves room above the photo for the border's glow and
+    // laurels, which reach outside the avatar.
+    tile: {
       alignItems: 'center',
-      paddingTop: spacing.lg,
+      paddingTop: BORDER_ROOM,
+      paddingBottom: spacing.md,
       gap: spacing.md,
+      borderRadius: 16,
+      borderCurve: 'continuous',
+    },
+    tileSelected: {
+      backgroundColor: colors.textPrimary + '12',
     },
     optionName: {
       ...fonts.primary,
@@ -157,15 +169,6 @@ const makeStyles = (colors: ThemeColors) =>
     optionNameSelected: {
       ...fonts.primaryMedium,
       color: colors.textPrimary,
-    },
-    selectedMark: {
-      width: 16,
-      height: 2,
-      borderRadius: 1,
-      backgroundColor: 'transparent',
-    },
-    selectedMarkOn: {
-      backgroundColor: CROWN_GOLD.base,
     },
     buttons: {
       alignItems: 'stretch',
