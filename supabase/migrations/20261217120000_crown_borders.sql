@@ -9,11 +9,11 @@ alter table public.profiles
   add column if not exists crown_border text,
   add column if not exists crown_border_cycle integer;
 
--- Only the six borders the app knows how to draw (lib/winnerBorders.ts).
+-- Only the four borders the app knows how to draw (lib/winnerBorders.ts).
 alter table public.profiles drop constraint if exists profiles_crown_border_check;
 alter table public.profiles
   add constraint profiles_crown_border_check
-  check (crown_border is null or crown_border in ('gilded', 'halo', 'laurel', 'starlight', 'spectrum', 'prism'));
+  check (crown_border is null or crown_border in ('starlight', 'halo', 'laurel', 'spectrum'));
 
 -- SELECT on profiles is granted column by column (see
 -- 20260729120000_document_manual_security_changes.sql), so friends can only

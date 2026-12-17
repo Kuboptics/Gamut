@@ -3,7 +3,6 @@ import { StyleSheet, View } from 'react-native';
 import Animated, {
   Easing,
   cancelAnimation,
-  interpolate,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -11,7 +10,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 
 import { darkColors } from '../constants/theme';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -80,11 +79,9 @@ export function WinnerBorder({ border, size, wonCycle }: WinnerBorderProps) {
   const glow = size < 60 ? 0.55 : 1;
   return (
     <View pointerEvents="none" style={[styles.layer, { width: box, height: box, left: -pad, top: -pad }]}>
-      {border === 'gilded' && <Gilded size={size} box={box} glow={glow} />}
       {border === 'halo' && <Halo size={size} box={box} glow={glow} />}
       {border === 'spectrum' && <Spectrum size={size} box={box} wonCycle={wonCycle} glow={glow} />}
       {border === 'laurel' && <Laurel size={size} box={box} />}
-      {border === 'prism' && <Prism size={size} box={box} />}
       {border === 'starlight' && <Starlight size={size} box={box} />}
     </View>
   );
@@ -116,64 +113,6 @@ function useLoop(durationMs: number, still: number, easing = Easing.linear): Sha
 // be see-through when it shows initials). `strength` 0 to 1.
 function goldGlow(strength: number) {
   return `radial-gradient(circle closest-side, rgba(244, 212, 124, 0) 58%, rgba(244, 212, 124, ${0.7 * strength}) 63%, rgba(221, 176, 74, ${0.25 * strength}) 78%, rgba(221, 176, 74, 0) 100%)`;
-}
-
-// Gilded: a thick ring of polished gold. Its reflections slowly travel
-// around it (one turn every 8 s), a bright glint races around it every
-// 3 s, and a faint gold light sits behind it.
-function Gilded({ size, box, glow }: PartProps & GlowProps) {
-  const k = size / 84;
-  const c = box / 2;
-  const r = size / 2 + 1.75 * k;
-  const glintLength = 2 * Math.PI * r * 0.14;
-  const turn = useLoop(8000, 0);
-  const glint = useLoop(3000, 0.7, Easing.inOut(Easing.quad));
-  const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 360}deg` }] }));
-  // The glint runs during the first 55% of each loop, then rests.
-  const glintStyle = useAnimatedStyle(() => {
-    const p = glint.value;
-    return {
-      opacity: interpolate(p, [0, 0.06, 0.48, 0.55, 1], [0, 1, 1, 0, 0]),
-      transform: [{ rotate: `${interpolate(p, [0, 0.55, 1], [-40, 400, 400])}deg` }],
-    };
-  });
-  return (
-    <>
-      <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: goldGlow(0.45 * glow) }]} />
-      <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
-        <Svg width={box} height={box}>
-          <Defs>
-            <MetalGradient id="gildedMetal" />
-          </Defs>
-          <Circle
-            cx={c}
-            cy={c}
-            r={size / 2 + 4.5 * k}
-            stroke={GOLD_LIGHT}
-            strokeOpacity={0.5}
-            strokeWidth={1 * k}
-            fill="none"
-          />
-          <Circle cx={c} cy={c} r={r} stroke="url(#gildedMetal)" strokeWidth={3.5 * k} fill="none" />
-        </Svg>
-      </AnimatedView>
-      <AnimatedView style={[StyleSheet.absoluteFill, glintStyle]}>
-        <Svg width={box} height={box}>
-          <Circle
-            cx={c}
-            cy={c}
-            r={r}
-            stroke="#FFFFFF"
-            strokeWidth={3.5 * k}
-            strokeLinecap="round"
-            strokeDasharray={[glintLength, 2 * Math.PI * r]}
-            fill="none"
-            transform={`rotate(-90 ${c} ${c})`}
-          />
-        </Svg>
-      </AnimatedView>
-    </>
-  );
 }
 
 // Halo: a bright fine ring inside a gold glow that slowly breathes, with
@@ -384,76 +323,6 @@ function LeafShine({
   return <AnimatedEllipse {...shape} fill={CROWN_GOLD.shine} animatedProps={props} />;
 }
 
-// Prism: a white ring with red and blue fringes, like light split by a
-// camera lens. The fringes slowly circle the ring (6 s a turn), as if the
-// light source were moving, and a glint crosses the white ring.
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
-
-function Prism({ size, box }: PartProps) {
-  const k = size / 84;
-  const c = box / 2;
-  const r = size / 2 + 1.5 * k;
-  const shift = 1.4 * k;
-  const turn = useLoop(6000, 0.125);
-  const glint = useLoop(4000, 0.7, Easing.inOut(Easing.quad));
-  const redProps = useAnimatedProps(() => {
-    const angle = turn.value * Math.PI * 2;
-    return { cx: c + shift * Math.cos(angle), cy: c + shift * Math.sin(angle) };
-  });
-  const blueProps = useAnimatedProps(() => {
-    const angle = turn.value * Math.PI * 2;
-    return { cx: c - shift * Math.cos(angle), cy: c - shift * Math.sin(angle) };
-  });
-  const glintStyle = useAnimatedStyle(() => {
-    const p = glint.value;
-    return {
-      opacity: interpolate(p, [0, 0.06, 0.45, 0.5, 1], [0, 1, 1, 0, 0]),
-      transform: [{ rotate: `${interpolate(p, [0, 0.5, 1], [20, 380, 380])}deg` }],
-    };
-  });
-  const glintLength = 2 * Math.PI * r * 0.1;
-  return (
-    <>
-      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
-        <AnimatedCircle
-          cx={c}
-          cy={c}
-          r={r + 1 * k}
-          stroke="rgba(255, 70, 90, 0.6)"
-          strokeWidth={2.5 * k}
-          fill="none"
-          animatedProps={redProps}
-        />
-        <AnimatedCircle
-          cx={c}
-          cy={c}
-          r={r + 1 * k}
-          stroke="rgba(60, 170, 255, 0.6)"
-          strokeWidth={2.5 * k}
-          fill="none"
-          animatedProps={blueProps}
-        />
-        <Circle cx={c} cy={c} r={r} stroke="rgba(255, 255, 255, 0.92)" strokeWidth={2 * k} fill="none" />
-      </Svg>
-      <AnimatedView style={[StyleSheet.absoluteFill, glintStyle]}>
-        <Svg width={box} height={box}>
-          <Circle
-            cx={c}
-            cy={c}
-            r={r}
-            stroke="#FFFFFF"
-            strokeWidth={3 * k}
-            strokeLinecap="round"
-            strokeDasharray={[glintLength, 2 * Math.PI * r]}
-            fill="none"
-            transform={`rotate(-90 ${c} ${c})`}
-          />
-        </Svg>
-      </AnimatedView>
-    </>
-  );
-}
-
 // Starlight: a fine gold ring with small four-point stars around it,
 // each twinkling in turn, like light catching on gold. Still (all lit)
 // with Reduce Motion.
@@ -530,30 +399,62 @@ function Star({
   );
 }
 
-// The small gold crown that sits on a winner's avatar, centered on its
-// top edge. `size` is the crown's width.
-export function CrownBadge({ size }: { size: number }) {
-  const height = (size * 56) / 74;
+// The small gold crown worn on a winner's avatar: the same three-point
+// silhouette as the moment's big crown, simplified to read at 10 to 30 pt.
+// Each point ends in a round jewel and the crown sits on its own band,
+// the way Apple draws its crown symbol. It stands centered on top of the
+// avatar, its band just clear of the photo and resting on the border's
+// ring, upright and never overlapping the face. A thin cut of the page's
+// black around it keeps it crisp over stars, glows and photos.
+// Drawn in an 82 x 66 box (the crown is 74 x 62, plus room for the
+// black cut). `size` is the box's width in points.
+const BADGE_BODY = 'M10 41 L7 18 L23 30 L37 12 L51 30 L67 18 L64 41 Z';
+const BADGE_JEWELS = [
+  { cx: 7, cy: 15, r: 5 },
+  { cx: 37, cy: 8, r: 6 },
+  { cx: 67, cy: 15, r: 5 },
+];
+const BADGE_BAND = { x: 10, y: 46, width: 54, height: 9, rx: 3 };
+const BADGE_VIEW = { width: 82, height: 66 };
+
+export function CrownBadge({ size, avatarSize }: { size: number; avatarSize: number }) {
+  const height = (size * BADGE_VIEW.height) / BADGE_VIEW.width;
+  // The band's bottom stops this far above the photo, where the borders'
+  // rings are (about 3 pt on an 84 pt avatar).
+  const lift = Math.max(1, avatarSize * 0.035);
+  // The box has a little air under the band (from 55 down to 62).
+  const airBelow = (height * 7) / BADGE_VIEW.height;
+  const cut = darkColors.background;
   return (
     <View
       pointerEvents="none"
-      style={[styles.crownBadge, { width: size, height, top: -height * 0.62, marginLeft: -size / 2 }]}
+      style={[styles.crownBadge, { width: size, height, top: -height + airBelow - lift, marginLeft: -size / 2 }]}
     >
-      <Svg width={size} height={height} viewBox="0 0 74 56">
+      <Svg width={size} height={height} viewBox={`-4 -4 ${BADGE_VIEW.width} ${BADGE_VIEW.height}`}>
         <Defs>
           <LinearGradient id="badgeGold" x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor={CROWN_GOLD.shine} />
-            <Stop offset="0.5" stopColor={CROWN_GOLD.light} />
+            <Stop offset="0.45" stopColor={CROWN_GOLD.light} />
             <Stop offset="1" stopColor={CROWN_GOLD.base} />
           </LinearGradient>
+          <LinearGradient id="badgeBand" x1="0" y1="0" x2="1" y2="0">
+            <Stop offset="0" stopColor={CROWN_GOLD.deep} />
+            <Stop offset="0.5" stopColor={CROWN_GOLD.light} />
+            <Stop offset="1" stopColor={CROWN_GOLD.deep} />
+          </LinearGradient>
         </Defs>
-        <Path
-          d={CROWN_PATH}
-          fill="url(#badgeGold)"
-          stroke={darkColors.background}
-          strokeWidth={4}
-          strokeLinejoin="round"
-        />
+        {/* The black cut first, as a wide outline under every part. */}
+        <Path d={BADGE_BODY} fill={cut} stroke={cut} strokeWidth={7} strokeLinejoin="round" />
+        {BADGE_JEWELS.map((jewel) => (
+          <Circle key={jewel.cx} {...jewel} fill={cut} stroke={cut} strokeWidth={7} />
+        ))}
+        <Rect {...BADGE_BAND} fill={cut} stroke={cut} strokeWidth={7} />
+        {/* Then the gold. */}
+        <Path d={BADGE_BODY} fill="url(#badgeGold)" stroke="url(#badgeGold)" strokeWidth={2} strokeLinejoin="round" />
+        {BADGE_JEWELS.map((jewel) => (
+          <Circle key={`gold${jewel.cx}`} {...jewel} fill={CROWN_GOLD.shine} />
+        ))}
+        <Rect {...BADGE_BAND} fill="url(#badgeBand)" />
       </Svg>
     </View>
   );

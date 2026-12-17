@@ -3,8 +3,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing,
-  FadeIn,
-  FadeOut,
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
@@ -19,8 +17,10 @@ import Svg, { Polygon } from 'react-native-svg';
 import { darkColors, fonts, spacing } from '../constants/theme';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { Badge } from '../lib/cycle';
+import { getDailyTarget } from '../lib/dailyColor';
 import type { WinnerBorderId } from '../lib/winnerBorders';
-import { BorderPickerPage } from './BorderPicker';
+import { AmbientBackground } from './AmbientBackground';
+import { BorderPicker } from './BorderPicker';
 import { CountUpNumber, withThousands } from './CountUpNumber';
 import { FpsMeter } from './FpsMeter';
 import { LIQUID_GLASS_AVAILABLE } from './GlassSurface';
@@ -162,26 +162,35 @@ export function CycleResultsMoment(props: CycleResultsMomentProps) {
   );
 }
 
+// The moment, and the border picker, which slides up over it as Apple's
+// own page sheet (no fade, so the glass buttons are there at once).
+// Cancel or a swipe down goes back to the moment. Select closes the
+// sheet, then hands the choice over once it has slid away, so the two
+// windows never close at the same time.
 function MomentWindow(props: CycleResultsMomentProps) {
-  const [page, setPage] = useState<'moment' | 'picker'>('moment');
+  const { onSelect } = props;
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const chosenRef = useRef<WinnerBorderId | null>(null);
   return (
     <View style={styles.window}>
-      {page === 'moment' ? (
-        <Animated.View style={StyleSheet.absoluteFill} exiting={FadeOut.duration(180)}>
-          <MomentContent {...props} onChooseBorder={() => setPage('picker')} />
-        </Animated.View>
-      ) : (
-        <Animated.View style={StyleSheet.absoluteFill} entering={FadeIn.duration(260)}>
-          <BorderPickerPage
-            current={props.currentBorder}
-            wonCycle={props.cycle}
-            name={props.name}
-            url={props.url}
-            onWear={props.onSelect}
-            onClose={props.onClose}
-          />
-        </Animated.View>
-      )}
+      <MomentContent {...props} onChooseBorder={() => setPickerOpen(true)} />
+      <BorderPicker
+        visible={pickerOpen}
+        current={props.currentBorder}
+        wonCycle={props.cycle}
+        name={props.name}
+        url={props.url}
+        onWear={(border) => {
+          chosenRef.current = border;
+          setPickerOpen(false);
+        }}
+        onClose={() => setPickerOpen(false)}
+        onDismissed={() => {
+          const chosen = chosenRef.current;
+          chosenRef.current = null;
+          if (chosen) onSelect(chosen);
+        }}
+      />
     </View>
   );
 }
@@ -201,6 +210,7 @@ function MomentContent({
   const insets = useSafeAreaInsets();
   const reducedMotion = useReducedMotion();
   const [timeline] = useState(() => timelineFor(medal !== null, crowned));
+  const [todayHex] = useState(() => getDailyTarget().hex);
   const shades = medal ? medalShades(medal, darkColors) : null;
   const both = medal !== null && crowned;
 
@@ -433,6 +443,9 @@ function MomentContent({
 
   return (
     <View style={[styles.screen, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.xl }]}>
+      {/* The day's color as soft light behind everything, as on every
+          screen of the app; the medal's and the crown's light go over it. */}
+      <AmbientBackground hex={todayHex} />
       {shades && (
         <Animated.View
           style={[styles.glow, { experimental_backgroundImage: glowGradient(shades.metal) }, medalGlowStyle]}

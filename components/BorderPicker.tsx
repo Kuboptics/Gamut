@@ -4,22 +4,25 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useThemedStyles } from '../context/ThemeContext';
+import { getDailyTarget } from '../lib/dailyColor';
 import { WINNER_BORDER_NAMES, WINNER_BORDERS, type WinnerBorderId } from '../lib/winnerBorders';
+import { AmbientBackground } from './AmbientBackground';
 import { Avatar } from './Avatar';
 import { PressableOpacity } from './PressableOpacity';
 import { PrimaryButton } from './PrimaryButton';
 import { WINNER_BORDER_PAD_RATIO } from './WinnerBorder';
 
-// The winner's border picker: your own photo wearing each of the five
+// The winner's border picker: your own photo wearing each of the four
 // borders, side by side, so you choose by seeing them on you. Opened from
 // the winner moment and from Settings > Winner's border.
+//
+// It is Apple's own page sheet: it slides up over the screen behind it,
+// which steps back, and a swipe down closes it. Nothing fades, so the
+// Select button's glass is there from the very first frame.
 
 const PREVIEW_SIZE = 84;
 // How far the borders reach outside the photo, plus a little air.
 const BORDER_ROOM = Math.round(PREVIEW_SIZE * WINNER_BORDER_PAD_RATIO) + spacing.xs;
-// Apple's glass switches itself off if it is on screen while its window
-// fades in, so the Select button's glass forms in just after the fade.
-const GLASS_AFTER_FADE_MS = 350;
 
 type BorderPickerProps = {
   visible: boolean;
@@ -31,12 +34,31 @@ type BorderPickerProps = {
   url?: string;
   // Called with the chosen border when you tap "Select".
   onWear: (border: WinnerBorderId) => void;
+  // Called when you tap Cancel or swipe the sheet down.
   onClose: () => void;
+  // Called once the sheet has finished sliding away.
+  onDismissed?: () => void;
 };
 
-export function BorderPicker({ visible, current, wonCycle, name, url, onWear, onClose }: BorderPickerProps) {
+export function BorderPicker({
+  visible,
+  current,
+  wonCycle,
+  name,
+  url,
+  onWear,
+  onClose,
+  onDismissed,
+}: BorderPickerProps) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      presentationStyle="pageSheet"
+      allowSwipeDismissal
+      onRequestClose={onClose}
+      onDismiss={onDismissed}
+    >
       {/* Mounted only while open, so it starts on your current border. */}
       {visible && (
         <BorderPickerPage
@@ -52,22 +74,25 @@ export function BorderPicker({ visible, current, wonCycle, name, url, onWear, on
   );
 }
 
-// The picker's page on its own, so the winner moment can show it in its
-// own window and go straight from the crown to the borders.
-export function BorderPickerPage({
+// What the sheet shows.
+function BorderPickerPage({
   current,
   wonCycle,
   name,
   url,
   onWear,
   onClose,
-}: Omit<BorderPickerProps, 'visible'>) {
+}: Omit<BorderPickerProps, 'visible' | 'onDismissed'>) {
   const styles = useThemedStyles(makeStyles);
+  // The sheet starts below the status bar, so only the bottom (the home
+  // indicator) needs room kept clear.
   const insets = useSafeAreaInsets();
   const [selected, setSelected] = useState<WinnerBorderId>(current);
 
   return (
-    <View style={[styles.screen, { paddingTop: insets.top + spacing.xl, paddingBottom: insets.bottom + spacing.xl }]}>
+    <View style={[styles.screen, { paddingBottom: insets.bottom + spacing.xl }]}>
+      {/* The day's color as soft light behind the sheet, as on every screen. */}
+      <AmbientBackground hex={getDailyTarget().hex} />
       <View style={styles.header}>
         <Text style={styles.title}>Your winner&apos;s border</Text>
         <Text style={styles.subtitle}>Around your photo for all of Cycle {wonCycle + 1}</Text>
@@ -99,14 +124,7 @@ export function BorderPickerPage({
       </View>
 
       <View style={styles.buttons}>
-        <PrimaryButton
-          label="Select"
-          onPress={() => onWear(selected)}
-          variant="glass"
-          glassReady
-          glassDelay={GLASS_AFTER_FADE_MS}
-          glassFormIn
-        />
+        <PrimaryButton label="Select" onPress={() => onWear(selected)} variant="glass" />
         <PressableOpacity onPress={onClose} hitSlop={8} accessibilityRole="button" style={styles.cancel}>
           <Text style={styles.cancelText}>Cancel</Text>
         </PressableOpacity>
@@ -120,6 +138,7 @@ const makeStyles = (colors: ThemeColors) =>
     screen: {
       flex: 1,
       backgroundColor: colors.background,
+      paddingTop: spacing.xxl,
       paddingHorizontal: spacing.xl,
       justifyContent: 'space-between',
     },

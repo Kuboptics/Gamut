@@ -10,10 +10,10 @@ test('activeBorder: only a valid border saved for the current cycle shows', () =
   assert.equal(activeBorder({ border: null, cycle: null }, 5), null);
 });
 
-test('defaultBorderFor: a repeat winner keeps their last border, else Gilded', () => {
+test('defaultBorderFor: a repeat winner keeps their last border, else Starlight', () => {
   assert.equal(defaultBorderFor({ border: 'laurel', cycle: 3 }), 'laurel');
-  assert.equal(defaultBorderFor({ border: null, cycle: null }), 'gilded');
-  assert.equal(defaultBorderFor({ border: 'junk', cycle: 3 }), 'gilded');
+  assert.equal(defaultBorderFor({ border: null, cycle: null }), 'starlight');
+  assert.equal(defaultBorderFor({ border: 'junk', cycle: 3 }), 'starlight');
 });
 
 test('cycleColors: the ten day colors of a cycle, in order', () => {

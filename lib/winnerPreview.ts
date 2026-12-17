@@ -12,7 +12,7 @@ import { isWinnerBorderId, type WinnerBorderId } from './winnerBorders';
 export type WinnerPreview = { enabled: boolean; border: WinnerBorderId };
 
 const STORAGE_KEY = 'gamut.dev.winnerPreview';
-const OFF: WinnerPreview = { enabled: false, border: 'gilded' };
+const OFF: WinnerPreview = { enabled: false, border: 'starlight' };
 let preview: WinnerPreview = OFF;
 const listeners = new Set<() => void>();
 
@@ -39,7 +39,7 @@ export async function loadWinnerPreview(): Promise<void> {
     const saved = JSON.parse(raw) as Partial<WinnerPreview>;
     preview = {
       enabled: saved.enabled === true,
-      border: isWinnerBorderId(saved.border) ? saved.border : 'gilded',
+      border: isWinnerBorderId(saved.border) ? saved.border : 'starlight',
     };
     for (const listener of listeners) listener();
   } catch {

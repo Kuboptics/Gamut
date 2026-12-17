@@ -81,7 +81,7 @@ export function Avatar({ name, size, url, ringColor, border, crowned, style }: A
           </Animated.View>
         ) : null}
       </View>
-      {(crowned || border) && <CrownBadge size={Math.round(size * 0.28)} />}
+      {(crowned || border) && <CrownBadge size={Math.round(size * 0.3)} avatarSize={size} />}
     </View>
   );
 }

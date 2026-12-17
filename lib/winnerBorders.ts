@@ -5,18 +5,16 @@
 import { cycleRangeFor } from './cycle';
 import { getDailyTargetForKey } from './dailyColor';
 
-// The five borders a winner can choose, in the order the picker shows them.
+// The four borders a winner can choose, in the order the picker shows them.
 // These exact words are also what profiles.crown_border stores.
-export const WINNER_BORDERS = ['gilded', 'halo', 'laurel', 'starlight', 'spectrum', 'prism'] as const;
+export const WINNER_BORDERS = ['starlight', 'halo', 'laurel', 'spectrum'] as const;
 export type WinnerBorderId = (typeof WINNER_BORDERS)[number];
 
 // The names shown under each border in the picker and in Settings.
 export const WINNER_BORDER_NAMES: Record<WinnerBorderId, string> = {
-  gilded: 'Gilded',
   halo: 'Halo',
   spectrum: 'Spectrum',
   laurel: 'Laurel',
-  prism: 'Prism',
   starlight: 'Starlight',
 };
 
@@ -37,9 +35,9 @@ export function activeBorder(saved: SavedBorder, currentCycle: number): WinnerBo
 }
 
 // The border saved for a winner before they choose: the one they wore
-// the last time they won, or Gilded for a first win.
+// the last time they won, or Starlight for a first win.
 export function defaultBorderFor(previous: SavedBorder): WinnerBorderId {
-  return isWinnerBorderId(previous.border) ? previous.border : 'gilded';
+  return isWinnerBorderId(previous.border) ? previous.border : 'starlight';
 }
 
 // The day colors of a cycle, first day first, for the Spectrum border.
