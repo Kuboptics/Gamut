@@ -53,7 +53,8 @@ function MetalGradient({ id }: { id: string }) {
 
 // Room around the photo for the laurel branches and the glows, as a share
 // of the avatar's size.
-const PAD_RATIO = 0.32;
+export const WINNER_BORDER_PAD_RATIO = 0.32;
+const PAD_RATIO = WINNER_BORDER_PAD_RATIO;
 
 // The 7-point crown outline used everywhere (same as the mockup), in a
 // 74 x 56 box.
@@ -107,39 +108,51 @@ function useLoop(durationMs: number, still: number, easing = Easing.linear): Sha
   return progress;
 }
 
-// Gilded: a solid gold ring with a lit outer edge. Every 4 seconds a
-// glint of light runs once around it, then rests.
+// A soft gold light around the photo, clear over the photo itself (it can
+// be see-through when it shows initials). `strength` 0 to 1.
+function goldGlow(strength: number) {
+  return `radial-gradient(circle closest-side, rgba(244, 212, 124, 0) 58%, rgba(244, 212, 124, ${0.7 * strength}) 63%, rgba(221, 176, 74, ${0.25 * strength}) 78%, rgba(221, 176, 74, 0) 100%)`;
+}
+
+// Gilded: a thick ring of polished gold. Its reflections slowly travel
+// around it (one turn every 8 s), a bright glint races around it every
+// 3 s, and a faint gold light sits behind it.
 function Gilded({ size, box }: PartProps) {
   const k = size / 84;
   const c = box / 2;
-  const r = size / 2 + 1.5 * k;
-  const glintLength = 2 * Math.PI * r * 0.12;
-  // The glint runs during the first 45% of each 4 s loop, then hides.
-  const progress = useLoop(4000, 0.6);
+  const r = size / 2 + 1.75 * k;
+  const glintLength = 2 * Math.PI * r * 0.14;
+  const turn = useLoop(8000, 0);
+  const glint = useLoop(3000, 0.7, Easing.inOut(Easing.quad));
+  const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 360}deg` }] }));
+  // The glint runs during the first 55% of each loop, then rests.
   const glintStyle = useAnimatedStyle(() => {
-    const p = progress.value;
+    const p = glint.value;
     return {
-      opacity: interpolate(p, [0, 0.05, 0.4, 0.45, 1], [0, 1, 1, 0, 0]),
-      transform: [{ rotate: `${interpolate(p, [0, 0.45, 1], [0, 360, 360])}deg` }],
+      opacity: interpolate(p, [0, 0.06, 0.48, 0.55, 1], [0, 1, 1, 0, 0]),
+      transform: [{ rotate: `${interpolate(p, [0, 0.55, 1], [-40, 400, 400])}deg` }],
     };
   });
   return (
     <>
-      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
-        <Defs>
-          <MetalGradient id="gildedMetal" />
-        </Defs>
-        <Circle
-          cx={c}
-          cy={c}
-          r={size / 2 + 4 * k}
-          stroke={GOLD_LIGHT}
-          strokeOpacity={0.45}
-          strokeWidth={1 * k}
-          fill="none"
-        />
-        <Circle cx={c} cy={c} r={r} stroke="url(#gildedMetal)" strokeWidth={3.5 * k} fill="none" />
-      </Svg>
+      <View style={[StyleSheet.absoluteFill, { experimental_backgroundImage: goldGlow(0.45) }]} />
+      <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
+        <Svg width={box} height={box}>
+          <Defs>
+            <MetalGradient id="gildedMetal" />
+          </Defs>
+          <Circle
+            cx={c}
+            cy={c}
+            r={size / 2 + 4.5 * k}
+            stroke={GOLD_LIGHT}
+            strokeOpacity={0.5}
+            strokeWidth={1 * k}
+            fill="none"
+          />
+          <Circle cx={c} cy={c} r={r} stroke="url(#gildedMetal)" strokeWidth={3.5 * k} fill="none" />
+        </Svg>
+      </AnimatedView>
       <AnimatedView style={[StyleSheet.absoluteFill, glintStyle]}>
         <Svg width={box} height={box}>
           <Circle
@@ -147,7 +160,6 @@ function Gilded({ size, box }: PartProps) {
             cy={c}
             r={r}
             stroke="#FFFFFF"
-            strokeOpacity={0.9}
             strokeWidth={3.5 * k}
             strokeLinecap="round"
             strokeDasharray={[glintLength, 2 * Math.PI * r]}
@@ -160,46 +172,61 @@ function Gilded({ size, box }: PartProps) {
   );
 }
 
-// Halo: a thin light-gold ring and a gold glow that slowly breathes in
-// and out, one breath every 3.2 seconds.
+// Halo: a bright fine ring inside a gold glow that slowly breathes, with
+// a point of light and its fading trail circling the ring every 5 s.
 function Halo({ size, box }: PartProps) {
   const k = size / 84;
   const c = box / 2;
-  const progress = useLoop(3200, 0.5, Easing.inOut(Easing.sin));
+  const r = size / 2 + 0.75 * k;
+  const breath = useLoop(3200, 0.5, Easing.inOut(Easing.sin));
+  const orbit = useLoop(5000, 0.12);
   const glowStyle = useAnimatedStyle(() => ({
-    // Up and back down within one loop: 0.5, 1, 0.5.
-    opacity: 0.5 + 0.5 * Math.sin(progress.value * Math.PI),
+    // Up and back down within one loop.
+    opacity: 0.55 + 0.45 * Math.sin(breath.value * Math.PI),
+    transform: [{ scale: 0.97 + 0.05 * Math.sin(breath.value * Math.PI) }],
   }));
+  const orbitStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${orbit.value * 360}deg` }] }));
+  // The light and its trail sit at the top of the ring; the whole layer turns.
+  const trail = [0, 6, 12, 18, 24].map((degrees, index) => {
+    const radians = ((-90 - degrees) * Math.PI) / 180;
+    return { x: c + r * Math.cos(radians), y: c + r * Math.sin(radians), index };
+  });
   return (
     <>
-      <AnimatedView
-        style={[
-          StyleSheet.absoluteFill,
-          glowStyle,
-          {
-            experimental_backgroundImage:
-              // Clear over the photo (which can be see-through when it shows
-              // initials), then gold just outside it, fading away.
-              'radial-gradient(circle closest-side, rgba(244, 212, 124, 0) 58%, rgba(244, 212, 124, 0.7) 63%, rgba(221, 176, 74, 0.25) 78%, rgba(221, 176, 74, 0) 100%)',
-          },
-        ]}
-      />
+      <AnimatedView style={[StyleSheet.absoluteFill, glowStyle, { experimental_backgroundImage: goldGlow(1) }]} />
       <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
-        <Circle cx={c} cy={c} r={size / 2 + 0.75 * k} stroke={CROWN_GOLD.shine} strokeWidth={1.5 * k} fill="none" />
+        <Circle cx={c} cy={c} r={r} stroke={CROWN_GOLD.shine} strokeWidth={1.5 * k} fill="none" />
       </Svg>
+      <AnimatedView style={[StyleSheet.absoluteFill, orbitStyle]}>
+        <Svg width={box} height={box}>
+          {trail.map((point) => (
+            <Circle
+              key={point.index}
+              cx={point.x}
+              cy={point.y}
+              r={(2.6 - point.index * 0.4) * k}
+              fill="#FFFFFF"
+              opacity={1 - point.index * 0.2}
+            />
+          ))}
+        </Svg>
+      </AnimatedView>
     </>
   );
 }
 
 // Spectrum: a ring of the ten day colors of the cycle that was won,
-// slowly turning (one turn every 14 seconds), over a soft glow of the
-// same colors.
+// slowly turning one way (14 s a turn), its colored glow breathing, and a
+// white streak of light running the other way around it every 3.5 s.
 function Spectrum({ size, box, wonCycle }: PartProps & { wonCycle: number }) {
   const k = size / 84;
   const c = box / 2;
   const colors = cycleColors(wonCycle);
-  const progress = useLoop(14000, 0);
-  const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${progress.value * 360}deg` }] }));
+  const turn = useLoop(14000, 0);
+  const streak = useLoop(3500, 0.3);
+  const turnStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value * 360}deg` }] }));
+  const glowStyle = useAnimatedStyle(() => ({ opacity: 0.6 + 0.4 * Math.sin(turn.value * Math.PI * 8) }));
+  const streakStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${-streak.value * 360}deg` }] }));
   const ring = (r: number, width: number, opacity: number) => {
     const circumference = 2 * Math.PI * r;
     const segment = circumference / colors.length;
@@ -221,23 +248,54 @@ function Spectrum({ size, box, wonCycle }: PartProps & { wonCycle: number }) {
       />
     ));
   };
+  const r = size / 2 + 2 * k;
+  const streakLength = 2 * Math.PI * r * 0.1;
   return (
-    <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
-      <Svg width={box} height={box}>
-        {ring(size / 2 + 5 * k, 10 * k, 0.18)}
-        {ring(size / 2 + 2 * k, 4 * k, 1)}
-      </Svg>
-    </AnimatedView>
+    <>
+      <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
+        <AnimatedView style={[StyleSheet.absoluteFill, glowStyle]}>
+          <Svg width={box} height={box}>
+            {ring(size / 2 + 6 * k, 12 * k, 0.22)}
+          </Svg>
+        </AnimatedView>
+        <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+          {ring(r, 4 * k, 1)}
+        </Svg>
+      </AnimatedView>
+      <AnimatedView style={[StyleSheet.absoluteFill, streakStyle]}>
+        <Svg width={box} height={box}>
+          <Circle
+            cx={c}
+            cy={c}
+            r={r}
+            stroke="#FFFFFF"
+            strokeOpacity={0.9}
+            strokeWidth={4 * k}
+            strokeLinecap="round"
+            strokeDasharray={[streakLength, 2 * Math.PI * r]}
+            fill="none"
+            transform={`rotate(-90 ${c} ${c})`}
+          />
+        </Svg>
+      </AnimatedView>
+    </>
   );
 }
 
-// Laurel: fine gold laurel branches rising up both sides from beneath
-// the photo, and a faint gold hairline ring. Still.
+// Laurel: polished gold laurel branches rising up both sides from beneath
+// the photo, and a faint gold hairline ring. Every 3.5 s a wave of light
+// climbs the leaves from the stems to the tips.
+const LEAVES_PER_SIDE = 9;
+
 function Laurel({ size, box }: PartProps) {
   const k = size / 84;
   const c = box / 2;
   const r = size / 2 + 7 * k; // the branches' stem, just outside the photo
-  const parts: React.ReactNode[] = [];
+  // -1 means Reduce Motion: no wave.
+  const wave = useLoop(3500, -1);
+  const stems: React.ReactNode[] = [];
+  const leaves: React.ReactNode[] = [];
+  const shines: React.ReactNode[] = [];
   for (const side of [-1, 1]) {
     // Angles in degrees from the bottom of the circle, going up each side.
     const toPoint = (fromBottom: number) => {
@@ -251,8 +309,8 @@ function Laurel({ size, box }: PartProps) {
       const point = toPoint(a);
       stem += `${a === 10 ? 'M' : 'L'}${point.x.toFixed(2)} ${point.y.toFixed(2)} `;
     }
-    parts.push(<Path key={`stem${side}`} d={stem} stroke={GOLD} strokeWidth={1.2 * k} fill="none" />);
-    for (let leaf = 0; leaf < 9; leaf++) {
+    stems.push(<Path key={`stem${side}`} d={stem} stroke={GOLD} strokeWidth={1.2 * k} fill="none" />);
+    for (let leaf = 0; leaf < LEAVES_PER_SIDE; leaf++) {
       const a = 18 + leaf * 16;
       const point = toPoint(a);
       // The direction the stem runs at this point (pointing up the
@@ -261,17 +319,16 @@ function Laurel({ size, box }: PartProps) {
       const scale = 1 - leaf * 0.06;
       for (const out of [1, -1]) {
         const angle = along + out * 35 * side + 90;
-        parts.push(
-          <Ellipse
-            key={`leaf${side}-${leaf}-${out}`}
-            cx={0}
-            cy={-5 * k}
-            rx={2.6 * k * scale}
-            ry={6.5 * k * scale}
-            fill="url(#laurelGold)"
-            transform={`translate(${point.x.toFixed(2)} ${point.y.toFixed(2)}) rotate(${angle.toFixed(1)})`}
-          />
-        );
+        const shape = {
+          cx: 0,
+          cy: -5 * k,
+          rx: 2.6 * k * scale,
+          ry: 6.5 * k * scale,
+          transform: `translate(${point.x.toFixed(2)} ${point.y.toFixed(2)}) rotate(${angle.toFixed(1)})`,
+        };
+        const key = `${side}-${leaf}-${out}`;
+        leaves.push(<Ellipse key={key} {...shape} fill="url(#laurelGold)" />);
+        shines.push(<LeafShine key={key} shape={shape} wave={wave} at={leaf / LEAVES_PER_SIDE} />);
       }
     }
   }
@@ -293,37 +350,103 @@ function Laurel({ size, box }: PartProps) {
         strokeWidth={1 * k}
         fill="none"
       />
-      {parts}
+      {stems}
+      {leaves}
+      {shines}
     </Svg>
   );
 }
 
-// Prism: a white ring with red and blue fringes slipping out on opposite
-// sides, like light split by a camera lens. Still.
+const AnimatedEllipse = Animated.createAnimatedComponent(Ellipse);
+
+// The light on one leaf: lit as the wave passes its place on the branch
+// (`at`, 0 at the stem to 1 at the tip).
+function LeafShine({
+  shape,
+  wave,
+  at,
+}: {
+  shape: { cx: number; cy: number; rx: number; ry: number; transform: string };
+  wave: SharedValue<number>;
+  at: number;
+}) {
+  const props = useAnimatedProps(() => {
+    if (wave.value < 0) return { opacity: 0 };
+    // The wave climbs during the first 60% of the loop, then rests.
+    const front = wave.value / 0.6;
+    const distance = Math.abs(front - at);
+    return { opacity: Math.max(0, 1 - distance * 5) * 0.9 };
+  });
+  return <AnimatedEllipse {...shape} fill={CROWN_GOLD.shine} animatedProps={props} />;
+}
+
+// Prism: a white ring with red and blue fringes, like light split by a
+// camera lens. The fringes slowly circle the ring (6 s a turn), as if the
+// light source were moving, and a glint crosses the white ring.
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+
 function Prism({ size, box }: PartProps) {
   const k = size / 84;
   const c = box / 2;
   const r = size / 2 + 1.5 * k;
+  const shift = 1.4 * k;
+  const turn = useLoop(6000, 0.125);
+  const glint = useLoop(4000, 0.7, Easing.inOut(Easing.quad));
+  const redProps = useAnimatedProps(() => {
+    const angle = turn.value * Math.PI * 2;
+    return { cx: c + shift * Math.cos(angle), cy: c + shift * Math.sin(angle) };
+  });
+  const blueProps = useAnimatedProps(() => {
+    const angle = turn.value * Math.PI * 2;
+    return { cx: c - shift * Math.cos(angle), cy: c - shift * Math.sin(angle) };
+  });
+  const glintStyle = useAnimatedStyle(() => {
+    const p = glint.value;
+    return {
+      opacity: interpolate(p, [0, 0.06, 0.45, 0.5, 1], [0, 1, 1, 0, 0]),
+      transform: [{ rotate: `${interpolate(p, [0, 0.5, 1], [20, 380, 380])}deg` }],
+    };
+  });
+  const glintLength = 2 * Math.PI * r * 0.1;
   return (
-    <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
-      <Circle
-        cx={c - 1 * k}
-        cy={c - 0.5 * k}
-        r={r + 1 * k}
-        stroke="rgba(255, 70, 90, 0.55)"
-        strokeWidth={2.5 * k}
-        fill="none"
-      />
-      <Circle
-        cx={c + 1 * k}
-        cy={c + 0.5 * k}
-        r={r + 1 * k}
-        stroke="rgba(60, 170, 255, 0.55)"
-        strokeWidth={2.5 * k}
-        fill="none"
-      />
-      <Circle cx={c} cy={c} r={r} stroke="rgba(255, 255, 255, 0.92)" strokeWidth={2 * k} fill="none" />
-    </Svg>
+    <>
+      <Svg width={box} height={box} style={StyleSheet.absoluteFill}>
+        <AnimatedCircle
+          cx={c}
+          cy={c}
+          r={r + 1 * k}
+          stroke="rgba(255, 70, 90, 0.6)"
+          strokeWidth={2.5 * k}
+          fill="none"
+          animatedProps={redProps}
+        />
+        <AnimatedCircle
+          cx={c}
+          cy={c}
+          r={r + 1 * k}
+          stroke="rgba(60, 170, 255, 0.6)"
+          strokeWidth={2.5 * k}
+          fill="none"
+          animatedProps={blueProps}
+        />
+        <Circle cx={c} cy={c} r={r} stroke="rgba(255, 255, 255, 0.92)" strokeWidth={2 * k} fill="none" />
+      </Svg>
+      <AnimatedView style={[StyleSheet.absoluteFill, glintStyle]}>
+        <Svg width={box} height={box}>
+          <Circle
+            cx={c}
+            cy={c}
+            r={r}
+            stroke="#FFFFFF"
+            strokeWidth={3 * k}
+            strokeLinecap="round"
+            strokeDasharray={[glintLength, 2 * Math.PI * r]}
+            fill="none"
+            transform={`rotate(-90 ${c} ${c})`}
+          />
+        </Svg>
+      </AnimatedView>
+    </>
   );
 }
 

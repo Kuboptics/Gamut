@@ -174,3 +174,22 @@ ends, Settings gets a "Winner preview" tool next to the existing
   band of light sweeps across the crown. No confetti with Reduce Motion.
 - "Choose your border" turns the moment's own window into the picker
   (cross-fade), with no flash back to the app between them.
+
+## Changes from the second review (2026-12-17)
+
+- The closing line is now "Show off your new border in Cycle {N+1}."
+  (was "Good luck in Cycle {N+1}.").
+- Bigger crown in the moment (168 pt wide) and bigger previews in the
+  picker (84 pt).
+- "Choose your border" and "Select" are real Apple glass: the glass forms
+  in when the buttons appear instead of fading (a fade switches it off).
+- Lighter confetti (24 plain pieces) and a count-up that redraws only its
+  own line, so the burst stays smooth.
+- Every border now moves, with Starlight as the bar: Gilded's reflections
+  travel round the ring with a glint every 3 s and a faint gold light;
+  Halo has a point of light and trail circling it; Spectrum has a white
+  streak running against its turn and a breathing glow; Laurel has a wave
+  of light climbing the leaves; Prism's red and blue fringes circle the
+  ring with a glint. All still with Reduce Motion.
+- A friend's profile leaves room above a bordered photo equal to the
+  border's reach, so Halo's glow is not cut.

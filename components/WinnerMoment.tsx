@@ -13,7 +13,6 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import Svg, { Path } from 'react-native-svg';
 
 import { darkColors, fonts, spacing } from '../constants/theme';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -21,6 +20,7 @@ import type { WinnerBorderId } from '../lib/winnerBorders';
 import { BorderPickerPage } from './BorderPicker';
 import { PressableOpacity } from './PressableOpacity';
 import { PrimaryButton } from './PrimaryButton';
+import { LIQUID_GLASS_AVAILABLE } from './GlassSurface';
 import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
 
 // The winner moment: shown once, over Today, to the player(s) who won the
@@ -35,14 +35,15 @@ import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
 //               the glow brightens, and a success haptic
 //   1.45 to 2.25 a band of light sweeps across the crown
 //   1.5 to 2.6  "WINNER · CYCLE N" appears and the points count up
-//   2.9         "Good luck in Cycle N+1."
-//   3.3         the two buttons
+//   2.9         "Show off your new border in Cycle N+1."
+//   3.3         the two buttons (the glass button forms in with Apple's
+//               own animation: fading glass would switch it off)
 // "Choose your border" turns this same window into the border picker, so
 // there is no flash back to the app in between. With Reduce Motion on,
 // everything is simply there (no confetti), and the haptic still plays.
 // The moment is always drawn dark, whatever the app's theme, like a stage.
 
-const CROWN_WIDTH = 132;
+const CROWN_WIDTH = 168;
 const DRAW_MS = 1000;
 const FILL_AT = 1000;
 const BURST_AT = 1250;
@@ -128,11 +129,11 @@ function MomentContent({
   const title = useSharedValue(0);
   const luck = useSharedValue(0);
   const buttons = useSharedValue(0);
-  const [shownPoints, setShownPoints] = useState(0);
+  // Apple's glass on "Choose your border" switches on when the buttons appear.
+  const [buttonsReady, setButtonsReady] = useState(false);
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
-    let frame = 0;
     // The haptic lands with the burst, the moment the crown turns gold.
     timers.push(
       setTimeout(
@@ -148,7 +149,8 @@ function MomentContent({
       title.value = 1;
       luck.value = 1;
       buttons.value = 1;
-      setShownPoints(points);
+      // Just after the window's own fade-in, which would switch the glass off.
+      timers.push(setTimeout(() => setButtonsReady(true), 400));
     } else {
       const ease = Easing.out(Easing.cubic);
       draw.value = withTiming(1, { duration: DRAW_MS, easing: Easing.inOut(Easing.quad) });
@@ -164,25 +166,11 @@ function MomentContent({
       title.value = withDelay(COUNT_AT, withTiming(1, { duration: 450, easing: ease }));
       luck.value = withDelay(LUCK_AT, withTiming(1, { duration: 450, easing: ease }));
       buttons.value = withDelay(BUTTONS_AT, withTiming(1, { duration: 450, easing: ease }));
-      // Count the points up, easing out so the last numbers land slowly.
-      timers.push(
-        setTimeout(() => {
-          const start = Date.now();
-          const tick = () => {
-            const t = Math.min(1, (Date.now() - start) / COUNT_MS);
-            setShownPoints(Math.round(points * (1 - Math.pow(1 - t, 3))));
-            if (t < 1) frame = requestAnimationFrame(tick);
-          };
-          frame = requestAnimationFrame(tick);
-        }, COUNT_AT)
-      );
+      timers.push(setTimeout(() => setButtonsReady(true), BUTTONS_AT));
     }
 
-    return () => {
-      timers.forEach(clearTimeout);
-      cancelAnimationFrame(frame);
-    };
-  }, [reducedMotion, points, draw, fill, shine, burst, glow, title, luck, buttons]);
+    return () => timers.forEach(clearTimeout);
+  }, [reducedMotion, draw, fill, shine, burst, glow, title, luck, buttons]);
 
   // Each line fades in and rises a few points into place.
   const titleStyle = useAnimatedStyle(() => ({
@@ -193,10 +181,13 @@ function MomentContent({
     opacity: luck.value,
     transform: [{ translateY: (1 - luck.value) * 10 }],
   }));
-  const buttonsStyle = useAnimatedStyle(() => ({
-    opacity: buttons.value,
+  // With Apple's glass, only the button's label and sheen fade (the
+  // glass itself forms in); without it, the whole button fades.
+  const buttonsMoveStyle = useAnimatedStyle(() => ({
+    opacity: LIQUID_GLASS_AVAILABLE ? 1 : buttons.value,
     transform: [{ translateY: (1 - buttons.value) * 10 }],
   }));
+  const buttonsFadeStyle = useAnimatedStyle(() => ({ opacity: buttons.value }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
   // A ring of light that spreads out from the crown at the burst.
   const ringStyle = useAnimatedStyle(() => {
@@ -223,22 +214,62 @@ function MomentContent({
           <Text style={styles.kicker} allowFontScaling={false}>
             WINNER · CYCLE {wonCycle}
           </Text>
-          <Text style={styles.points} maxFontSizeMultiplier={1.2}>
-            {shownPoints.toLocaleString('en-US')}
-            <Text style={styles.pointsUnit}> pts</Text>
-          </Text>
+          <CountUp points={points} startAfterMs={reducedMotion ? 0 : COUNT_AT} instant={reducedMotion} />
         </Animated.View>
         <Animated.View style={luckStyle}>
-          <Text style={styles.luck}>Good luck in Cycle {wonCycle + 1}.</Text>
+          <Text style={styles.luck}>Show off your new border in Cycle {wonCycle + 1}.</Text>
         </Animated.View>
       </View>
-      <Animated.View style={[styles.buttons, buttonsStyle]}>
-        <PrimaryButton label="Choose your border" onPress={onChooseBorder} variant="glass" tint={CROWN_GOLD.base} />
-        <PressableOpacity onPress={onClose} hitSlop={8} accessibilityRole="button" style={styles.later}>
-          <Text style={styles.laterText}>Later</Text>
-        </PressableOpacity>
+      <Animated.View style={[styles.buttons, buttonsMoveStyle]}>
+        <PrimaryButton
+          label="Choose your border"
+          onPress={onChooseBorder}
+          variant="glass"
+          tint={CROWN_GOLD.base}
+          glassReady={buttonsReady}
+          glassFormIn
+          contentStyle={LIQUID_GLASS_AVAILABLE ? buttonsFadeStyle : undefined}
+        />
+        <Animated.View style={buttonsFadeStyle}>
+          <PressableOpacity onPress={onClose} hitSlop={8} accessibilityRole="button" style={styles.later}>
+            <Text style={styles.laterText}>Later</Text>
+          </PressableOpacity>
+        </Animated.View>
       </Animated.View>
     </View>
+  );
+}
+
+// The points, counting up from 0 and easing out so the last numbers land
+// slowly. Its own small component, so each new number redraws only this
+// line and not the whole moment.
+function CountUp({ points, startAfterMs, instant }: { points: number; startAfterMs: number; instant: boolean }) {
+  const [shown, setShown] = useState(instant ? points : 0);
+  useEffect(() => {
+    if (instant) {
+      setShown(points);
+      return;
+    }
+    let frame = 0;
+    const timer = setTimeout(() => {
+      const start = Date.now();
+      const tick = () => {
+        const t = Math.min(1, (Date.now() - start) / COUNT_MS);
+        setShown(Math.round(points * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) frame = requestAnimationFrame(tick);
+      };
+      frame = requestAnimationFrame(tick);
+    }, startAfterMs);
+    return () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+    };
+  }, [points, startAfterMs, instant]);
+  return (
+    <Text style={styles.points} maxFontSizeMultiplier={1.2}>
+      {shown.toLocaleString('en-US')}
+      <Text style={styles.pointsUnit}> pts</Text>
+    </Text>
   );
 }
 
@@ -246,13 +277,14 @@ function MomentContent({
 
 // Gold, champagne and a little white: the win's colors, nothing else.
 const CONFETTI_COLORS = [CROWN_GOLD.shine, CROWN_GOLD.light, CROWN_GOLD.base, CROWN_GOLD.deep, '#FFFFFF'];
-const CONFETTI_COUNT = 34;
+// Kept modest, and every piece a plain view (no drawing inside), so the
+// burst stays smooth.
+const CONFETTI_COUNT = 24;
 const GRAVITY = 900; // points per second per second
 const BURST_SECONDS = BURST_MS / 1000;
-const STAR_PATH = 'M0 -1 Q0.16 -0.16 1 0 Q0.16 0.16 0 1 Q-0.16 0.16 -1 0 Q-0.16 -0.16 0 -1 Z';
 
 type Piece = {
-  kind: 'strip' | 'dot' | 'star';
+  kind: 'strip' | 'dot' | 'diamond';
   color: string;
   size: number;
   // Launch speed in points per second (negative vy is upward).
@@ -269,7 +301,7 @@ type Piece = {
 function makePieces(): Piece[] {
   const random = (min: number, max: number) => min + Math.random() * (max - min);
   return Array.from({ length: CONFETTI_COUNT }, (_, index) => {
-    const kinds: Piece['kind'][] = ['strip', 'strip', 'dot', 'star'];
+    const kinds: Piece['kind'][] = ['strip', 'strip', 'dot', 'diamond'];
     return {
       kind: kinds[index % kinds.length],
       color: CONFETTI_COLORS[index % CONFETTI_COLORS.length],
@@ -313,7 +345,8 @@ function ConfettiPiece({ piece, burst }: { piece: Piece; burst: SharedValue<numb
       transform: [
         { translateX: x - width / 2 },
         { translateY: y - height / 2 },
-        { rotate: `${piece.spin * t * 360}deg` },
+        // Diamonds are squares turned a quarter of the way.
+        { rotate: `${piece.spin * t * 360 + (piece.kind === 'diamond' ? 45 : 0)}deg` },
         // Strips flip as they turn, like paper catching the light.
         { scaleY: piece.kind === 'strip' ? Math.cos(t * piece.swaySpeed * 1.3) : 1 },
       ],
@@ -325,16 +358,10 @@ function ConfettiPiece({ piece, burst }: { piece: Piece; burst: SharedValue<numb
         styles.piece,
         { width, height },
         piece.kind === 'dot' && { borderRadius: width / 2 },
-        piece.kind !== 'star' && { backgroundColor: piece.color },
+        { backgroundColor: piece.color },
         style,
       ]}
-    >
-      {piece.kind === 'star' && (
-        <Svg width={width} height={height} viewBox="-1 -1 2 2">
-          <Path d={STAR_PATH} fill={piece.color} />
-        </Svg>
-      )}
-    </Animated.View>
+    />
   );
 }
 

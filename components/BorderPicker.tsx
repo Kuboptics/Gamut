@@ -14,7 +14,10 @@ import { CROWN_GOLD } from './WinnerBorder';
 // borders, side by side, so you choose by seeing them on you. Opened from
 // the winner moment and from Settings > Winner's border.
 
-const PREVIEW_SIZE = 64;
+const PREVIEW_SIZE = 84;
+// Apple's glass switches itself off if it is on screen while its window
+// fades in, so the Select button's glass forms in just after the fade.
+const GLASS_AFTER_FADE_MS = 350;
 
 type BorderPickerProps = {
   visible: boolean;
@@ -92,7 +95,14 @@ export function BorderPickerPage({
       </View>
 
       <View style={styles.buttons}>
-        <PrimaryButton label="Select" onPress={() => onWear(selected)} variant="glass" tint={CROWN_GOLD.base} />
+        <PrimaryButton
+          label="Select"
+          onPress={() => onWear(selected)}
+          variant="glass"
+          glassReady
+          glassDelay={GLASS_AFTER_FADE_MS}
+          glassFormIn
+        />
         <PressableOpacity onPress={onClose} hitSlop={8} accessibilityRole="button" style={styles.cancel}>
           <Text style={styles.cancelText}>Cancel</Text>
         </PressableOpacity>
@@ -128,14 +138,14 @@ const makeStyles = (colors: ThemeColors) =>
       flexDirection: 'row',
       flexWrap: 'wrap',
       justifyContent: 'center',
-      rowGap: spacing.xl,
+      rowGap: spacing.lg,
     },
     // Each option leaves room around the photo for the border's glow and
     // laurels, which reach outside the avatar.
     option: {
       width: '50%',
       alignItems: 'center',
-      paddingTop: spacing.xl,
+      paddingTop: spacing.lg,
       gap: spacing.md,
     },
     optionName: {

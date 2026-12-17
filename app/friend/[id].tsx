@@ -15,6 +15,7 @@ import { GlassSurface } from '../../components/GlassSurface';
 import { MedalProgress } from '../../components/MedalProgress';
 import { PastMedals } from '../../components/PastMedals';
 import { PressableOpacity } from '../../components/PressableOpacity';
+import { WINNER_BORDER_PAD_RATIO } from '../../components/WinnerBorder';
 import { motionEasing, motionReduceMotion } from '../../constants/motion';
 import { fonts, spacing, type ThemeColors } from '../../constants/theme';
 import { useAuth } from '../../context/AuthContext';
@@ -429,8 +430,10 @@ const makeStyles = (colors: ThemeColors) =>
     avatar: {
       marginBottom: spacing.xs,
     },
+    // As much room as a border reaches above the photo (see
+    // components/WinnerBorder.tsx), so the top of the screen never cuts it.
     avatarWithBorder: {
-      marginTop: spacing.xl,
+      marginTop: Math.round(AVATAR_SIZE * WINNER_BORDER_PAD_RATIO) + spacing.xs,
     },
     name: {
       ...fonts.primary,
