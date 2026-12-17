@@ -193,3 +193,63 @@ ends, Settings gets a "Winner preview" tool next to the existing
   ring with a glint. All still with Reduce Motion.
 - A friend's profile leaves room above a bordered photo equal to the
   border's reach, so Halo's glow is not cut.
+
+## Cycle results: medal and crown in one moment (2026-12-17, third review)
+
+Hadrien: every cycle gives a player a medal, so the medal and the crown
+are built together, as one moment (his pick, option A of three: B was a
+medal moment then a separate winner moment, C a medal moment with the
+winner moment replacing it for winners).
+
+### Why
+A medal is earned every cycle but today it just appears on the Progress
+tab. The moment that celebrates a win should celebrate the medal too,
+for everyone, with the crown as the extra beat for the winner.
+
+### Who sees it, and when
+- The first time a player opens Today in a new cycle, once per cycle
+  (the same "seen for cycle N" flag on the phone as before, now for the
+  whole moment).
+- Anyone who earned a medal in the cycle that just ended (Bronze 300,
+  Silver 650, Gold 950, Diamond 1,250, from local history with
+  `cyclePoints` and `badgeForPoints`, so it works signed out too), and
+  anyone crowned.
+- No medal and no crown: nothing (my call: nothing to celebrate, and no
+  hints by design).
+- Winner check needs the network. My call: if it fails or takes over a
+  few seconds, nothing shows on that launch and it tries again next
+  launch; signed-out players get the medal beat only.
+
+### The sequence
+Beat 1, the medal (everyone who earned one):
+- The hexagon's outline draws itself in the medal's metal (about 0.8 s),
+  then the medal (components/Medal.tsx, the same one as Past medals)
+  fills in.
+- A small burst in the medal's own metal (its shades plus a little
+  white), a few glints on the medal, and a light haptic.
+- "GOLD MEDAL · CYCLE 4" (in the medal's color) and the points counting
+  up (the result screen's count-up look, counted on the animation thread).
+- Not a winner: "Cycle 5 starts now." and one glass button, **Continue**.
+
+Beat 2, the crown (winners only, about a second after beat 1):
+- The gold crown drops onto the top of the medal and lands with the big
+  gold confetti burst, the ring of light, the glow flare and the success
+  haptic (what the winner moment does today).
+- The label becomes "WINNER · CYCLE 4", with "Gold medal" as a small
+  line under the points, then "Show off your new border in Cycle 5." and
+  **Choose your border** / **Later**, the picker opening in the same
+  window as now.
+- A winner without a medal (under 300 points) gets beat 2 alone: the
+  crown moment as it is today.
+
+Gold confetti stays reserved for the crown, so winning still feels
+bigger than a medal. Reduce Motion: the final frame at once, haptic kept.
+
+### Dev preview
+Settings > Winner preview becomes "Cycle results preview": pick a medal
+(none, Bronze, Silver, Gold, Diamond) and whether you won, then play it.
+"Pretend I'm the winner" stays for the borders.
+
+### Not changing
+Medal thresholds and points, the crown rule, the borders, the picker,
+the database step (crown_border, crown_border_cycle).
