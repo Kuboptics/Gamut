@@ -193,7 +193,7 @@ function makeStyles(colors: ThemeColors) {
       fontSize: 13,
       color: colors.textMuted,
       textAlign: 'center',
-      marginTop: spacing.sm,
+      marginTop: spacing.lg,
     },
     // Out of sight to the left, at full size, ready to be captured.
     offscreen: {
