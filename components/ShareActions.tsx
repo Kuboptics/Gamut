@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
@@ -9,7 +9,6 @@ import { useHistory } from '../context/HistoryContext';
 import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { nameColor } from '../lib/colorName';
 import { pointsForDay } from '../lib/cycle';
-import { shouldCopyOnReturn } from '../lib/shareAutoCopy';
 import { copyShareLink, shareMore, shareToInstagramStory } from '../lib/shareResult';
 import { GlassSurface } from './GlassSurface';
 import { PressableOpacity } from './PressableOpacity';
@@ -62,12 +61,6 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
   // True for a moment after the link is copied: the Link button turns
   // green with a check mark, the same green as a passed round.
   const [copied, setCopied] = useState(false);
-  // Set once Instagram opened with the Story: the link is copied when the
-  // player comes back to Gamut. It can't be copied before, because
-  // handing the sticker to Instagram replaces whatever is on the clipboard.
-  // Holds when that happened (Date.now()), or null when there is nothing
-  // to copy; lib/shareAutoCopy.ts decides whether a return still counts.
-  const storySharedAt = useRef<number | null>(null);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 0 shows "Link", 1 shows the green "Copied"; in between, the two
   // buttons cross-fade. Reanimated skips the fade when the iPhone's
@@ -105,18 +98,6 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
       if (copiedTimer.current) clearTimeout(copiedTimer.current);
     };
   }, []);
-
-  // Back from Instagram after a Story share: copy the link once.
-  const hex = record?.hex;
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active' || !hex) return;
-      const copyNow = shouldCopyOnReturn(storySharedAt.current, Date.now());
-      storySharedAt.current = null; // Only the first return counts.
-      if (copyNow) copyLink(hex, average);
-    });
-    return () => subscription.remove();
-  }, [hex, average]);
 
   if (!record) return null;
 
@@ -170,12 +151,7 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
       <View style={styles.row}>
         <PressableOpacity
           style={styles.cell}
-          onPress={() =>
-            run('sticker', async (sticker) => {
-              const opened = await shareToInstagramStory(sticker, record.hex, average);
-              if (opened) storySharedAt.current = Date.now();
-            })
-          }
+          onPress={() => run('sticker', (sticker) => shareToInstagramStory(sticker, record.hex, average))}
           accessibilityRole="button"
           accessibilityLabel="Share to your Instagram Story"
         >

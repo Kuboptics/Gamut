@@ -60,25 +60,24 @@ export async function copyShareLink(hex: string, score: number): Promise<void> {
 }
 
 // Opens Instagram with the card as a sticker on a new Story, over a
-// gradient of the day's color. Resolves true only when Instagram opened,
-// so the caller knows to copy the link when the player comes back.
-export async function shareToInstagramStory(sticker: View, hex: string, score: number): Promise<boolean> {
+// gradient of the day's color.
+export async function shareToInstagramStory(sticker: View, hex: string, score: number): Promise<void> {
   const share = loadShare();
   if (!share || !loadViewShot()) {
     needsNewBuild();
-    return false;
+    return;
   }
   if (!META_APP_ID) {
     Alert.alert('Instagram is not set up yet', 'The app needs its Meta app ID before it can post Stories.');
-    return false;
+    return;
   }
   const hasInstagram = await Linking.canOpenURL('instagram-stories://share').catch(() => false);
   if (!hasInstagram) {
     Alert.alert('Instagram is not installed', 'Install Instagram to share your result as a Story.');
-    return false;
+    return;
   }
   const image = await captureView(sticker, 'base64');
-  if (!image) return false;
+  if (!image) return;
 
   const link = sharePageLink(hex, score);
   const background = storyBackground(hex);
@@ -86,9 +85,8 @@ export async function shareToInstagramStory(sticker: View, hex: string, score: n
   // Instagram gives no way for other apps to add a Link sticker (tested: it
   // ignores linkUrl). The sticker itself travels to Instagram through the
   // iPhone clipboard, which replaces anything copied before. So the card
-  // shows the App Store badge, and the app copies the link when the player
-  // comes back from Instagram (components/ShareActions.tsx), ready to paste
-  // into a Link sticker.
+  // shows the App Store badge, and players who want a Link sticker tap
+  // Link in Gamut afterwards (components/ShareActions.tsx) and paste it.
   await share.default.shareSingle({
     social: share.Social.InstagramStories,
     appId: META_APP_ID,
@@ -98,7 +96,6 @@ export async function shareToInstagramStory(sticker: View, hex: string, score: n
     // Only honored for apps Instagram has approved; harmless otherwise.
     attributionURL: link,
   });
-  return true;
 }
 
 // The iPhone share sheet (Messages, Save Image, and so on) with the card

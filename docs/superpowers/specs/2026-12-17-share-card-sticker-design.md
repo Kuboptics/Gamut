@@ -43,14 +43,13 @@ point to the App Store instead, and the link should be easy to paste.
 - **"More" button** (Messages, Save Image): the same card centered on a
   dark backdrop tinted with the day's color, 1080 x 1350 (4:5), so it has
   no transparent corners in Photos.
-- **Copy link (Hadrien):** a third share button, "Copy link", copies the
-  share page link for that day (`sharePageLink(hex, score)`), with a short
-  "Link copied" confirmation. Because handing the sticker to Instagram goes
-  through the iPhone clipboard and wipes it, the app also copies the link
-  by itself when the player comes back to Gamut after a Story share, and
-  shows the same confirmation. (My call: the share page rather than the
-  App Store link, because it shows the day's color and score and works for
-  Android viewers.)
+- **Link button (Hadrien):** a third share button copies the share page
+  link for that day (`sharePageLink(hex, score)`); the button itself turns
+  green with a check and "Copied" for 10 s, then fades back. The link is
+  copied only when the player taps it: no automatic copy after a Story
+  share (tried, removed at Hadrien's request 2026-12-17). (My call: the
+  share page rather than the App Store link, because it shows the day's
+  color and score and works for Android viewers.)
 
 ## Constraints
 - OTA only: no new packages, no change to app.json, eas.json, metro config
@@ -69,6 +68,6 @@ point to the App Store instead, and the link should be easy to paste.
 
 ## Check
 On the phone: share a day to Instagram (card centered and movable, rounded,
-shadowed, gradient behind); come back to Gamut and see "Link copied", then
-paste it in a Link sticker. Share through More (card on the dark backdrop).
+shadowed, gradient behind); tap Link in Gamut, then paste it in a Link
+sticker. Share through More (card on the dark backdrop).
 Copy link button works on its own. A day without photos still looks right.
