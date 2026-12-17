@@ -12,6 +12,7 @@ import { useTheme, useThemedStyles } from '../context/ThemeContext';
 import { useModalContent } from '../hooks/useModalContent';
 import type { Achievement } from '../lib/achievements';
 import type { WornBorder } from '../lib/borderData';
+import { getBorderPreview, setBorderPreview } from '../lib/borderPreview';
 import { ACHIEVEMENT_BORDERS, type AchievementBorderId, type ChosenBorderId } from '../lib/borders';
 import { getDailyTarget } from '../lib/dailyColor';
 import { AmbientBackground } from './AmbientBackground';
@@ -147,6 +148,10 @@ function ProfilePage({
     setFocused(choice);
     if (choice === 'winner') return;
     if (borderDetails(choice, progress, unlockAll, winnerNow, lastCycle, creator).locked) return;
+    // Gamut Dev only: a test border set with "Wear border" (Settings) would
+    // keep covering the one you just picked, so picking one turns it off.
+    // (Always off in players' apps.)
+    if (getBorderPreview().border) setBorderPreview({ border: null });
     const value = choice === 'none' ? null : choice;
     if (value === chosen) return;
     setOptimistic({ value });
