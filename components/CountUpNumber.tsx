@@ -14,7 +14,7 @@ import Animated, { Easing, useAnimatedProps, useSharedValue, withDelay, withTimi
 const AnimatedTextInput = Animated.createAnimatedComponent(TextInput);
 
 // "1117" to "1,117", on the animation thread.
-function withThousands(value: number): string {
+export function withThousands(value: number): string {
   'worklet';
   const digits = String(Math.round(value));
   let result = '';
