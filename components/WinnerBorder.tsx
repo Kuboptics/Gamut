@@ -185,6 +185,33 @@ function pointAt(c: number, r: number, angle: number) {
 
 // ---------- Shared parts ----------
 
+// Moving layers (turning or growing) are drawn at twice the screen's
+// resolution and shrunk back to size. iOS moves a layer as a flat picture,
+// and a picture drawn at exactly screen size goes soft and jagged at its
+// fine edges once it is turned or scaled; with twice the detail, it stays
+// sharp.
+const SUPERSAMPLE = 2;
+
+function SharpSvg({ box, children }: { box: number; children: ReactNode }) {
+  const big = box * SUPERSAMPLE;
+  return (
+    <View
+      style={{
+        position: 'absolute',
+        width: big,
+        height: big,
+        left: (box - big) / 2,
+        top: (box - big) / 2,
+        transform: [{ scale: 1 / SUPERSAMPLE }],
+      }}
+    >
+      <Svg width={big} height={big} viewBox={`0 0 ${box} ${box}`}>
+        {children}
+      </Svg>
+    </View>
+  );
+}
+
 // A ring of polished gold whose shine faces the light. The ring is drawn
 // lit from the top (bright there, through gold, to shadow at the bottom)
 // and the whole drawing turns to the light's angle: on a circle, turning
@@ -216,7 +243,7 @@ function LitRing({
     <>
       {metal && (
         <AnimatedView style={[StyleSheet.absoluteFill, turnStyle]}>
-          <Svg width={box} height={box}>
+          <SharpSvg box={box}>
             <Defs>
               <RadialGradient id={id} cx={c} cy={c - r} r={box * 0.62} gradientUnits="userSpaceOnUse">
                 <Stop offset="0" stopColor={CROWN_GOLD.shine} />
@@ -227,11 +254,11 @@ function LitRing({
               </RadialGradient>
             </Defs>
             <Circle cx={c} cy={c} r={r} stroke={`url(#${id})`} strokeWidth={width} fill="none" />
-          </Svg>
+          </SharpSvg>
         </AnimatedView>
       )}
       <AnimatedView style={[StyleSheet.absoluteFill, glintStyle]}>
-        <Svg width={box} height={box}>
+        <SharpSvg box={box}>
           <Defs>
             <RadialGradient id={`${id}g`} cx={c} cy={c - r} r={box * 0.2} gradientUnits="userSpaceOnUse">
               <Stop offset="0" stopColor="#FFFFFF" stopOpacity={1} />
@@ -239,7 +266,7 @@ function LitRing({
             </RadialGradient>
           </Defs>
           <Circle cx={c} cy={c} r={r} stroke={`url(#${id}g)`} strokeWidth={width} fill="none" />
-        </Svg>
+        </SharpSvg>
       </AnimatedView>
     </>
   );
@@ -362,7 +389,7 @@ function glyphNodes(
 }
 
 function legendFontSize(k: number): number {
-  return Math.max(5.5, 6.2 * k);
+  return Math.max(6, 6.8 * k);
 }
 
 // ---------- Starlight ----------
@@ -441,12 +468,15 @@ function Star({ light, at, x, y, size }: { light: Light; at: number; x: number; 
     const lit = lightOn(at, light.angle.value, 6) * light.strength.value;
     return {
       opacity: 0.45 + 0.55 * lit,
-      transform: [{ scale: 0.75 + 0.45 * lit }, { rotate: `${lit * 45}deg` }],
+      // Drawn twice as big and shrunk (see SUPERSAMPLE), so it is never
+      // enlarged past the detail it was drawn with.
+      transform: [{ scale: (0.75 + 0.45 * lit) / SUPERSAMPLE }, { rotate: `${lit * 45}deg` }],
     };
   });
+  const big = size * SUPERSAMPLE;
   return (
-    <AnimatedView style={[styles.part, { width: size, height: size, left: x - size / 2, top: y - size / 2 }, style]}>
-      <Svg width={size} height={size} viewBox="-1 -1 2 2">
+    <AnimatedView style={[styles.part, { width: big, height: big, left: x - big / 2, top: y - big / 2 }, style]}>
+      <Svg width={big} height={big} viewBox="-1 -1 2 2">
         <Path d={STAR_PATH} fill={CROWN_GOLD.shine} />
       </Svg>
     </AnimatedView>
@@ -456,8 +486,12 @@ function Star({ light, at, x, y, size }: { light: Light; at: number; x: number; 
 // ---------- Halo ----------
 
 // A soft gold light around the photo, leaning toward the light, a bright
-// fine ring, and a point of light (with its trail) that sits where the
-// light is. The inscription is written faintly, like letters of light.
+// fine ring, and a sweep of light gliding around it: a bright head with a
+// soft bloom and a long tail fading to nothing, like a reflection running
+// along polished metal. The inscription is written faintly, like letters
+// of light.
+const SWEEP_DEGREES = 90;
+const SWEEP_LAYERS = 24;
 function goldGlow(strength: number) {
   return `radial-gradient(circle closest-side, rgba(244, 212, 124, 0) 58%, rgba(244, 212, 124, ${0.7 * strength}) 63%, rgba(221, 176, 74, ${0.25 * strength}) 78%, rgba(221, 176, 74, 0) 100%)`;
 }
@@ -472,10 +506,17 @@ function Halo({ size, box, k, light, inscribed, wonCycle, glow }: LookProps) {
     const lean = 3 * k * light.strength.value;
     return { transform: [{ translateX: Math.cos(radians) * lean }, { translateY: Math.sin(radians) * lean }] };
   });
-  const pointStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${light.angle.value}deg` }] }));
-  // The point at the top of the ring and its trail behind it; the layer
-  // turns to the light.
-  const trail = [0, 5, 10, 15, 20, 25].map((degrees, index) => ({ ...pointAt(c, r, -degrees), index }));
+  const sweepStyle = useAnimatedStyle(() => ({ transform: [{ rotate: `${light.angle.value}deg` }] }));
+  const id = `halo${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // The sweep is drawn with its head at the top of the ring and its tail
+  // behind it; the layer turns to the light. The tail is many faint arcs
+  // that all end at the head and start further and further back, so they
+  // pile up into one smooth fade with no visible steps.
+  const head = pointAt(c, r, 0);
+  const sweep = Array.from({ length: SWEEP_LAYERS }, (_, index) => {
+    const start = pointAt(c, r, -SWEEP_DEGREES * (1 - index / SWEEP_LAYERS));
+    return `M${start.x.toFixed(2)} ${start.y.toFixed(2)} A${r} ${r} 0 0 1 ${head.x.toFixed(2)} ${head.y.toFixed(2)}`;
+  });
   const letters = useMemo(() => {
     if (!inscribed) return null;
     const glyphs = glyphsOnArc(`${borderLegend(wonCycle).join(' · ')} · `, 0, 360);
@@ -492,19 +533,20 @@ function Halo({ size, box, k, light, inscribed, wonCycle, glow }: LookProps) {
         {letters?.base.map((part) => part.node)}
       </Svg>
       {letters && <LitSectors box={box} parts={letters.lit} light={light} sharp={4} max={0.7} />}
-      <AnimatedView style={[StyleSheet.absoluteFill, pointStyle]}>
-        <Svg width={box} height={box}>
-          {trail.map((point) => (
-            <Circle
-              key={point.index}
-              cx={point.x}
-              cy={point.y}
-              r={(2.8 - point.index * 0.38) * k}
-              fill="#FFFFFF"
-              opacity={1 - point.index * 0.16}
-            />
+      <AnimatedView style={[StyleSheet.absoluteFill, sweepStyle]}>
+        <SharpSvg box={box}>
+          <Defs>
+            <RadialGradient id={id} cx={head.x} cy={head.y} r={6 * k} gradientUnits="userSpaceOnUse">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.9} />
+              <Stop offset="0.35" stopColor={CROWN_GOLD.shine} stopOpacity={0.45} />
+              <Stop offset="1" stopColor={CROWN_GOLD.shine} stopOpacity={0} />
+            </RadialGradient>
+          </Defs>
+          {sweep.map((d, index) => (
+            <Path key={index} d={d} stroke="#FFFFFF" strokeOpacity={0.12} strokeWidth={1.8 * k} fill="none" />
           ))}
-        </Svg>
+          <Circle cx={head.x} cy={head.y} r={6 * k} fill={`url(#${id})`} />
+        </SharpSvg>
       </AnimatedView>
     </>
   );
