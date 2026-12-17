@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
   borderLegend,
   creatorSerial,
+  isWinnerOf,
   withBoardCrown,
   cycleColors,
   isAchievementBorderId,
@@ -81,12 +82,32 @@ test('borderLegend: winner, the cycle, and its dates', () => {
 
 test('withBoardCrown: a winner the board can see wears Winner before saving it', () => {
   // Won last cycle (cycle 4) but hasn't opened the app since: Winner anyway.
-  assert.deepEqual(withBoardCrown(null, true, 4), { id: 'winner', lastCycle: 4 });
-  assert.deepEqual(withBoardCrown({ id: 'creator', lastCycle: 4, serial: 1 }, true, 4), { id: 'winner', lastCycle: 4 });
+  // Current cycle 5: won cycle 4, nothing saved yet.
+  assert.deepEqual(withBoardCrown(null, true, null, 5), { id: 'winner', lastCycle: 4 });
+  assert.deepEqual(withBoardCrown({ id: 'creator', lastCycle: 4, serial: 1 }, true, 3, 5), {
+    id: 'winner',
+    lastCycle: 4,
+  });
   // Already wearing it, or not a winner: unchanged.
   const halo = { id: 'halo' as const, lastCycle: 4 };
-  assert.equal(withBoardCrown(halo, false, 4), halo);
-  assert.equal(withBoardCrown(null, false, 4), null);
+  assert.equal(withBoardCrown(halo, false, null, 5), halo);
+  assert.equal(withBoardCrown(null, false, null, 5), null);
   const winner = { id: 'winner' as const, lastCycle: 4 };
-  assert.equal(withBoardCrown(winner, true, 4), winner);
+  assert.equal(withBoardCrown(winner, true, 5, 5), winner);
+  // Their phone saved the win and they chose another border: theirs.
+  assert.equal(withBoardCrown(halo, true, -5, 5), halo);
+  assert.equal(withBoardCrown(null, true, -5, 5), null);
+});
+
+test('a winner can wear another border: winner_cycle saved negative', () => {
+  // Won, wearing their chosen Halo instead of Winner this cycle.
+  assert.equal(wornBorderId({ border: 'halo', winnerCycle: -5 }, 5), 'halo');
+  assert.equal(wornBorderId({ border: null, winnerCycle: -5 }, 5), null);
+  // Still this cycle's winner either way (Winner stays pickable).
+  assert.equal(isWinnerOf({ border: 'halo', winnerCycle: -5 }, 5), true);
+  assert.equal(isWinnerOf({ border: null, winnerCycle: 5 }, 5), true);
+  // Not after the cycle ends, and not for other players.
+  assert.equal(isWinnerOf({ border: 'halo', winnerCycle: -5 }, 6), false);
+  assert.equal(isWinnerOf({ border: 'halo', winnerCycle: 4 }, 5), false);
+  assert.equal(isWinnerOf({ border: null, winnerCycle: null }, 5), false);
 });

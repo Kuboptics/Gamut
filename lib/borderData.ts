@@ -76,8 +76,19 @@ async function saveMyBorders(userId: string, change: { border?: string | null; w
 }
 
 // The border you chose to wear (null for none).
-export function saveChosenBorder(userId: string, border: ChosenBorderId | null): Promise<void> {
-  return saveMyBorders(userId, { border });
+// winnerOf: the cycle you won the Winner border for, when you have; picking
+// another border (or none) then sets Winner aside for that cycle, and
+// picking 'winner' wears it again. See SavedBorders (lib/borders.ts).
+export function saveChosenBorder(
+  userId: string,
+  border: ChosenBorderId | 'winner' | null,
+  winnerOf: number | null = null
+): Promise<void> {
+  if (border === 'winner') {
+    if (winnerOf === null) return Promise.reject(new Error('Winner is not yours this cycle'));
+    return saveMyBorders(userId, { winner_cycle: winnerOf });
+  }
+  return saveMyBorders(userId, winnerOf === null ? { border } : { border, winner_cycle: -winnerOf });
 }
 
 // Marks you as wearing the Winner border all of `cycle` (the cycle after

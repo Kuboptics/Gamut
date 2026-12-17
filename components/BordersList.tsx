@@ -94,8 +94,10 @@ type BordersListProps = {
   url?: string;
   // The cycle just finished (the Winner and Spectrum previews use it).
   lastCycle: number;
-  // Whether you wear the Winner border this cycle.
+  // Whether you won the Winner border for this cycle (it can be picked).
   winnerNow: boolean;
+  // Whether you wear it now (a winner may pick another border instead).
+  wearingWinner: boolean;
   // The border you chose (worn whenever Winner isn't), or null for none.
   chosen: ChosenBorderId | null;
   progress: Record<AchievementBorderId, Achievement>;
@@ -113,6 +115,7 @@ export function BordersList({
   url,
   lastCycle,
   winnerNow,
+  wearingWinner,
   chosen,
   progress,
   unlockAll,
@@ -122,7 +125,7 @@ export function BordersList({
 }: BordersListProps) {
   const styles = useThemedStyles(makeStyles);
   const fresh = useNewUnlocks(ACHIEVEMENT_BORDERS.filter((id) => progress[id].unlocked));
-  const wearing: BorderChoice = winnerNow ? 'winner' : (chosen ?? 'none');
+  const wearing: BorderChoice = wearingWinner ? 'winner' : (chosen ?? 'none');
   const rows: BorderChoice[] = ['winner', ...ACHIEVEMENT_BORDERS, 'none'];
   const row = (choice: BorderChoice) => (
     <Row
@@ -132,7 +135,7 @@ export function BordersList({
       lastCycle={lastCycle}
       details={borderDetails(choice, progress, unlockAll, winnerNow, lastCycle, creator)}
       wearing={wearing === choice}
-      next={winnerNow && chosen !== null && choice === chosen}
+      next={wearingWinner && chosen !== null && choice === chosen}
       focused={focused === choice}
       fresh={choice !== 'winner' && choice !== 'none' && choice !== 'creator' && fresh.has(choice)}
       onPress={() => onPress(choice)}
@@ -141,7 +144,7 @@ export function BordersList({
 
   return (
     <View style={styles.wrap}>
-      {winnerNow && chosen && (
+      {wearingWinner && chosen && (
         <Text style={styles.note}>
           {BORDER_NAMES[chosen]} comes back when Cycle {lastCycle + 1} ends.
         </Text>

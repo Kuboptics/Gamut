@@ -57,30 +57,42 @@ export function isChosenBorderId(value: unknown): value is ChosenBorderId {
 }
 
 // The two profile columns: the border the player chose (border), and the
-// cycle they wear the Winner border in (winner_cycle, the cycle after the
-// one they won).
+// cycle they won the Winner border for (winner_cycle, the cycle after the
+// one they won). A winner may wear another border instead: winner_cycle is
+// then saved as minus that cycle (-5 means "won it for Cycle 5, wearing
+// their chosen border"), so Winner stays theirs to pick again until the
+// cycle ends. Apps without this rule simply see "not wearing Winner".
 export type SavedBorders = { border: string | null; winnerCycle: number | null };
 
 // The border a player wears this cycle: Winner during the cycle after
-// their win, otherwise the border they chose, otherwise none. An unknown
-// word (say, from a newer app version) is ignored rather than drawn wrong.
+// their win (unless they chose another one), otherwise the border they
+// chose, otherwise none. An unknown word (say, from a newer app version)
+// is ignored rather than drawn wrong.
 export function wornBorderId(saved: SavedBorders, currentCycle: number): BorderId | null {
   if (saved.winnerCycle === currentCycle) return 'winner';
   return isChosenBorderId(saved.border) ? saved.border : null;
+}
+
+// Whether the player won the Winner border for this cycle, worn or not.
+export function isWinnerOf(saved: SavedBorders, currentCycle: number): boolean {
+  return saved.winnerCycle === currentCycle || saved.winnerCycle === -currentCycle;
 }
 
 // A player's border on the leaderboard. The board itself can see who won
 // last cycle (the leaderboard's crown, from everyone's points); a winner
 // whose own phone hasn't saved the Winner border yet (they haven't opened
 // Gamut since the cycle ended, or don't have this update) wears it here
-// anyway, as the crown used to show it.
+// anyway, as the crown used to show it. Once their phone has saved the win
+// (savedWinnerCycle is this cycle, worn or not), their own choice counts.
 export function withBoardCrown<T extends { id: BorderId; lastCycle: number }>(
   worn: T | null,
   hasCrown: boolean,
-  lastCycle: number
+  savedWinnerCycle: number | null,
+  currentCycle: number
 ): T | { id: 'winner'; lastCycle: number } | null {
   if (!hasCrown || worn?.id === 'winner') return worn;
-  return { id: 'winner', lastCycle };
+  if (savedWinnerCycle !== null && Math.abs(savedWinnerCycle) === currentCycle) return worn;
+  return { id: 'winner', lastCycle: currentCycle - 1 };
 }
 
 // The day colors of a cycle, first day first, for the Spectrum border.

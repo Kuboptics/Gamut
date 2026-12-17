@@ -45,7 +45,7 @@ import { removeAvatar, uploadAvatar, useAvatarUrls } from '../../lib/avatars';
 import { achievements, playedDays } from '../../lib/achievements';
 import { saveChosenBorder, useBorderState } from '../../lib/borderData';
 import { useBorderPreview } from '../../lib/borderPreview';
-import { creatorSerial, isChosenBorderId } from '../../lib/borders';
+import { creatorSerial, isChosenBorderId, isWinnerOf } from '../../lib/borders';
 import { cycleInfo } from '../../lib/cycle';
 import { todayKey } from '../../lib/streak';
 import { getSaveToLibrary, setSaveToLibrary } from '../../lib/cameraPrefs';
@@ -833,12 +833,16 @@ export default function SettingsScreen() {
         border={userId ? (myBorders[userId] ?? null) : null}
         borders={{
           lastCycle: currentCycle - 1,
-          winnerNow: mySaved?.winnerCycle === currentCycle,
+          winnerNow: mySaved ? isWinnerOf(mySaved, currentCycle) : false,
+          wearingWinner: mySaved?.winnerCycle === currentCycle,
           chosen: chosenBorder,
           progress: borderProgress,
           unlockAll: borderPreview.unlockAll,
           creatorSerial: creatorSerial(userId),
-          onChoose: (border) => (userId ? saveChosenBorder(userId, border) : Promise.resolve()),
+          onChoose: (border) =>
+            userId
+              ? saveChosenBorder(userId, border, mySaved && isWinnerOf(mySaved, currentCycle) ? currentCycle : null)
+              : Promise.resolve(),
         }}
       />
     </View>

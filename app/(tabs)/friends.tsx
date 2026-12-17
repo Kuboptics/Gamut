@@ -29,7 +29,7 @@ import { useTheme, useThemedStyles } from '../../context/ThemeContext';
 import { useFadeIn } from '../../hooks/useFadeIn';
 import { useTabSwipe } from '../../hooks/useTabSwipe';
 import { useAvatarUrls } from '../../lib/avatars';
-import { primeBorders, useBorders, type WornBorder } from '../../lib/borderData';
+import { primeBorders, useBorderState, type WornBorder } from '../../lib/borderData';
 import { withBoardCrown } from '../../lib/borders';
 import { badgeForPoints, cycleInfo, type Badge } from '../../lib/cycle';
 import { getDailyTarget } from '../../lib/dailyColor';
@@ -80,7 +80,7 @@ export default function FriendsScreen() {
     leaderboard
   );
   // Players' borders, checked again each time the board reloads.
-  const playerBorders = useBorders(
+  const { worn: playerBorders, saved: savedBorders } = useBorderState(
     leaderboard.map((entry) => entry.userId),
     userId ?? null,
     leaderboard
@@ -89,7 +89,12 @@ export default function FriendsScreen() {
   // has saved it (lib/borders.ts, withBoardCrown).
   const boardBorders: Record<string, WornBorder> = {};
   for (const entry of leaderboard) {
-    const border = withBoardCrown(playerBorders[entry.userId] ?? null, entry.hasCrown, cycleNumber - 1);
+    const border = withBoardCrown(
+      playerBorders[entry.userId] ?? null,
+      entry.hasCrown,
+      savedBorders[entry.userId]?.winnerCycle ?? null,
+      cycleNumber
+    );
     if (border) boardBorders[entry.userId] = border;
   }
   const [friends, setFriends] = useState<Friend[]>([]);

@@ -46,7 +46,10 @@ type ProfilePhotoModalProps = {
     // The cycle just finished (the Winner and Spectrum borders use it).
     lastCycle: number;
     // Whether you wear the Winner border this cycle.
+    // Whether you won the Winner border for this cycle (it can be picked).
     winnerNow: boolean;
+    // Whether you wear it now (a winner may pick another border instead).
+    wearingWinner: boolean;
     // The border you chose, as saved on your profile, or null for none.
     chosen: ChosenBorderId | null;
     progress: Record<AchievementBorderId, Achievement>;
@@ -56,7 +59,7 @@ type ProfilePhotoModalProps = {
     // null: the Creator border is locked.
     creatorSerial: number | null;
     // Saves a new choice; throws if it couldn't.
-    onChoose: (border: ChosenBorderId | null) => Promise<void>;
+    onChoose: (border: ChosenBorderId | 'winner' | null) => Promise<void>;
   };
 };
 
@@ -139,8 +142,12 @@ function ProfilePage({
   // The row shown on the large photo: the border you wear, to start with.
   const [focused, setFocused] = useState<BorderChoice>(() => border?.id ?? 'none');
   // A choice just tapped, shown as worn before the save comes back.
-  const [optimistic, setOptimistic] = useState<{ value: ChosenBorderId | null } | null>(null);
-  const chosen = optimistic ? optimistic.value : borders.chosen;
+  const [optimistic, setOptimistic] = useState<{ value: ChosenBorderId | 'winner' | null } | null>(null);
+  // What you wear: Winner, a border you chose, or none (null).
+  const wearing = optimistic ? optimistic.value : borders.wearingWinner ? 'winner' : borders.chosen;
+  const wearingWinner = wearing === 'winner';
+  // The border you chose, worn whenever Winner isn't.
+  const chosen = wearing === 'winner' ? borders.chosen : wearing;
   const [borderError, setBorderError] = useState<string | null>(null);
   // Saves run one after another, so quick taps land in the order made.
   const saveQueue = useRef<Promise<void>>(Promise.resolve());
@@ -155,14 +162,13 @@ function ProfilePage({
   function pressBorder(choice: BorderChoice) {
     Haptics.selectionAsync().catch(() => {});
     setFocused(choice);
-    if (choice === 'winner') return;
     if (borderDetails(choice, progress, unlockAll, winnerNow, lastCycle, creator).locked) return;
     // Gamut Dev only: a test border set with "Wear border" (Settings) would
     // keep covering the one you just picked, so picking one turns it off.
     // (Always off in players' apps.)
     if (getBorderPreview().border) setBorderPreview({ border: null });
     const value = choice === 'none' ? null : choice;
-    if (value === chosen) return;
+    if (value === wearing) return;
     setOptimistic({ value });
     setBorderError(null);
     saveQueue.current = saveQueue.current
@@ -287,6 +293,7 @@ function ProfilePage({
           url={url}
           lastCycle={lastCycle}
           winnerNow={winnerNow}
+          wearingWinner={wearingWinner}
           chosen={chosen}
           progress={progress}
           unlockAll={unlockAll}
