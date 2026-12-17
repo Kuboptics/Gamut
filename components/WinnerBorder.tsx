@@ -11,7 +11,7 @@ import Animated, {
   withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
-import Svg, { Circle, ClipPath, Defs, Ellipse, G, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, Ellipse, LinearGradient, Path, Stop } from 'react-native-svg';
 
 import { darkColors } from '../constants/theme';
 import { useReducedMotion } from '../hooks/useReducedMotion';
@@ -63,7 +63,6 @@ const CROWN_BASE_PATH = 'M8 52 H66';
 
 const AnimatedView = Animated.View;
 const AnimatedPath = Animated.createAnimatedComponent(Path);
-const AnimatedRect = Animated.createAnimatedComponent(Rect);
 
 type WinnerBorderProps = {
   border: WinnerBorderId;
@@ -556,18 +555,17 @@ export function CrownBadge({ size }: { size: number }) {
 }
 
 // The big crown of the winner moment. `draw` goes 0 to 1 as its outline
-// draws itself; `fill` goes 0 to 1 as the gold fills it in; `shine` goes
-// 0 to 1 as a band of light sweeps across the gold.
+// draws itself; `fill` goes 0 to 1 as the gold fills it in. The gold is
+// drawn once and only faded in (a moving light inside it made the drawing
+// repaint every frame, which stuttered the confetti).
 export function GoldCrown({
   width,
   draw,
   fill,
-  shine,
 }: {
   width: number;
   draw: SharedValue<number>;
   fill: SharedValue<number>;
-  shine: SharedValue<number>;
 }) {
   const height = (width * 56) / 74;
   // The outline's length in the 74 x 56 box (about 225 for the crown and
@@ -575,36 +573,15 @@ export function GoldCrown({
   const outlineLength = 290;
   const outlineProps = useAnimatedProps(() => ({ strokeDashoffset: outlineLength * (1 - draw.value) }));
   const fillStyle = useAnimatedStyle(() => ({ opacity: fill.value }));
-  // The light band starts left of the crown and ends right of it.
-  const shineProps = useAnimatedProps(() => ({ x: -40 + shine.value * 140 }));
   return (
     <View style={{ width, height }}>
       <AnimatedView style={[StyleSheet.absoluteFill, fillStyle]}>
         <Svg width={width} height={height} viewBox="0 0 74 56">
           <Defs>
             <MetalGradient id="crownGold" />
-            <LinearGradient id="crownShine" x1="0" y1="0" x2="1" y2="0">
-              <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0} />
-              <Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.85} />
-              <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
-            </LinearGradient>
-            <ClipPath id="crownClip">
-              <Path d={CROWN_PATH} />
-            </ClipPath>
           </Defs>
           <Path d={CROWN_PATH} fill="url(#crownGold)" />
           <Path d={CROWN_BASE_PATH} stroke="url(#crownGold)" strokeWidth={4} strokeLinecap="round" />
-          {/* The light band, slanted, only visible inside the crown. */}
-          <G clipPath="url(#crownClip)">
-            <AnimatedRect
-              y={-20}
-              width={22}
-              height={100}
-              fill="url(#crownShine)"
-              transform="skewX(-20)"
-              animatedProps={shineProps}
-            />
-          </G>
         </Svg>
       </AnimatedView>
       <Svg width={width} height={height} viewBox="0 0 74 56" style={StyleSheet.absoluteFill}>

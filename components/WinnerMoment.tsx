@@ -18,6 +18,7 @@ import { darkColors, fonts, spacing } from '../constants/theme';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { WinnerBorderId } from '../lib/winnerBorders';
 import { BorderPickerPage } from './BorderPicker';
+import { FpsMeter } from './FpsMeter';
 import { PressableOpacity } from './PressableOpacity';
 import { PrimaryButton } from './PrimaryButton';
 import { LIQUID_GLASS_AVAILABLE } from './GlassSurface';
@@ -33,7 +34,7 @@ import { CROWN_GOLD, GoldCrown } from './WinnerBorder';
 //   1.0 to 1.35 gold fills it in
 //   1.25        burst: gold confetti flies up, a ring of light spreads,
 //               the glow brightens, and a success haptic
-//   1.45 to 2.25 a band of light sweeps across the crown
+//   1.4 to 2.8  light glints on the crown's three points, one by one
 //   1.5 to 2.6  "WINNER · CYCLE N" appears and the points count up
 //   2.9         "Show off your new border in Cycle N+1."
 //   3.3         the two buttons (the glass button forms in with Apple's
@@ -48,7 +49,8 @@ const DRAW_MS = 1000;
 const FILL_AT = 1000;
 const BURST_AT = 1250;
 const BURST_MS = 2600;
-const SHINE_AT = 1450;
+const GLINTS_AT = 1400;
+const GLINTS_MS = 1400;
 const COUNT_AT = 1500;
 const COUNT_MS = 1100;
 const LUCK_AT = 2900;
@@ -123,7 +125,7 @@ function MomentContent({
   const reducedMotion = useReducedMotion();
   const draw = useSharedValue(0);
   const fill = useSharedValue(0);
-  const shine = useSharedValue(0);
+  const glints = useSharedValue(0);
   const burst = useSharedValue(0);
   const glow = useSharedValue(0);
   const title = useSharedValue(0);
@@ -131,6 +133,8 @@ function MomentContent({
   const buttons = useSharedValue(0);
   // Apple's glass on "Choose your border" switches on when the buttons appear.
   const [buttonsReady, setButtonsReady] = useState(false);
+  // For the development-only speed meter: which part is playing.
+  const [phase, setPhase] = useState<'crown' | 'burst' | 'settled'>('crown');
 
   useEffect(() => {
     const timers: ReturnType<typeof setTimeout>[] = [];
@@ -162,15 +166,17 @@ function MomentContent({
         withTiming(0.7, { duration: 1200 })
       );
       burst.value = withDelay(BURST_AT, withTiming(1, { duration: BURST_MS, easing: Easing.linear }));
-      shine.value = withDelay(SHINE_AT, withTiming(1, { duration: 800, easing: Easing.inOut(Easing.quad) }));
+      glints.value = withDelay(GLINTS_AT, withTiming(1, { duration: GLINTS_MS, easing: Easing.linear }));
       title.value = withDelay(COUNT_AT, withTiming(1, { duration: 450, easing: ease }));
       luck.value = withDelay(LUCK_AT, withTiming(1, { duration: 450, easing: ease }));
       buttons.value = withDelay(BUTTONS_AT, withTiming(1, { duration: 450, easing: ease }));
       timers.push(setTimeout(() => setButtonsReady(true), BUTTONS_AT));
+      timers.push(setTimeout(() => setPhase('burst'), BURST_AT));
+      timers.push(setTimeout(() => setPhase('settled'), BURST_AT + BURST_MS));
     }
 
     return () => timers.forEach(clearTimeout);
-  }, [reducedMotion, draw, fill, shine, burst, glow, title, luck, buttons]);
+  }, [reducedMotion, draw, fill, glints, burst, glow, title, luck, buttons]);
 
   // Each line fades in and rises a few points into place.
   const titleStyle = useAnimatedStyle(() => ({
@@ -204,7 +210,8 @@ function MomentContent({
       <View style={styles.center}>
         <View style={styles.crownStage}>
           <Animated.View style={[styles.burstRing, ringStyle]} pointerEvents="none" />
-          <GoldCrown width={CROWN_WIDTH} draw={draw} fill={fill} shine={shine} />
+          <GoldCrown width={CROWN_WIDTH} draw={draw} fill={fill} />
+          {!reducedMotion && <CrownGlints progress={glints} />}
           {/* The confetti starts from the middle of the crown. */}
           <View style={styles.confettiOrigin} pointerEvents="none">
             {!reducedMotion && <Confetti burst={burst} />}
@@ -236,13 +243,18 @@ function MomentContent({
           </PressableOpacity>
         </Animated.View>
       </Animated.View>
+      {/* Development builds only: frames per second, to check the burst. */}
+      <FpsMeter phase={phase} />
     </View>
   );
 }
 
 // The points, counting up from 0 and easing out so the last numbers land
 // slowly. Its own small component, so each new number redraws only this
-// line and not the whole moment.
+// line and not the whole moment, and only 20 times a second (plenty for
+// numbers flying past) so it leaves the phone free for the confetti.
+const COUNT_STEP_MS = 50;
+
 function CountUp({ points, startAfterMs, instant }: { points: number; startAfterMs: number; instant: boolean }) {
   const [shown, setShown] = useState(instant ? points : 0);
   useEffect(() => {
@@ -250,19 +262,18 @@ function CountUp({ points, startAfterMs, instant }: { points: number; startAfter
       setShown(points);
       return;
     }
-    let frame = 0;
+    let interval: ReturnType<typeof setInterval> | undefined;
     const timer = setTimeout(() => {
       const start = Date.now();
-      const tick = () => {
+      interval = setInterval(() => {
         const t = Math.min(1, (Date.now() - start) / COUNT_MS);
         setShown(Math.round(points * (1 - Math.pow(1 - t, 3))));
-        if (t < 1) frame = requestAnimationFrame(tick);
-      };
-      frame = requestAnimationFrame(tick);
+        if (t >= 1) clearInterval(interval);
+      }, COUNT_STEP_MS);
     }, startAfterMs);
     return () => {
       clearTimeout(timer);
-      cancelAnimationFrame(frame);
+      clearInterval(interval);
     };
   }, [points, startAfterMs, instant]);
   return (
@@ -270,6 +281,64 @@ function CountUp({ points, startAfterMs, instant }: { points: number; startAfter
       {shown.toLocaleString('en-US')}
       <Text style={styles.pointsUnit}> pts</Text>
     </Text>
+  );
+}
+
+// ---------- Glints ----------
+
+// The crown's three points, as shares of its width and height (from the
+// crown's outline in components/WinnerBorder.tsx), and when each one
+// catches the light, as a share of the glints' time.
+const CROWN_HEIGHT = (CROWN_WIDTH * 56) / 74;
+const GLINTS = [
+  { x: 37 / 74, y: 6 / 56, at: 0, size: 30 },
+  { x: 70 / 74, y: 14 / 56, at: 0.3, size: 22 },
+  { x: 4 / 74, y: 14 / 56, at: 0.55, size: 22 },
+];
+
+function CrownGlints({ progress }: { progress: SharedValue<number> }) {
+  return (
+    <View style={styles.glints} pointerEvents="none">
+      {GLINTS.map((glint, index) => (
+        <Glint key={index} progress={progress} {...glint} />
+      ))}
+    </View>
+  );
+}
+
+// A four-point flash of light: two thin crossed beams that grow, turn a
+// little and vanish. Plain views moved by the GPU, nothing redrawn.
+function Glint({
+  progress,
+  x,
+  y,
+  at,
+  size,
+}: {
+  progress: SharedValue<number>;
+  x: number;
+  y: number;
+  at: number;
+  size: number;
+}) {
+  const style = useAnimatedStyle(() => {
+    // Each glint lives for 45% of the glints' time, starting at `at`.
+    const t = (progress.value - at) / 0.45;
+    if (t <= 0 || t >= 1) return { opacity: 0 };
+    const pop = Math.sin(t * Math.PI);
+    return { opacity: pop, transform: [{ scale: 0.2 + 0.8 * pop }, { rotate: `${t * 60}deg` }] };
+  });
+  return (
+    <Animated.View
+      style={[
+        styles.glint,
+        { width: size, height: size, left: x * CROWN_WIDTH - size / 2, top: y * CROWN_HEIGHT - size / 2 },
+        style,
+      ]}
+    >
+      <View style={[styles.beam, { width: size, height: 2, top: size / 2 - 1 }]} />
+      <View style={[styles.beam, { width: 2, height: size, left: size / 2 - 1 }]} />
+    </Animated.View>
   );
 }
 
@@ -371,7 +440,9 @@ const styles = StyleSheet.create({
   },
   screen: {
     flex: 1,
-    backgroundColor: 'rgba(8, 8, 7, 0.95)',
+    // Fully opaque, so the phone never has to blend the app underneath
+    // into every frame of the animation.
+    backgroundColor: '#080807',
     paddingHorizontal: spacing.xl,
   },
   // A gold light behind the crown, like a spotlight on a stage.
@@ -396,6 +467,23 @@ const styles = StyleSheet.create({
     borderRadius: CROWN_WIDTH / 2,
     borderWidth: 1.5,
     borderColor: CROWN_GOLD.light,
+  },
+  glints: {
+    position: 'absolute',
+    left: 0,
+    top: 0,
+    width: CROWN_WIDTH,
+    height: CROWN_HEIGHT,
+  },
+  glint: {
+    position: 'absolute',
+  },
+  // A beam of light: bright in the middle, fading to nothing at the ends.
+  beam: {
+    position: 'absolute',
+    borderRadius: 1,
+    experimental_backgroundImage:
+      'radial-gradient(closest-side, rgba(255, 255, 255, 1) 0%, rgba(255, 243, 196, 0.6) 40%, rgba(255, 243, 196, 0) 100%)',
   },
   confettiOrigin: {
     position: 'absolute',
