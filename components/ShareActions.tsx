@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useHistory } from '../context/HistoryContext';
@@ -33,8 +34,11 @@ type ShareActionsProps = {
 // of sight, just off the left edge of the screen, so they can be turned
 // into images the moment a button is tapped. They are never seen in the app.
 
-// How long the Link button shows "Copied" after a copy, in milliseconds.
-const COPIED_MS = 2000;
+// How long the Link button shows "Copied" after a copy, in milliseconds,
+// and how long its fades take: a quick fade in, a slow fade back to "Link".
+const COPIED_MS = 10000;
+const FADE_IN_MS = 250;
+const FADE_OUT_MS = 900;
 export function ShareActions({ dateKey, style }: ShareActionsProps) {
   const { history } = useHistory();
   const { colors } = useTheme();
@@ -50,6 +54,15 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
   // handing the sticker to Instagram replaces whatever is on the clipboard.
   const copyWhenBack = useRef(false);
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 0 shows "Link", 1 shows the green "Copied"; in between, the two
+  // buttons cross-fade. Reanimated skips the fade when the iPhone's
+  // Reduce Motion setting is on.
+  const copiedFade = useSharedValue(0);
+  useEffect(() => {
+    copiedFade.value = withTiming(copied ? 1 : 0, { duration: copied ? FADE_IN_MS : FADE_OUT_MS });
+  }, [copied, copiedFade]);
+  const linkStyle = useAnimatedStyle(() => ({ opacity: 1 - copiedFade.value }));
+  const copiedStyle = useAnimatedStyle(() => ({ opacity: copiedFade.value }));
 
   const record = history[dateKey];
   const average =
@@ -152,10 +165,20 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
           accessibilityRole="button"
           accessibilityLabel={copied ? 'Link copied' : 'Copy link to this day'}
         >
-          <GlassSurface radius={999} tint={copied ? colors.positive : undefined} style={styles.button}>
-            <Ionicons name={copied ? 'checkmark' : 'link-outline'} size={18} color={colors.textPrimary} />
-            <Text style={styles.label}>{copied ? 'Copied' : 'Link'}</Text>
-          </GlassSurface>
+          {/* Two buttons on top of each other, "Link" and the green "Copied",
+              cross-fading into one another. */}
+          <Animated.View style={linkStyle}>
+            <GlassSurface radius={999} style={styles.button}>
+              <Ionicons name="link-outline" size={18} color={colors.textPrimary} />
+              <Text style={styles.label}>Link</Text>
+            </GlassSurface>
+          </Animated.View>
+          <Animated.View style={[StyleSheet.absoluteFill, copiedStyle]} pointerEvents="none">
+            <GlassSurface radius={999} tint={colors.positive} style={styles.button}>
+              <Ionicons name="checkmark" size={18} color={colors.textPrimary} />
+              <Text style={styles.label}>Copied</Text>
+            </GlassSurface>
+          </Animated.View>
         </PressableOpacity>
       </View>
 
