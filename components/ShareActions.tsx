@@ -1,4 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
+import * as Haptics from 'expo-haptics';
 import { useEffect, useRef, useState } from 'react';
 import { AppState, StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
@@ -32,8 +33,8 @@ type ShareActionsProps = {
 // of sight, just off the left edge of the screen, so they can be turned
 // into images the moment a button is tapped. They are never seen in the app.
 
-// How long "Link copied" stays under the buttons, in milliseconds.
-const COPIED_NOTE_MS = 4000;
+// How long the Link button shows "Copied" after a copy, in milliseconds.
+const COPIED_MS = 2000;
 export function ShareActions({ dateKey, style }: ShareActionsProps) {
   const { history } = useHistory();
   const { colors } = useTheme();
@@ -41,12 +42,14 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
   const stickerRef = useRef<View>(null);
   const sheetRef = useRef<View>(null);
   const [busy, setBusy] = useState(false);
-  const [copiedNote, setCopiedNote] = useState(false);
+  // True for a moment after the link is copied: the Link button turns
+  // green with a check mark, the same green as a passed round.
+  const [copied, setCopied] = useState(false);
   // Set once Instagram opened with the Story: the link is copied when the
   // player comes back to Gamut. It can't be copied before, because
   // handing the sticker to Instagram replaces whatever is on the clipboard.
   const copyWhenBack = useRef(false);
-  const noteTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const record = history[dateKey];
   const average =
@@ -54,17 +57,26 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
       ? 0
       : Math.round(record.scores.reduce((sum, score) => sum + score, 0) / record.scores.length);
 
-  // Copies the link and shows "Link copied" under the buttons for a moment.
+  // Copies the link, then the Link button shows "Copied" for a moment,
+  // with a light tap from the phone.
   async function copyLink(hex: string, score: number) {
     try {
       await copyShareLink(hex, score);
     } catch {
-      return; // Nothing copied, so nothing to announce.
+      return; // Nothing copied, so nothing to show.
     }
-    setCopiedNote(true);
-    if (noteTimer.current) clearTimeout(noteTimer.current);
-    noteTimer.current = setTimeout(() => setCopiedNote(false), COPIED_NOTE_MS);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    setCopied(true);
+    if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    copiedTimer.current = setTimeout(() => setCopied(false), COPIED_MS);
   }
+
+  // Leaving the screen: stop the timer that turns "Copied" back into "Link".
+  useEffect(() => {
+    return () => {
+      if (copiedTimer.current) clearTimeout(copiedTimer.current);
+    };
+  }, []);
 
   // Back from Instagram after a Story share: copy the link once.
   const hex = record?.hex;
@@ -74,10 +86,7 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
       copyWhenBack.current = false;
       copyLink(hex, average);
     });
-    return () => {
-      subscription.remove();
-      if (noteTimer.current) clearTimeout(noteTimer.current);
-    };
+    return () => subscription.remove();
   }, [hex, average]);
 
   if (!record) return null;
@@ -141,15 +150,14 @@ export function ShareActions({ dateKey, style }: ShareActionsProps) {
           style={styles.cell}
           onPress={() => copyLink(record.hex, average)}
           accessibilityRole="button"
-          accessibilityLabel="Copy link to this day"
+          accessibilityLabel={copied ? 'Link copied' : 'Copy link to this day'}
         >
-          <GlassSurface radius={999} style={styles.button}>
-            <Ionicons name="link-outline" size={18} color={colors.textPrimary} />
-            <Text style={styles.label}>Link</Text>
+          <GlassSurface radius={999} tint={copied ? colors.positive : undefined} style={styles.button}>
+            <Ionicons name={copied ? 'checkmark' : 'link-outline'} size={18} color={colors.textPrimary} />
+            <Text style={styles.label}>{copied ? 'Copied' : 'Link'}</Text>
           </GlassSurface>
         </PressableOpacity>
       </View>
-      {copiedNote && <Text style={styles.note}>Link copied · paste it in a Link sticker</Text>}
 
       <View
         style={styles.offscreen}
@@ -187,13 +195,6 @@ function makeStyles(colors: ThemeColors) {
     },
     busy: {
       opacity: 0.5,
-    },
-    note: {
-      ...fonts.primary,
-      fontSize: 13,
-      color: colors.textMuted,
-      textAlign: 'center',
-      marginTop: spacing.lg,
     },
     // Out of sight to the left, at full size, ready to be captured.
     offscreen: {
