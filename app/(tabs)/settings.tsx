@@ -23,6 +23,7 @@ import { AppearanceToggle } from '../../components/AppearanceToggle';
 import { Avatar } from '../../components/Avatar';
 import { CollapsibleCard } from '../../components/CollapsibleCard';
 import { DevResetToday } from '../../components/DevResetToday';
+import { DevWinnerPreview } from '../../components/DevWinnerPreview';
 import { GlassSurface, LIQUID_GLASS_AVAILABLE } from '../../components/GlassSurface';
 import { IntroModal } from '../../components/IntroModal';
 import { ProfilePhotoModal } from '../../components/ProfilePhotoModal';
@@ -807,6 +808,7 @@ export default function SettingsScreen() {
                 <Text style={styles.versionText}>{versionLabel()}</Text>
                 {/* Renders nothing outside development builds. */}
                 <DevResetToday />
+                <DevWinnerPreview name={savedName || 'Player'} url={myAvatarUrl} />
               </Animated.View>
             </>
           )}
