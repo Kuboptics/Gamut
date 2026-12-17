@@ -110,6 +110,22 @@ whole next cycle.
 - Migration first, then the OTA (CLAUDE.md lesson: database before code).
   Old app versions never read the new columns.
 
+## Dev preview (Hadrien)
+So the whole feature can be reviewed in Gamut Dev before a real cycle
+ends, Settings gets a "Winner preview" tool next to the existing
+`DevResetToday`, shown only when the app runs from the dev server
+(`isServedFromDevServer` in lib/devServer.ts), so players never see it:
+- **Play winner moment:** plays the moment as if you won the previous
+  cycle, with your real points for it (or a sample total if you had
+  none), every time it is tapped, ignoring the "seen" flag.
+- **Pretend I'm the winner:** a switch that makes your own app treat you
+  as crowned and wearing the border picked in the preview, so the crown
+  and border show on your avatar on the Friends leaderboard, your
+  profile and every other avatar screen.
+- Everything in the preview stays on this phone: the picker opened from
+  the preview does not write to Supabase, so friends never see a border
+  that wasn't won. Turning the switch off removes it.
+
 ## Constraints
 - OTA only: no new packages, no app.json, eas.json, metro config or
   package.json changes. Draw with React Native views, built-in gradients
