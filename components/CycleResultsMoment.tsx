@@ -15,6 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Polygon } from 'react-native-svg';
 
 import { darkColors, fonts, spacing } from '../constants/theme';
+import { useModalContent } from '../hooks/useModalContent';
 import { useReducedMotion } from '../hooks/useReducedMotion';
 import type { Badge } from '../lib/cycle';
 import { getDailyTarget } from '../lib/dailyColor';
@@ -154,10 +155,19 @@ type CycleResultsMomentProps = {
 };
 
 export function CycleResultsMoment(props: CycleResultsMomentProps) {
+  // Drawn from opening until it has faded away, so the sequence starts
+  // fresh each time and the closing fade shows the moment, not a blank.
+  const { shown, onDismiss } = useModalContent(props.visible);
   return (
-    <Modal visible={props.visible} transparent animationType="fade" onRequestClose={props.onClose} statusBarTranslucent>
-      {/* Mounted only while open, so the sequence starts fresh each time. */}
-      {props.visible && <MomentWindow {...props} />}
+    <Modal
+      visible={props.visible}
+      transparent
+      animationType="fade"
+      onRequestClose={props.onClose}
+      onDismiss={onDismiss}
+      statusBarTranslucent
+    >
+      {shown && <MomentWindow {...props} />}
     </Modal>
   );
 }

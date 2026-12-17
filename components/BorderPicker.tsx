@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { fonts, spacing, type ThemeColors } from '../constants/theme';
 import { useThemedStyles } from '../context/ThemeContext';
+import { useModalContent } from '../hooks/useModalContent';
 import { getDailyTarget } from '../lib/dailyColor';
 import { WINNER_BORDER_NAMES, WINNER_BORDERS, type WinnerBorderId } from '../lib/winnerBorders';
 import { AmbientBackground } from './AmbientBackground';
@@ -50,6 +51,9 @@ export function BorderPicker({
   onClose,
   onDismissed,
 }: BorderPickerProps) {
+  // Drawn from opening until it has slid away, so it starts on your
+  // current border and never slides down empty.
+  const { shown, onDismiss } = useModalContent(visible);
   return (
     <Modal
       visible={visible}
@@ -57,10 +61,12 @@ export function BorderPicker({
       presentationStyle="pageSheet"
       allowSwipeDismissal
       onRequestClose={onClose}
-      onDismiss={onDismissed}
+      onDismiss={() => {
+        onDismiss();
+        onDismissed?.();
+      }}
     >
-      {/* Mounted only while open, so it starts on your current border. */}
-      {visible && (
+      {shown && (
         <BorderPickerPage
           current={current}
           wonCycle={wonCycle}

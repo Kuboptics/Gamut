@@ -1,12 +1,13 @@
-import { useId, useMemo, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, {
-  SensorType,
+  Easing,
+  cancelAnimation,
   useAnimatedProps,
-  useAnimatedReaction,
-  useAnimatedSensor,
   useAnimatedStyle,
   useSharedValue,
+  withRepeat,
+  withTiming,
   type SharedValue,
 } from 'react-native-reanimated';
 import Svg, {
@@ -27,9 +28,9 @@ import { borderLegend, cycleColors, type WinnerBorderId } from '../lib/winnerBor
 // docs/superpowers/specs/2026-12-17-cycle-winner-crown-design.md and the
 // mockup docs/mockups/border-metal.html).
 //
-// Each border is polished metal lit by a light that stays put in the room:
-// the phone's tilt sensor says where "up" is, so as you tilt the phone the
-// shine slides around the ring, over the stars, leaves or colors. Large
+// Each border is polished metal lit by a light that slowly circles it on
+// its own, so the shine travels around the ring and over the stars,
+// leaves or colors. Large
 // avatars (profiles, the picker) also carry an inscription of the win,
 // like the edge of a coin: WINNER, the cycle, its dates.
 //
@@ -97,7 +98,7 @@ type WinnerBorderProps = {
 export function WinnerBorder({ border, size, wonCycle }: WinnerBorderProps) {
   const pad = Math.round(size * PAD_RATIO);
   const box = size + pad * 2;
-  const light = useTiltLight();
+  const light = useCirclingLight();
   const look: LookProps = {
     size,
     box,
@@ -125,50 +126,34 @@ type Light = {
   // Where the light is, in degrees around the avatar: 0 is the top, 90
   // the right side, and so on clockwise.
   angle: SharedValue<number>;
-  // How strong the shine is, 0 to 1: full with the phone upright, softer
-  // with it lying flat (when the light has no clear side).
+  // How strong the shine is, 0 to 1.
   strength: SharedValue<number>;
 };
 
-// The light when the phone isn't saying (Reduce Motion, or before the
-// sensor's first reading): from the upper left, like the ambient glow.
+// Where the light starts, and where it stays with Reduce Motion: the
+// upper left, like the ambient glow.
 const REST_ANGLE = -35;
-const REST_STRENGTH = 0.7;
-// The shine moves twice as far around the ring as the phone turns, so a
-// small tilt of the hand is enough to see it travel.
-const LIGHT_GAIN = 2;
+const STRENGTH = 0.85;
+// One full turn of the light around the avatar.
+const TURN_MS = 6000;
 
-// Where the light is, from the phone's tilt. Gravity tells which way is
-// down across the screen; the light is on the opposite side, so it stays
-// put in the room while the phone moves under it. Still with Reduce Motion.
-function useTiltLight(): Light {
+// The light circles the avatar on its own, slowly and steadily, so the
+// shine travels around the ring and lights each star, leaf or letter in
+// turn. Still with Reduce Motion.
+function useCirclingLight(): Light {
   const reducedMotion = useReducedMotion();
-  const sensor = useAnimatedSensor(SensorType.GRAVITY);
   const angle = useSharedValue(REST_ANGLE);
-  const strength = useSharedValue(REST_STRENGTH);
-  // Gravity across the screen, smoothed so the light glides instead of
-  // trembling with the hand. Upright, it points straight down (y = -1).
-  const downX = useSharedValue(0);
-  const downY = useSharedValue(-1);
-  useAnimatedReaction(
-    () => sensor.sensor.value,
-    (gravity) => {
-      if (reducedMotion) {
-        angle.value = REST_ANGLE;
-        strength.value = REST_STRENGTH;
-        return;
-      }
-      const length = Math.hypot(gravity.x, gravity.y, gravity.z);
-      // No reading yet.
-      if (length < 0.001) return;
-      downX.value += (gravity.x / length - downX.value) * 0.2;
-      downY.value += (gravity.y / length - downY.value) * 0.2;
-      const raw = (Math.atan2(-downX.value, -downY.value) * 180) / Math.PI;
-      angle.value = raw * LIGHT_GAIN;
-      strength.value = Math.min(1, 0.35 + 0.75 * Math.hypot(downX.value, downY.value));
-    },
-    [reducedMotion]
-  );
+  const strength = useSharedValue(STRENGTH);
+  useEffect(() => {
+    if (reducedMotion) {
+      cancelAnimation(angle);
+      angle.value = REST_ANGLE;
+      return;
+    }
+    angle.value = REST_ANGLE;
+    angle.value = withRepeat(withTiming(REST_ANGLE + 360, { duration: TURN_MS, easing: Easing.linear }), -1, false);
+    return () => cancelAnimation(angle);
+  }, [reducedMotion, angle]);
   return { angle, strength };
 }
 
