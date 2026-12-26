@@ -2,6 +2,8 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
+**Update 2026-12-26:** Hadrien moved the start to **2027-01-05** (cycle 7, 161 frozen entries, day 1 `#DF7A51`). Published to all four versions the same day. The dates, colors and entry counts below describe the first version. To delay the start now, ship before 2027-01-05. From that day, never change a day that has been played.
+
 **Goal:** From Monday 25 January 2027 (first day of cycle 9), all ten colors in a cycle look clearly different from each other.
 
 **Architecture:** Only the offline generator changes. It picks colors one cycle at a time from the start date and writes a new `assets/dailyColorTable.json`. The app already reads that file, so no screen, database or server code changes. The new file goes out as an over-the-air update to every live version, well before the start date.

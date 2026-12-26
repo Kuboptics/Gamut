@@ -122,7 +122,7 @@ test('canInstall: the phone must meet the minimum iOS', () => {
 - [ ] **Step 2:** Run `node --import tsx --test lib/appStoreVersion.test.ts`. Expected: FAIL, `canInstall` missing.
 - [ ] **Step 3:** Add `canInstall` using the existing `isNewerVersion`. Read `minimumOsVersion` from Apple's lookup answer. Show the banner only when the version is newer and `canInstall` is true, using `Platform.Version` as the phone's iOS.
 - [ ] **Step 4:** Run the test again. Expected: PASS.
-- [ ] **Step 5:** Check where the "Update available" notification is sent from. If it goes to everyone, leave it unsent for 1.5.0 or limit it the same way. Decide with Hadrien.
+- [ ] **Step 5:** The "Update available" notification is sent automatically by the Edge Function `notify-app-update` (every 15 minutes), and it does not know each phone's iOS version. Before 1.5.0 goes live, decide with Hadrien: pause it for this release (`select cron.unschedule('notify-app-update');`, then schedule it again) or let it go to everyone.
 - [ ] **Step 6:** Commit, then ship by the normal OTA steps in `CLAUDE.md` to every live runtime at least a week before 1.5.0.
 
 ### Task 3: Keep a way to update 1.4.x
@@ -181,7 +181,7 @@ Build Gamut Dev and a preview build. Test on Hadrien's iPhone, plus one phone st
 - [ ] The 6 reference photos score as recorded in Task 1, give or take 1.
 - [ ] A full round with the camera, and one with library photos.
 - [ ] Retake a slot, close the app fully mid-round, reopen, submit.
-- [ ] Today's color matches a phone on 1.4.1, and so does the 25 January color (`#E94EB6`) with the test phone's date moved, without submitting.
+- [ ] Today's color matches a phone on 1.4.1, on the day of the test.
 
 **C. Camera**
 - [ ] Zoom by pinch and by buttons, tap to focus, hold, exposure dial, front and back camera.
