@@ -10,7 +10,7 @@
 
 **Spec:** Apple's ITMS-90725 email on build 20 (uploads need the iOS 27 SDK from April 2027) and the "Facts" section below. There is no separate design doc.
 
-**Status:** Task 1 (trial build) passed on 2026-12-26. Task 2 (update banner) is built but not published. The real app has not been changed.
+**Status:** Task 1 (trial build) passed on 2026-12-26. Task 2 (update banner) is published; its Step 5 (the push notification) is still to decide. Next is Task 3, after 1.4.1 is live. The real app has not been changed.
 
 ## Dates
 
@@ -140,7 +140,7 @@ test('canInstall: the phone must meet the minimum iOS', () => {
 - [x] **Step 3:** Add `canInstall` using the existing `isNewerVersion`. Read `minimumOsVersion` from Apple's lookup answer. Show the banner only when the version is newer and `canInstall` is true, using `Platform.Version` as the phone's iOS.
 - [x] **Step 4:** Run the test again. Expected: PASS.
 - [ ] **Step 5:** The "Update available" notification is sent automatically by the Edge Function `notify-app-update` (every 15 minutes), and it does not know each phone's iOS version. Before 1.5.0 goes live, decide with Hadrien: pause it for this release (`select cron.unschedule('notify-app-update');`, then schedule it again) or let it go to everyone.
-- [ ] **Step 6:** Built and committed 2026-12-26, **not published yet**. Ship by the normal OTA steps in `CLAUDE.md` to every live runtime at least a week before 1.5.0.
+- [x] **Step 6:** Done 2026-12-26, published to all four live runtimes. Original step: ship by the normal OTA steps in `CLAUDE.md` to every live runtime at least a week before 1.5.0.
 
 ### Task 3: Keep a way to update 1.4.x
 
