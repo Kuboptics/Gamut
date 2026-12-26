@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import dailyColorTable from '../assets/dailyColorTable.json';
-import { MIN_DELTA_E, MIN_HUE_SEPARATION_FROM_YESTERDAY, deltaE2000, generateDailyColorTable, oklchHueSeparation } from './dailyColorTableCore';
+import { CYCLE_DAYS, cycleInfo } from '../lib/cycle';
+import {
+  CYCLE_GUARD_START,
+  MIN_CYCLE_DELTA_E,
+  MIN_DELTA_E,
+  MIN_HUE_SEPARATION_FROM_YESTERDAY,
+  deltaE2000,
+  generateDailyColorTable,
+  oklchHueSeparation,
+} from './dailyColorTableCore';
 
 // Note: an earlier design persisted resolved days to AsyncStorage, tagged
 // with an ALGORITHM_VERSION so a stale/mismatched cache could be
@@ -69,4 +79,62 @@ test('regenerating the table reproduces every already-committed entry byte-ident
       `index ${i} changed on regeneration: committed ${dailyColorTable[i]}, regenerated ${regenerated[i]} — this would rewrite a date that may already have been shown to a player`
     );
   }
+});
+
+// --- Ten distinct colors per cycle, from CYCLE_GUARD_START ---
+// These read the committed file, because that is what players get.
+
+// How many days of the table come before CYCLE_GUARD_START.
+const FROZEN_DAYS = 181;
+
+// The test above compares the generator with the committed file, so it
+// can't notice if both changed together. This fingerprint of the days
+// before the new rule can: it was taken before the rule existed.
+test('days before the cycle guard never change', () => {
+  const hash = createHash('sha256').update(JSON.stringify(dailyColorTable.slice(0, FROZEN_DAYS))).digest('hex');
+  assert.equal(hash, '2249d4822c804ec9a5c195a1d99e3f380a207a98bfca5051b35a73154f57aa12');
+});
+
+test('the cycle guard starts on day 1 of cycle 9', () => {
+  const info = cycleInfo(CYCLE_GUARD_START);
+  assert.equal(info.cycleNumber, 9);
+  assert.equal(info.dayInCycle, 1);
+  const [year, month, day] = CYCLE_GUARD_START.split('-').map(Number);
+  // Index 0 of the table is 2026-07-28.
+  assert.equal((Date.UTC(year, month - 1, day) - Date.UTC(2026, 6, 28)) / 86_400_000, FROZEN_DAYS);
+});
+
+test('every pair in a cycle is clearly different', () => {
+  // The last slice is a partial cycle (2 days), checked the same way.
+  for (let start = FROZEN_DAYS; start < dailyColorTable.length; start += CYCLE_DAYS) {
+    const cycle = dailyColorTable.slice(start, start + CYCLE_DAYS);
+    for (let a = 0; a < cycle.length; a++) {
+      for (let b = a + 1; b < cycle.length; b++) {
+        const distance = deltaE2000(cycle[a], cycle[b]);
+        assert.ok(distance >= MIN_CYCLE_DELTA_E, `index ${start + a} ${cycle[a]} and ${start + b} ${cycle[b]} are only ${distance} apart`);
+      }
+    }
+  }
+});
+
+test('each new day is far from the 5 days before it', () => {
+  for (let i = FROZEN_DAYS; i < dailyColorTable.length; i++) {
+    for (let back = 1; back <= 5; back++) {
+      const distance = deltaE2000(dailyColorTable[i], dailyColorTable[i - back]);
+      assert.ok(distance >= 20, `index ${i} is only ${distance} from ${back} day(s) before`);
+    }
+  }
+});
+
+test('each new day has its own hue against the 3 days before it', () => {
+  for (let i = FROZEN_DAYS; i < dailyColorTable.length; i++) {
+    for (let back = 1; back <= 3; back++) {
+      const separation = oklchHueSeparation(dailyColorTable[i], dailyColorTable[i - back]);
+      assert.ok(separation >= 40, `index ${i} is only ${separation} degrees from ${back} day(s) before`);
+    }
+  }
+});
+
+test('the table keeps its length', () => {
+  assert.equal(dailyColorTable.length, 3653);
 });

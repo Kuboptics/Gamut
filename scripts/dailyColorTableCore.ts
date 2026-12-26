@@ -20,6 +20,7 @@
 // to regenerate the table and review the diff, not just bump the version.
 import { converter, differenceCiede2000 } from 'culori';
 import { GUARD_EPOCH_DATE, TABLE_DAYS, baseCandidate, dateToSeedString, type DailyTarget } from '../lib/dailyColor';
+import { CYCLE_DAYS } from '../lib/cycle';
 
 const LOOKBACK_DAYS = 5;
 const MAX_CANDIDATES = 200;
@@ -50,6 +51,15 @@ export const MIN_HUE_SEPARATION_FROM_YESTERDAY = 40;
 // out on a device.
 export const HUE_GUARD_V2_EPOCH = '2026-07-30';
 export const MIN_HUE_SEPARATION_DAYS = 3;
+
+// Ten distinct colors per cycle: from this date on, each color is also
+// compared with every other color of its own 10-day cycle, not only with
+// the 5 days before it. It must be the first day of a cycle (this is day 1
+// of cycle 9). Dates before it keep the rules above, untouched.
+export const CYCLE_GUARD_START = '2027-01-25';
+
+// No two colors of a cycle may be closer than this (CIEDE2000).
+export const MIN_CYCLE_DELTA_E = 18;
 
 const toLab = converter('lab');
 const toOklch = converter('oklch');
@@ -199,6 +209,7 @@ function daysBefore(date: Date, daysBack: number): Date {
 // player's device ever pays.
 const resolvedCache = new Map<string, DailyTarget>();
 
+// Only for dates before CYCLE_GUARD_START; later ones come from pickCycle.
 export function resolveDailyTargetByRecursion(date: Date): DailyTarget {
   const dateStr = dateToSeedString(date);
   const cached = resolvedCache.get(dateStr);
@@ -225,6 +236,73 @@ export function resolveDailyTargetByRecursion(date: Date): DailyTarget {
   return result;
 }
 
+// --- Ten distinct colors per cycle (dates >= CYCLE_GUARD_START) ---
+
+// Tried from strictest to loosest: how far apart all colors of one cycle
+// must be. The last step is the minimum the tests hold us to.
+const CYCLE_DISTANCE_STEPS = [22, 20, MIN_CYCLE_DELTA_E];
+// Each new color also stays at least this far from the 5 days before it,
+// even when those days belong to the previous cycle.
+const NEIGHBOR_DELTA_E = 20;
+// If a cycle can't be completed, it is started again with every day's
+// candidates taken in a different order, up to this many times per step.
+const CYCLE_SHUFFLES = 30;
+const SHUFFLE_STEP = 37;
+
+// Distances already worked out, so the same pair is never computed twice.
+const distanceCache = new Map<string, number>();
+
+function cachedDeltaE(hexA: string, hexB: string): number {
+  const key = hexA < hexB ? hexA + hexB : hexB + hexA;
+  let distance = distanceCache.get(key);
+  if (distance === undefined) {
+    distance = deltaE2000(hexA, hexB);
+    distanceCache.set(key, distance);
+  }
+  return distance;
+}
+
+// Picks the colors of one whole cycle, in day order. `previousDays` are
+// the days just before it, oldest first. Returns null if no order works.
+function pickCycle(startDate: Date, previousDays: DailyTarget[]): DailyTarget[] | null {
+  const candidatesPerDay = Array.from({ length: CYCLE_DAYS }, (_, day) => {
+    const dateStr = dateToSeedString(daysBefore(startDate, -day));
+    return Array.from({ length: MAX_CANDIDATES }, (_, attempt) => baseCandidate(dateStr, attempt));
+  });
+
+  for (const cycleDistance of CYCLE_DISTANCE_STEPS) {
+    const neighborDistance = Math.max(NEIGHBOR_DELTA_E, cycleDistance);
+
+    for (let shuffle = 0; shuffle < CYCLE_SHUFFLES; shuffle++) {
+      const picked: DailyTarget[] = [];
+
+      for (const candidates of candidatesPerDay) {
+        // The last 5 days, most recent first (the order passesHueSeparation expects).
+        const recentDays = [...previousDays, ...picked].slice(-LOOKBACK_DAYS).reverse();
+        let choice: DailyTarget | null = null;
+
+        for (let j = 0; j < MAX_CANDIDATES && !choice; j++) {
+          const candidate = candidates[(j + shuffle * SHUFFLE_STEP) % MAX_CANDIDATES];
+          if (
+            passesHueSeparation(candidate.hex, recentDays, MIN_HUE_SEPARATION_DAYS) &&
+            recentDays.every((day) => cachedDeltaE(candidate.hex, day.hex) >= neighborDistance) &&
+            picked.every((day) => cachedDeltaE(candidate.hex, day.hex) >= cycleDistance)
+          ) {
+            choice = candidate;
+          }
+        }
+
+        if (!choice) break; // this order is a dead end, try the next one
+        picked.push(choice);
+      }
+
+      if (picked.length === CYCLE_DAYS) return picked;
+    }
+  }
+
+  return null;
+}
+
 // Builds the full table: one hex string per day from the first guarded
 // date (GUARD_EPOCH_DATE + 1) through TABLE_DAYS days later. Pure — no
 // file I/O — so both scripts/generateDailyColorTable.ts (which writes it
@@ -234,8 +312,25 @@ export function generateDailyColorTable(): string[] {
   const [year, month, day] = GUARD_EPOCH_DATE.split('-').map(Number);
   const firstGuardedDate = new Date(year, month - 1, day + 1);
 
-  return Array.from({ length: TABLE_DAYS }, (_, i) => {
-    const date = new Date(firstGuardedDate.getFullYear(), firstGuardedDate.getMonth(), firstGuardedDate.getDate() + i);
-    return resolveDailyTargetByRecursion(date).hex;
-  });
+  const dateAt = (index: number) => daysBefore(firstGuardedDate, -index);
+
+  // Before CYCLE_GUARD_START: one day at a time, with the older rules.
+  const days: DailyTarget[] = [];
+  while (days.length < TABLE_DAYS && dateToSeedString(dateAt(days.length)) < CYCLE_GUARD_START) {
+    days.push(resolveDailyTargetByRecursion(dateAt(days.length)));
+  }
+
+  // From then on: one whole cycle at a time. The last one may run past the
+  // end of the table; it is still picked in full and then cut, so extending
+  // the table later gives those days the same colors.
+  while (days.length < TABLE_DAYS) {
+    const startDate = dateAt(days.length);
+    const cycle = pickCycle(startDate, days.slice(-LOOKBACK_DAYS));
+    if (!cycle) {
+      throw new Error(`[dailyColorTableCore] no ten distinct colors found for the cycle starting ${dateToSeedString(startDate)}`);
+    }
+    days.push(...cycle);
+  }
+
+  return days.slice(0, TABLE_DAYS).map((day) => day.hex);
 }
