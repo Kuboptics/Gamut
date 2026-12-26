@@ -49,19 +49,40 @@ export function isNewerVersion(store: string, current: string): boolean {
   return false;
 }
 
+// What Apple tells us about the Gamut in the store: its version, and the
+// oldest iOS it runs on (null if Apple didn't say).
+export type StoreAnswer = { version: string; minimumOs: string | null };
+
+// True when a phone on this iOS can install the store version. A newer
+// Gamut can need a newer iOS, and telling a player to update when their
+// iPhone can't would be a dead end. If either value is missing or odd we
+// can't tell, so the banner shows as usual.
+export function canInstall(minimumOs: string | null, phoneOs: string): boolean {
+  return minimumOs === null || !isNewerVersion(minimumOs, phoneOs);
+}
+
+// Picks the two values we need out of Apple's answer. Returns null when
+// there is no version in it.
+export function readStoreAnswer(data: any): StoreAnswer | null {
+  const app = data?.results?.[0];
+  if (typeof app?.version !== 'string') return null;
+  return {
+    version: app.version,
+    minimumOs: typeof app.minimumOsVersion === 'string' ? app.minimumOsVersion : null,
+  };
+}
+
 // Asks Apple which Gamut version is in the store. Returns null if there
 // is no internet, Apple is slow, or the answer looks wrong. Never throws:
 // the banner is a nice extra, never a reason for an error.
-export async function fetchStoreVersion(): Promise<string | null> {
+export async function fetchStoreVersion(): Promise<StoreAnswer | null> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
     // The time in the address stops a cached old answer from being reused.
     const response = await fetch(`${LOOKUP_URL}&t=${Date.now()}`, { signal: controller.signal });
     if (!response.ok) return null;
-    const data = await response.json();
-    const version = data?.results?.[0]?.version;
-    return typeof version === 'string' ? version : null;
+    return readStoreAnswer(await response.json());
   } catch {
     return null;
   } finally {
