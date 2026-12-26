@@ -55,8 +55,8 @@ export const MIN_HUE_SEPARATION_DAYS = 3;
 // Ten distinct colors per cycle: from this date on, each color is also
 // compared with every other color of its own 10-day cycle, not only with
 // the 5 days before it. It must be the first day of a cycle (this is day 1
-// of cycle 9). Dates before it keep the rules above, untouched.
-export const CYCLE_GUARD_START = '2027-01-25';
+// of cycle 7). Dates before it keep the rules above, untouched.
+export const CYCLE_GUARD_START = '2027-01-05';
 
 // No two colors of a cycle may be closer than this (CIEDE2000).
 export const MIN_CYCLE_DELTA_E = 18;

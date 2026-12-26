@@ -85,19 +85,19 @@ test('regenerating the table reproduces every already-committed entry byte-ident
 // These read the committed file, because that is what players get.
 
 // How many days of the table come before CYCLE_GUARD_START.
-const FROZEN_DAYS = 181;
+const FROZEN_DAYS = 161;
 
 // The test above compares the generator with the committed file, so it
 // can't notice if both changed together. This fingerprint of the days
 // before the new rule can: it was taken before the rule existed.
 test('days before the cycle guard never change', () => {
   const hash = createHash('sha256').update(JSON.stringify(dailyColorTable.slice(0, FROZEN_DAYS))).digest('hex');
-  assert.equal(hash, '2249d4822c804ec9a5c195a1d99e3f380a207a98bfca5051b35a73154f57aa12');
+  assert.equal(hash, '70535b202c583a8c56a213cd7fae6e9510b3c29cea249861b69f0f2aa6ae27a4');
 });
 
-test('the cycle guard starts on day 1 of cycle 9', () => {
+test('the cycle guard starts on day 1 of cycle 7', () => {
   const info = cycleInfo(CYCLE_GUARD_START);
-  assert.equal(info.cycleNumber, 9);
+  assert.equal(info.cycleNumber, 7);
   assert.equal(info.dayInCycle, 1);
   const [year, month, day] = CYCLE_GUARD_START.split('-').map(Number);
   // Index 0 of the table is 2026-07-28.
