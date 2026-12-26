@@ -79,6 +79,23 @@ Missing the deadline does not remove Gamut from the store. It only blocks new ve
 4. Tapping a notification while Gamut is fully closed must still open the right place, since iOS 27 changes how apps start. (Task 6)
 5. Coming back from Instagram or the camera must not leave a black or frozen screen. (Task 6)
 
+## Trial results (Task 1, 2026-12-26)
+
+Build e8663773 (Expo 58.1.5, Xcode 27.1, iOS 27.1 SDK confirmed in the log). Branches `trial-xcode-27` and `trial-baseline`, on this computer only, never to be merged.
+
+- **Builds:** yes, first try, with VisionCamera 5.2.5, Nitro 0.37.2 and react-native-share 12.3.1 unchanged.
+- **On Hadrien's iPhone:** camera, return to camera, glass, tabs and Instagram reported working.
+- **Scores:** 24 comparisons (6 photos, 4 colors): 13 identical, 9 off by 1, 2 off by 2. Net change is -1 over all 24, so no drift up or down. This misses the limit of 1.
+- **Likely cause:** `expo-image-manipulator` now opens photos directly instead of through React Native's image loader. Its resize code is the same. Read from the source, not proven on the phone. Gamut's scoring code did not change.
+- **Decision on the 2 points:** waiting for Hadrien.
+
+Found by the trial, to add to Task 4:
+- `StyleSheet.absoluteFillObject` was removed (16 files). It breaks layouts without an error. Use `StyleSheet.absoluteFill`.
+- The `@react-navigation/native` imports become `expo-router/react-navigation`. Changing the import was enough.
+- Tabs: `NativeTabs.Trigger.Icon` and `NativeTabs.Trigger.Label`. `selectedColor` still works.
+- TypeScript 6.0 and `@types/react` 19.3 are expected. TypeScript 6 also needs `@types/node` for the test files.
+- About 30 stricter type errors in app code, mostly `useRef<View>` and animated styles. They do not stop the app running.
+
 ---
 
 ### Task 1: Prove the camera works (throwaway build)
