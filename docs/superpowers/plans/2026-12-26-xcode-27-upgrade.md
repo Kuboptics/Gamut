@@ -10,7 +10,7 @@
 
 **Spec:** Apple's ITMS-90725 email on build 20 (uploads need the iOS 27 SDK from April 2027) and the "Facts" section below. There is no separate design doc.
 
-**Status:** Task 1 (trial build) passed on 2026-12-26. Next is Task 2. The real app has not been changed.
+**Status:** Task 1 (trial build) passed on 2026-12-26. Task 2 (update banner) is built but not published. The real app has not been changed.
 
 ## Dates
 
@@ -125,7 +125,7 @@ Found by the trial, to add to Task 4:
 **Interfaces:**
 - Produces: `fetchStoreVersion(): Promise<{ version: string; minimumOs: string | null } | null>` and `canInstall(minimumOs: string | null, phoneOs: string): boolean`
 
-- [ ] **Step 1: Write the failing tests**
+- [x] **Step 1: Write the failing tests**
 
 ```ts
 test('canInstall: the phone must meet the minimum iOS', () => {
@@ -136,11 +136,11 @@ test('canInstall: the phone must meet the minimum iOS', () => {
 });
 ```
 
-- [ ] **Step 2:** Run `node --import tsx --test lib/appStoreVersion.test.ts`. Expected: FAIL, `canInstall` missing.
-- [ ] **Step 3:** Add `canInstall` using the existing `isNewerVersion`. Read `minimumOsVersion` from Apple's lookup answer. Show the banner only when the version is newer and `canInstall` is true, using `Platform.Version` as the phone's iOS.
-- [ ] **Step 4:** Run the test again. Expected: PASS.
+- [x] **Step 2:** Run `node --import tsx --test lib/appStoreVersion.test.ts`. Expected: FAIL, `canInstall` missing.
+- [x] **Step 3:** Add `canInstall` using the existing `isNewerVersion`. Read `minimumOsVersion` from Apple's lookup answer. Show the banner only when the version is newer and `canInstall` is true, using `Platform.Version` as the phone's iOS.
+- [x] **Step 4:** Run the test again. Expected: PASS.
 - [ ] **Step 5:** The "Update available" notification is sent automatically by the Edge Function `notify-app-update` (every 15 minutes), and it does not know each phone's iOS version. Before 1.5.0 goes live, decide with Hadrien: pause it for this release (`select cron.unschedule('notify-app-update');`, then schedule it again) or let it go to everyone.
-- [ ] **Step 6:** Commit, then ship by the normal OTA steps in `CLAUDE.md` to every live runtime at least a week before 1.5.0.
+- [ ] **Step 6:** Built and committed 2026-12-26, **not published yet**. Ship by the normal OTA steps in `CLAUDE.md` to every live runtime at least a week before 1.5.0.
 
 ### Task 3: Keep a way to update 1.4.x
 

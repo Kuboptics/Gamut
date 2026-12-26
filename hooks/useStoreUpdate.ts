@@ -1,8 +1,8 @@
 import Constants from 'expo-constants';
 import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 
-import { fetchStoreVersion, isNewerVersion } from '../lib/appStoreVersion';
+import { canInstall, fetchStoreVersion, isNewerVersion, type StoreAnswer } from '../lib/appStoreVersion';
 
 // Whether to show the "Update available" banner on Today, and which
 // version to name in it.
@@ -15,7 +15,7 @@ import { fetchStoreVersion, isNewerVersion } from '../lib/appStoreVersion';
 // - Closing the banner with X keeps it closed while the app runs (tab
 //   switches included), and a full close and relaunch brings it back,
 //   until the player has updated.
-let lookup: Promise<string | null> | null = null;
+let lookup: Promise<StoreAnswer | null> | null = null;
 let lastAskedAt = 0;
 let dismissedThisLaunch = false;
 
@@ -24,21 +24,24 @@ const RECHECK_AFTER_MS = 5 * 60 * 1000;
 // The version of the app that's running, the same value Settings shows.
 const CURRENT_VERSION = Constants.expoConfig?.version ?? '';
 
-function askApple(): Promise<string | null> {
+// The iOS version on this phone, like "26.1".
+const PHONE_OS = String(Platform.Version);
+
+function askApple(): Promise<StoreAnswer | null> {
   lastAskedAt = Date.now();
   lookup = fetchStoreVersion();
   return lookup;
 }
 
 export function useStoreUpdate(): { version: string | null; dismiss: () => void } {
-  const [storeVersion, setStoreVersion] = useState<string | null>(null);
+  const [store, setStore] = useState<StoreAnswer | null>(null);
   const [dismissed, setDismissed] = useState(dismissedThisLaunch);
 
   useEffect(() => {
     let active = true;
-    function show(version: string | null) {
+    function show(answer: StoreAnswer | null) {
       // A failed lookup (null) keeps whatever we already knew.
-      if (active && version) setStoreVersion(version);
+      if (active && answer) setStore(answer);
     }
 
     (lookup ?? askApple()).then(show);
@@ -59,6 +62,11 @@ export function useStoreUpdate(): { version: string | null; dismiss: () => void 
     setDismissed(true);
   }
 
-  const show = !dismissed && storeVersion !== null && isNewerVersion(storeVersion, CURRENT_VERSION);
-  return { version: show ? storeVersion : null, dismiss };
+  // Only for a newer version that this phone's iOS can actually install.
+  const show =
+    !dismissed &&
+    store !== null &&
+    isNewerVersion(store.version, CURRENT_VERSION) &&
+    canInstall(store.minimumOs, PHONE_OS);
+  return { version: show ? store.version : null, dismiss };
 }
