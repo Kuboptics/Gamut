@@ -10,7 +10,7 @@
 
 **Spec:** Apple's ITMS-90725 email on build 20 (uploads need the iOS 27 SDK from April 2027) and the "Facts" section below. There is no separate design doc.
 
-**Status:** plan only. No app code or setting has been changed.
+**Status:** Task 1 (trial build) passed on 2026-12-26. Next is Task 2. The real app has not been changed.
 
 ## Dates
 
@@ -85,9 +85,9 @@ Build e8663773 (Expo 58.1.5, Xcode 27.1, iOS 27.1 SDK confirmed in the log). Bra
 
 - **Builds:** yes, first try, with VisionCamera 5.2.5, Nitro 0.37.2 and react-native-share 12.3.1 unchanged.
 - **On Hadrien's iPhone:** camera, return to camera, glass, tabs and Instagram reported working.
-- **Scores:** 24 comparisons (6 photos, 4 colors): 13 identical, 9 off by 1, 2 off by 2. Net change is -1 over all 24, so no drift up or down. This misses the limit of 1.
+- **Scores:** 24 comparisons (6 photos, 4 colors): 13 identical, 9 off by 1, 2 off by 2. Net change is -1 over all 24, so no drift up or down. This missed the original limit of 1.
 - **Likely cause:** `expo-image-manipulator` now opens photos directly instead of through React Native's image loader. Its resize code is the same. Read from the source, not proven on the phone. Gamut's scoring code did not change.
-- **Decision on the 2 points:** waiting for Hadrien.
+- **Decision (Hadrien, 2026-12-26):** differences of up to 2 points are accepted. **Trial passed.** The scoring stays as it is.
 
 Found by the trial, to add to Task 4:
 - `StyleSheet.absoluteFillObject` was removed (16 files). It breaks layouts without an error. Use `StyleSheet.absoluteFill`.
@@ -104,17 +104,17 @@ Found by the trial, to add to Task 4:
 
 **Produces:** a go or no-go, and a reference set of 6 scored photos.
 
-- [ ] **Step 1:** Recheck Apple's date, the EAS image list, and the newest VisionCamera, Nitro and react-native-share releases. Update "Facts".
-- [ ] **Step 2: Record today's scores.** Choose 6 photos in the phone's library: bright, dark, one plain color, busy, a portrait and a landscape. With Gamut Dev on today's code, score each against the same target. Write down photo, target hex and score.
-- [ ] **Step 3:** On the trial branch run `npx expo install expo@^58.0.0 --fix`, then `npx expo-doctor`. Fix only what stops it building.
-- [ ] **Step 4:** Set the image `macos-tahoe-26.6-xcode-27.1` on the `development` profile and run `npx eas-cli build --profile development --platform ios`. Expected: build finishes, and the log says Xcode 27.1.
-- [ ] **Step 5: On the phone**, check only: app opens, camera shows a live picture, a photo saves, zoom and exposure work, glass draws, Instagram Stories opens with the sticker, the 6 photos score the same (1 point of difference is allowed).
-- [ ] **Step 6: Decide.**
+- [x] **Step 1:** Recheck Apple's date, the EAS image list, and the newest VisionCamera, Nitro and react-native-share releases. Update "Facts".
+- [x] **Step 2: Record today's scores.** Choose 6 photos in the phone's library: bright, dark, one plain color, busy, a portrait and a landscape. With Gamut Dev on today's code, score each against the same target. Write down photo, target hex and score.
+- [x] **Step 3:** On the trial branch run `npx expo install expo@^58.0.0 --fix`, then `npx expo-doctor`. Fix only what stops it building.
+- [x] **Step 4:** Set the image `macos-tahoe-26.6-xcode-27.1` on the `development` profile and run `npx eas-cli build --profile development --platform ios`. Expected: build finishes, and the log says Xcode 27.1.
+- [x] **Step 5: On the phone**, check only: app opens, camera shows a live picture, a photo saves, zoom and exposure work, glass draws, Instagram Stories opens with the sticker, the 6 photos score the same (limit was 1 point, later set to 2).
+- [x] **Step 6: Decide.**
   - All pass: go to Task 2.
   - VisionCamera or Nitro fails: look for a fix or newer release and retry every two weeks, until 28 February.
   - Still failing on 28 February: try the fallback, SDK 57 with `ios.enableSceneSupport` and an Xcode 27 image. If the camera fails there too, stop and ask Hadrien.
   - react-native-share fails: ask Hadrien. Nothing else depends on it.
-  - Scores differ by more than 1: find which library changed before continuing. Do not adjust the scoring formula to hide it.
+  - Scores differ by more than 2: find which library changed before continuing. Do not adjust the scoring formula to hide it.
 
 ### Task 2: Protect players staying on 1.4.x (small OTA, before the upgrade)
 
@@ -195,7 +195,7 @@ Build Gamut Dev and a preview build. Test on Hadrien's iPhone, plus one phone st
 - [ ] Delete the app and install 1.5.0 fresh. Expected: sign-in, permissions and first round all work.
 
 **B. The round**
-- [ ] The 6 reference photos score as recorded in Task 1, give or take 1.
+- [ ] The 6 reference photos score within 2 points of the "before" scores (`docs/trial-scores.md` on branch `trial-xcode-27`): pizza 51 74 15 0, cheesecakes 65 76 19 3, roast 31 81 16 0, purple shelf 51 18 15 38, Lipton 33 80 37 40, Cupper 49 18 82 0 (red `#D64545`, yellow `#D6B545`, green `#45B56B`, blue `#4568D6`).
 - [ ] A full round with the camera, and one with library photos.
 - [ ] Retake a slot, close the app fully mid-round, reopen, submit.
 - [ ] Today's color matches a phone on 1.4.1, on the day of the test.
