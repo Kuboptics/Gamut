@@ -61,8 +61,23 @@ export const CYCLE_GUARD_START = '2027-01-05';
 // No two colors of a cycle may be closer than this (CIEDE2000).
 export const MIN_CYCLE_DELTA_E = 18;
 
-const toLab = converter('lab');
-const toOklch = converter('oklch');
+// Wraps a color conversion so each hex is only converted once. Building the
+// table compares the same colors many times over, and converting them again
+// each time was about half of the total work. The results are identical.
+function rememberResults<T>(convert: (hex: string) => T): (hex: string) => T {
+  const results = new Map<string, T>();
+  return (hex) => {
+    let result = results.get(hex);
+    if (result === undefined) {
+      result = convert(hex);
+      results.set(hex, result);
+    }
+    return result;
+  };
+}
+
+const toLab = rememberResults(converter('lab'));
+const toOklch = rememberResults(converter('oklch'));
 const ciede2000 = differenceCiede2000();
 
 // How different two colors actually look to a human eye.
